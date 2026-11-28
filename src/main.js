@@ -2043,7 +2043,7 @@ undoHistory = createHistory({
     await engine.loadProject(project);
     path = patchAt(ids).map((level, i) => ({ ...level, cam: cameras[i] }));
     applyLayerView(layers);
-    seq.reload();
+    seq.reload({ preserveDividers: true });
     render();
     persist.schedule();
   },

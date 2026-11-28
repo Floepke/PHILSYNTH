@@ -4803,7 +4803,7 @@ for (const free of [false, true]) {
       const [next, endX, bottom] = path[i];
       if (prev === 'moveTo' && next === 'lineTo' && x === endX && x >= nx(22) && x <= nx(106)
         && top === 0 && bottom === 376) {
-        lines.set(x, [args[0], dashes]);
+        lines.set(x, [args[0], dashes, args[1]]);
         lastStave = index;
       }
       if (prev === 'moveTo' && next === 'lineTo' && x === nx(22) && endX === nx(106)
@@ -4818,12 +4818,18 @@ for (const free of [false, true]) {
   const dark = '#111216';
   assert.notEqual(light, dark);
   for (const pitch of [25, 27, 30, 32, 34, 49, 51, 54, 56, 58, 106]) {
-    assert.deepEqual(lines.get(nx(pitch)), [dark, []]);
+    assert.deepEqual(lines.get(nx(pitch)), [dark, [], 14 * 0.22]);
   }
-  for (const pitch of [37, 39, 42, 44, 46, 66, 68, 70]) {
-    assert.deepEqual(lines.get(nx(pitch)), [light, []]);
+  for (const pitch of [73, 75, 78, 80, 82]) {
+    assert.deepEqual(lines.get(nx(pitch)), [dark, [], 14 * 0.22], 'octave 5 is solid');
   }
-  for (const pitch of [61, 63]) assert.deepEqual(lines.get(nx(pitch)), [light, [7, 5]]);
+  const dottedWidth = 14 * 0.22 * 1.5;
+  for (const pitch of [37, 39, 42, 44, 46, 85, 87, 90, 92, 94]) {
+    assert.deepEqual(lines.get(nx(pitch)), [light, [0, dottedWidth * 1.2], dottedWidth], 'octaves 2 and 6 share dotted spacing and thickness');
+  }
+  for (const pitch of [61, 63, 66, 68, 70]) {
+    assert.deepEqual(lines.get(nx(pitch)), [light, [7, 5], 14 * 0.22], 'all octave 4 stave lines are dashed');
+  }
   assert.ok(barStrokes.get(ny(4) + 0.5) > lastStave, 'the barline is drawn over the stave');
   assert.ok(barStrokes.get(0.5) > lastStave, 'the clip start boundary is drawn over the stave');
 
@@ -4918,12 +4924,13 @@ for (const free of [false, true]) {
     roll.redraw(); flush();
     return drawnLedgers();
   };
-  for (const pitch of [21, 60, 108]) assert.deepEqual(ledgers(pitch), [], 'in-range notes need no ledgers');
+  for (const pitch of [21, 60]) assert.deepEqual(ledgers(pitch), [], 'in-range notes below C8 need no ledgers');
   for (const [pitch, expected] of [
     [20, [18, 20, 22]],
     [17, [18, 20, 22]],
     [16, [13, 15, 18, 20, 22]],
     [0, [1, 3, 6, 8, 10, 13, 15, 18, 20, 22]],
+    [108, [109, 111]],
     [109, [109, 111]],
     [112, [109, 111]],
     [113, [109, 111, 114, 116, 118]],
@@ -4938,7 +4945,7 @@ for (const free of [false, true]) {
       assert.ok(line.y0 < ny(1) && line.y1 > ny(1) && line.y1 < ny(2), 'ledgers surround only the notehead, not its duration');
     }
   }
-  assert.deepEqual(ledgers(108.49), [], 'micropitch within C8 stays in range');
+  assert.deepEqual(ledgers(108.49).map((l) => l.pitch), [109, 111], 'fine-tuned C8 retains its ledger pair');
   assert.deepEqual(ledgers(108.5).map((l) => l.pitch), [109, 111], 'micropitch uses the notehead base key');
   assert.deepEqual(ledgers(0, -4), [], 'an offscreen head does not draw ledger lines along its visible body');
   clip.notes = [];

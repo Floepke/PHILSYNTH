@@ -15,6 +15,7 @@ export function createSpectraEditor(entry, api) {
   let selected = 0;
   let painting = false;
   let last = null;
+  let line = null;
   let erase = false;
   let wave = null;
   const isWaveform = () => TABS[tab].key === 'waveform';
@@ -95,14 +96,14 @@ export function createSpectraEditor(entry, api) {
       draw();
       return;
     }
-    canvas.title = 'Drag to draw overtones. Right-drag resets values to zero.';
+    canvas.title = 'Drag to set one overtone. Shift+drag draws a line; release to snap overtones to it. Right-drag resets one overtone to zero.';
     panel.setAttribute('aria-label', `${item.label} overtone graph`);
     canvas.setAttribute('aria-label', `${item.label}: overtone 1 to ${SPECTRA_PARTIALS} horizontally, ${item.min} to ${item.max} percent vertically`);
     valueText.textContent = `${item.label} (%) `;
     value.min = String(item.min);
     value.max = String(item.max);
-    hint.textContent = tab === 0 ? 'Drag to set amplitudes (0–100%). Right-drag clears. The combined loop is peak-limited.'
-      : 'Pitch: −100% reaches the previous harmonic; +100% reaches the next. Right-drag restores harmonic tuning.';
+    hint.textContent = tab === 0 ? 'Drag to set one amplitude (0–100%). Shift+drag: line snap on release. Right-drag clears one overtone. The combined loop is peak-limited.'
+      : 'Drag to set one pitch. Shift+drag: line snap on release. −100% reaches the previous harmonic; +100% reaches the next. Right-drag restores one overtone’s harmonic tuning.';
     draw();
   }
 
@@ -163,6 +164,16 @@ export function createSpectraEditor(entry, api) {
         g.fillText(String(i + 1), x + bw / 2, h - 10);
       }
     }
+    if (line) {
+      g.strokeStyle = '#fff';
+      g.lineWidth = 1.5;
+      g.setLineDash([4, 4]);
+      g.beginPath();
+      g.moveTo(PAD.left + (line.a.at + 0.5) * bw, yOf(line.a.value));
+      g.lineTo(PAD.left + (line.b.at + 0.5) * bw, yOf(line.b.value));
+      g.stroke();
+      g.setLineDash([]);
+    }
   }
 
   function commit() {
@@ -188,6 +199,7 @@ export function createSpectraEditor(entry, api) {
     const item = TABS[tab];
     return {
       index: clamp(Math.floor(x / pw * SPECTRA_PARTIALS), 0, SPECTRA_PARTIALS - 1),
+      at: clamp(x / pw * SPECTRA_PARTIALS - 0.5, 0, SPECTRA_PARTIALS - 1),
       value: erase ? 0 : Math.round(clamp(item.max - y / ph * (item.max - item.min), item.min, item.max) * 10) / 10,
     };
   }
@@ -198,30 +210,51 @@ export function createSpectraEditor(entry, api) {
     const trace = isWaveform() ? currentWave() : null;
     const key = TABS[tab].key;
     const values = trace ? trace.samples : [...state[key]];
+    if (!trace) {
+      values[selected] = point.value;
+      if (key === 'levels') wave = null;
+      state = { ...state, [key]: values };
+      commit();
+      return;
+    }
     const start = last ?? point;
     const steps = Math.max(1, Math.abs(point.index - start.index));
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const v = start.value + (point.value - start.value) * t;
-      values[Math.round(start.index + (point.index - start.index) * t)] = trace ? v : Math.round(v * 10) / 10;
+      values[Math.round(start.index + (point.index - start.index) * t)] = v;
     }
-    if (trace) {
-      trace.levels = waveformToLevels(values);
-      state = { ...state, levels: trace.levels };
-    } else {
-      if (key === 'levels') wave = null;
-      selected = point.index;
-      state = { ...state, [key]: values };
-    }
+    trace.levels = waveformToLevels(values);
+    state = { ...state, levels: trace.levels };
     last = point;
     commit();
   }
 
-  function endStroke() {
+  function endStroke(event) {
     if (!painting) return;
+    if (line && event?.type === 'pointerup') {
+      const point = pointAt(event);
+      if (point) line.b = point;
+      const { a, b } = line;
+      const key = TABS[tab].key;
+      const values = [...state[key]];
+      const lo = Math.ceil(Math.min(a.at, b.at) - 1e-9);
+      const hi = Math.floor(Math.max(a.at, b.at) + 1e-9);
+      if (hi < lo) values[selected] = b.value;
+      for (let i = lo; i <= hi; i++) {
+        const v = a.at === b.at ? b.value : a.value + (b.value - a.value) * (i - a.at) / (b.at - a.at);
+        values[i] = Math.round(v * 10) / 10;
+      }
+      if (key === 'levels') wave = null;
+      state = { ...state, [key]: values };
+      line = null;
+      commit();
+    }
+    line = null;
     painting = false;
     last = null;
     api.endEdit();
+    draw();
   }
   canvas.addEventListener('pointerdown', (event) => {
     if (painting || (event.button !== 0 && event.button !== 2)) return;
@@ -232,9 +265,23 @@ export function createSpectraEditor(entry, api) {
     painting = true;
     erase = event.button === 2;
     last = null;
+    const point = pointAt(event);
+    if (!point) { endStroke(); return; }
+    if (!isWaveform()) selected = point.index;
+    if (!isWaveform() && event.shiftKey && !erase) {
+      line = { a: point, b: point };
+      draw();
+      return;
+    }
     paint(event);
   });
-  canvas.addEventListener('pointermove', (event) => { if (painting) paint(event); });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!painting) return;
+    if (line) {
+      const point = pointAt(event);
+      if (point) { line.b = point; draw(); }
+    } else paint(event);
+  });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, endStroke);
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   partial.addEventListener('change', () => {

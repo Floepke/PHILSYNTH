@@ -123,7 +123,7 @@ export const GUIDE = [
           `${k('Alt')} + drag a module to duplicate it (or the whole selection, with the cables between the copies).`,
           `${k(CMD)} + ${k('X')} / ${k('C')} / ${k('V')} cut, copy and paste; paste lands at the mouse pointer. The same commands are in the right-click menu (or the keyboard menu key).`,
           `${k('Backspace')} / ${k('Delete')} deletes the selection; the Output module always stays.`,
-          `${k(CMD, 'Z')} undoes, ${k(CMD, 'Shift', 'Z')} (or ${k('Ctrl', 'Y')}) redoes; this covers the patcher and the sequencer. Each completed sequencer edit is a separate undo step, including notes edited quickly in succession.`,
+          `${k(CMD, 'Z')} undoes, ${k(CMD, 'Shift', 'Z')} (or ${k('Ctrl', 'Y')}) redoes; this covers the patcher and the sequencer. Divider positions stay where they are during undo and redo. Each completed sequencer edit is a separate undo step, including notes edited quickly in succession.`,
         ],
       },
       {
@@ -208,7 +208,8 @@ export const GUIDE = [
         items: [
           'The black keys of a piano form a repeating pattern: a group of <b>two</b> (C♯ and D♯) followed by a group of <b>three</b> (F♯, G♯ and A♯). The stave repeats exactly that pattern. The lines of the group of two are <b>thin</b>; the lines of the group of three are <b>slightly thicker</b>.',
           'The difference in weight lets the eye find its place immediately. The group of two marks C, D and E; the group of three marks F, G, A and B. As on the piano, you never count lines, you recognise the groups.',
-          'Stave lines alternate by octave: tinted lines match the clip’s note color, starting with A♯0; C1 through B1 use dark lines. Adjust their brightness in <b>Preferences… > Pianoroll > Alternate stave brightness (%)</b> (default 10%), or turn off <b>Alternate stave colors by octave</b> for uniformly dark lines. The two lines of the <b>central octave</b> (C♯4 and D♯4) are still <b>dashed</b>, it is the clef of the stave that tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or above C8 have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three with the same thin/thick pattern. The cursor preview has no ledger lines. A0 and C8 themselves need no ledger lines. C♯8 adds the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
+          'All stave lines in octaves 2 and 6 use evenly spaced dots with a tiny gap between them; octave 5 uses solid lines.',
+          'Stave lines alternate by octave: tinted lines match the clip’s note color, starting with A♯0; C1 through B1 use dark lines. Adjust their brightness in <b>Preferences… > Pianoroll > Alternate stave brightness (%)</b> (default 10%), or turn off <b>Alternate stave colors by octave</b> for uniformly dark lines. All five stave lines of the <b>central octave</b> (octave 4) are <b>dashed</b>, it is the clef of the stave that tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or from C8 upward have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three with the same thin/thick pattern. The cursor preview has no ledger lines. A0 itself needs no ledger lines. C8 and C♯8 add the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
         ],
       },
       {

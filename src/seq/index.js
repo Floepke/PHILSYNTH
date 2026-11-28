@@ -735,13 +735,19 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
     redrawAudio: () => audioEditor.redraw(),
     redrawTimeline: () => arranger.redraw(),
     // after a project was loaded
-    reload() {
+    reload({ preserveDividers = false } = {}) {
+      const velW = roll.getView().velW;
       recorder.finish();
       layerVersion++;
       transport.stop();
       transport.seek(0);
       watchLayer();
       sync();
+      if (preserveDividers) {
+        roll.setView({ ...roll.getView(), velW });
+        const c = clip();
+        if (c && !isAuto(c) && !isAudio(c)) c.editorView = { ...c.editorView, velW };
+      }
       onSongChange();
     },
     // the shown layer changed (entered / left a Patch): show its TimeLine

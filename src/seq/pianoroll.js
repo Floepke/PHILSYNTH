@@ -68,7 +68,7 @@ import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars }
 import { hexToRgb, rgbToHex, stockColor } from '../modcolor.js';
 import { DEFAULT_STAVE_BRIGHTNESS } from '../pianorollpreferences.js';
 
-const CENTRAL = [61, 63]; // C#4 and D#4, the black keys next to middle C
+const CENTRAL = [61, 63, 66, 68, 70]; // black keys of octave 4
 const GRID_LOW = 22; // A#0 (American notation)
 const GRID_HIGH = 106; // A#7
 
@@ -397,7 +397,7 @@ export function createPianoRoll(host, ctx) {
 
   function ledgerLines(g, pitch, y, alpha = 1) {
     const p = basePitch(pitch);
-    if (inPiano(p)) return;
+    if (inPiano(p) && p !== PIANO_HIGH) return;
     const half = headSize(p).height + 4;
     const cy = headY(y, p);
     if (cy + half < gridTop() || cy - half > gridBottom()) return;
@@ -742,15 +742,18 @@ export function createPianoRoll(host, ctx) {
         [gridX(), top, w - gridX(), bottom - top], (g) => {
       g.lineCap = 'round';
       const thin = staveWidth();
+      const dottedWidth = thin * 1.5;
       const staveTop = Math.min(bottom, Math.max(0, yOf(0)));
       const staveColor = (p) => alternate && (Math.floor(p / 12) - 1) % 2 === 0 ? staveLight : STAVE;
       // the group of three (F# G# A#) is thicker than the group of two (C# D#)
-      const stave = (dashed, three, color) => {
+      const stave = (dashed, three, color, dotted = false) => {
         g.strokeStyle = color;
-        g.lineWidth = three ? thin * 1.6 : thin;
+        g.lineWidth = dotted ? dottedWidth : thin;
         g.beginPath();
         for (let p = PIANO_LOW; p <= PIANO_HIGH; p++) {
           if (!isBlack(p) || CENTRAL.includes(p) !== dashed || isThree(p) !== three) continue;
+          const dottedGroup = [2, 6].includes(Math.floor(p / 12) - 1);
+          if (dottedGroup !== dotted) continue;
           if (staveColor(p) !== color) continue;
           const x = xOf(p) + kw / 2;
           g.moveTo(x, staveTop); g.lineTo(x, bottom);
@@ -761,10 +764,17 @@ export function createPianoRoll(host, ctx) {
         stave(false, false, color);
         stave(false, true, color);
       }
-      // C#4 + D#4 dashed: marks the central octave; the dashes scroll with the notes
+      g.setLineDash([0, dottedWidth * 1.2]);
+      g.lineDashOffset = Math.max(0, view.sy);
+      for (const color of alternate ? [STAVE, staveLight] : [STAVE]) {
+        stave(false, false, color, true);
+        stave(false, true, color, true);
+      }
+      // Octave 4 is dashed; the dashes scroll with the notes.
       g.setLineDash([7, 5]);
       g.lineDashOffset = Math.max(0, view.sy);
       stave(true, false, staveColor(CENTRAL[0]));
+      stave(true, true, staveColor(CENTRAL[0]));
       g.setLineDash([]);
       g.lineDashOffset = 0;
       g.lineCap = 'butt';

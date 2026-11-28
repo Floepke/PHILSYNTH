@@ -480,7 +480,7 @@ try {
     setAttribute(key, value) { this.attributes[key] = value; }
     getContext() {
       return {
-        setTransform() {}, fillRect() {}, fillText() {}, stroke() {},
+        setTransform() {}, fillRect() {}, fillText() {}, stroke() {}, setLineDash() {},
         beginPath() { path = []; }, moveTo(...p) { path.push(p); }, lineTo(...p) { path.push(p); },
       };
     }
@@ -524,7 +524,7 @@ try {
     reset.dispatchEvent(new Event('click'));
     assert.ok(entry.state.levels.every(v => v === 0), 'clearing the waveform silences Amp');
     edits.length = 0;
-    const pointer = (type, x, y) => canvas.dispatchEvent(Object.assign(new Event(type), { button: 0, clientX: x, clientY: y }));
+    const pointer = (type, x, y, props = {}) => canvas.dispatchEvent(Object.assign(new Event(type), { button: 0, clientX: x, clientY: y, ...props }));
     pointer('pointerdown', 40, 112);
     pointer('pointermove', 168, 12);
     pointer('pointermove', 424, 212);
@@ -543,6 +543,31 @@ try {
     const [peakX, peakY] = path[WAVE_SAMPLES / 4];
     assert.equal(peakX, 168);
     assert.ok(Math.abs(peakY - 87) < 1e-9, 'an Amp change redraws the quarter-cycle peak');
+    tabs.children[0].dispatchEvent(new Event('click'));
+    const initialLevels = entry.state.levels.slice();
+    pointer('pointerdown', 42, 112);
+    pointer('pointermove', 58, 12);
+    pointer('pointerup', 58, 12);
+    assert.equal(entry.state.levels[0], 100);
+    assert.deepEqual(entry.state.levels.slice(1), initialLevels.slice(1), 'sideways dragging edits only the starting overtone');
+    edits.length = 0;
+    pointer('pointerdown', 42, 212, { shiftKey: true });
+    pointer('pointermove', 58, 12, { shiftKey: true });
+    assert.equal(entry.state.levels[0], 100, 'line preview does not commit values');
+    assert.deepEqual(edits, ['begin']);
+    pointer('pointerup', 58, 12, { shiftKey: true });
+    assert.deepEqual(entry.state.levels.slice(0, 5), [0, 25, 50, 75, 100]);
+    assert.deepEqual(edits, ['begin', 'state', 'end'], 'line snapping is one undoable edit');
+    tabs.children[1].dispatchEvent(new Event('click'));
+    pointer('pointerdown', 58, 12, { shiftKey: true });
+    pointer('pointermove', 42, 212, { shiftKey: true });
+    pointer('pointerup', 42, 212, { shiftKey: true });
+    assert.deepEqual(entry.state.detunes.slice(0, 5), [-100, -50, 0, 50, 100], 'reverse lines snap signed pitches');
+    const pitches = entry.state.detunes.slice();
+    pointer('pointerdown', 42, 12, { shiftKey: true });
+    pointer('pointermove', 58, 212, { shiftKey: true });
+    pointer('pointercancel', 58, 212);
+    assert.deepEqual(entry.state.detunes, pitches, 'cancelled line leaves values unchanged');
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
