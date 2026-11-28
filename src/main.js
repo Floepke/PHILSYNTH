@@ -79,7 +79,15 @@ const getAudioAssets = () => (audioAssets ??= new AudioAssets({
 }));
 const preferencesManager = createPreferencesManager();
 initWoodTheme(preferencesManager);
-registerInterfacePreferences(preferencesManager);
+registerInterfacePreferences(preferencesManager, () => {
+  if (!seq) return;
+  seq.redrawPianoroll();
+  seq.redrawTimeline();
+  seq.redrawAutomation();
+  seq.redrawAudio();
+  panelRefresh?.();
+  analysePanel?.refresh();
+});
 registerAudioPreferences(preferencesManager);
 const timelineDisplay = registerTimelinePreferences(preferencesManager, () => seq?.redrawTimeline());
 const pianorollPreferences = registerPianorollPreferences(preferencesManager, () => seq?.redrawPianoroll());

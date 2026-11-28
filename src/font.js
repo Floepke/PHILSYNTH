@@ -1,5 +1,13 @@
 // One weight for all text; matches --font-weight in style.css.
 export const WEIGHT = 800;
+export let FONT_SCALE = 1;
+export const fontSize = (size) => size * FONT_SCALE;
+
+export function setFontScale(scale) {
+  if (!Number.isFinite(scale) || scale <= 0) throw new RangeError('Font scaling must be a positive finite number');
+  FONT_SCALE = scale;
+  document.documentElement.style.setProperty('--font-scale', String(scale));
+}
 
 // Canvas font family; matches --font in style.css (bundled Fira Code).
 export const FONT = "'Fira Code', ui-monospace, 'SF Mono', Menlo, Consolas, monospace";

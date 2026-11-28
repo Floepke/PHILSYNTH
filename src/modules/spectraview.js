@@ -1,5 +1,6 @@
 import { defaultSpectraState, normalizeSpectraState, SPECTRA_PARTIALS } from './spectra.sample.js';
 import { levelsToWaveform, waveformToLevels, WAVE_SAMPLES } from './spectrawave.js';
+import { fontSize } from '../font.js';
 
 const TABS = [
   { key: 'levels', label: 'Amp', min: 0, max: 100, unit: '%' },
@@ -127,7 +128,7 @@ export function createSpectraEditor(entry, api) {
     const yOf = (v) => PAD.top + ph * (1 - (v - item.min) / (item.max - item.min));
     g.fillStyle = '#17191e';
     g.fillRect(0, 0, w, h);
-    g.font = '10px monospace';
+    g.font = `${fontSize(10)}px monospace`;
     g.textBaseline = 'middle';
     for (let i = 0; i <= 4; i++) {
       const v = item.min + (item.max - item.min) * i / 4;

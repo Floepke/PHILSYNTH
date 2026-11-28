@@ -9,7 +9,7 @@
 // A bar under the octave names shows the visible part of the 128 keys.
 // The defaults edit PITCH2CTL's 0..1 map; the hooks of createKeyMapView let TUNING show its
 // pitches (or their cents away from equal temperament) on a range that follows the keys shown.
-import { FONT, WEIGHT } from '../font.js';
+import { FONT, WEIGHT, FONT_SCALE, fontSize } from '../font.js';
 import { isBlack, noteName } from '../song.js';
 import { KEYS, KEY_MAX, defaultMap, mapAt } from './pitch2ctl.dsp.js';
 
@@ -95,6 +95,7 @@ export function createKeyMapView({
 
   let keys = getMap().slice(); // the map shown (and drawn on)
   let source = getMap(); // the module's map it was copied from (an undo replaces it)
+  let fontScale = FONT_SCALE;
   let hover = null; // key under the pointer
   let picked = null; // key selected by a click (pickFirst)
   let lit = null; // pitch of the playing note
@@ -257,7 +258,7 @@ export function createKeyMapView({
     }
     // octave names under every C
     g.fillStyle = '#8a8c96';
-    g.font = `${WEIGHT} 9px ${FONT}`;
+    g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
     g.textBaseline = 'top';
     for (let p = 0; p < KEYS; p += 12) {
       const x = Math.round(L(p));
@@ -397,6 +398,7 @@ export function createKeyMapView({
   const sync = () => {
     const m = getMap();
     if (m !== source && !line && !stroke) { source = m; keys = m.slice(); showInfo(); draw(); }
+    if (fontScale !== FONT_SCALE) { fontScale = FONT_SCALE; draw(); }
   };
   const tick = () => {
     if (!el.isConnected && el.dataset.started) return;

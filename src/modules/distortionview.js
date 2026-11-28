@@ -1,7 +1,7 @@
 // DISTORTION panel chart: every Type on its own row, fed by a sine that gets louder from left to
 // right (MIN_GAIN … MAX_GAIN, one cycle per band). Drawn with the kernel's own transfer function
 // and the current Bit Depth; the current Power is marked. Click a row to pick that Type.
-import { FONT, WEIGHT } from '../font.js';
+import { FONT, WEIGHT, FONT_SCALE, fontSize } from '../font.js';
 import { distortionShape } from './distortion.dsp.js';
 
 export const BANDS = 8;
@@ -39,6 +39,7 @@ export function createDistortionView({ color = '#ad643b', values, options, setPa
   el.style.height = `${options.length * ROW_H}px`;
   const g = cv.getContext('2d');
   let state = { type: values.type, power: values.power, bits: values.bits };
+  let fontScale = FONT_SCALE;
 
   const draw = () => {
     const dpr = window.devicePixelRatio || 1;
@@ -101,7 +102,7 @@ export function createDistortionView({ color = '#ad643b', values, options, setPa
       g.stroke();
       g.restore();
       g.fillStyle = selected ? '#f2f2f4' : '#9a9aa2';
-      g.font = `${WEIGHT} 9px ${FONT}`;
+      g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
       g.textBaseline = 'top';
       g.fillText(name, 4, top + 1);
     });
@@ -129,7 +130,8 @@ export function createDistortionView({ color = '#ad643b', values, options, setPa
   return {
     el,
     refresh(v) {
-      if (v.type === state.type && v.power === state.power && v.bits === state.bits) return;
+      if (v.type === state.type && v.power === state.power && v.bits === state.bits && fontScale === FONT_SCALE) return;
+      fontScale = FONT_SCALE;
       state = { type: v.type, power: v.power, bits: v.bits };
       draw();
     },

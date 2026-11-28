@@ -56,6 +56,9 @@ Interface > Controller Panel Divider Width sets only the divider between the
 controller panel and patcher, in CSS px (10–128; default 48). The 10 px minimum
 fits its 6 px grip with padding. App scaling still applies; the widget-bearing
 horizontal dividers keep their existing size.
+Interface > Global Font Scaling scales HTML and canvas text independently of
+Electron zoom. The default is 1; values above 1 enlarge text and values below 1
+shrink it (range 0.25–4). Changes preview immediately; OK saves and Cancel restores.
 Click the controller-panel scrollbar track to jump directly to that position.
 Dragging the handle and wheel scrolling still work normally.
 

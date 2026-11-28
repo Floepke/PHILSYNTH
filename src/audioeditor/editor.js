@@ -2,7 +2,7 @@ import { createSurface, capture, rulerDrag, clamp, snapBands } from '../seq/surf
 import { showMenu } from '../seq/menu.js';
 import { beatLines, meter, snapStep } from '../song.js';
 import { TIME_GRID, beatsShown, spacedBars } from '../seq/timegrid.js';
-import { FONT, WEIGHT } from '../font.js';
+import { FONT, WEIGHT, fontSize } from '../font.js';
 
 const TOP_MARGIN = 128;
 const GUTTER = 36;
@@ -169,11 +169,11 @@ export function createAudioEditor(host, ctx) {
         if (y - lastY < (change ? 24 : 13)) continue;
         lastY = y;
         g.fillStyle = '#c3c7d0';
-        g.font = `${WEIGHT} 10px ${FONT}`;
+        g.font = `${WEIGHT} ${fontSize(10)}px ${FONT}`;
         g.fillText(String(bar.bar + 1), GUTTER - 4, y + 2);
         if (change) {
           g.fillStyle = '#c4b5f2';
-          g.font = `${WEIGHT} 9px ${FONT}`;
+          g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
           g.fillText(`${bar.seg.num}/${bar.seg.den}`, GUTTER - 4, y + 13);
         }
       }

@@ -51,7 +51,7 @@
 // Drag the bar ruler sideways to resize the velocity strip, vertically to zoom time.
 // Both axes act together; double-click resets the width.
 // Free timing bypasses time snapping; the visual grid (base note ÷ divider) stays visible.
-import { FONT, WEIGHT } from '../font.js';
+import { FONT, WEIGHT, FONT_SCALE, fontSize } from '../font.js';
 import { basePitch, centsOf, bendPolyline, notePitchAt, BEND_MAX, withCents, centsLabel, isBlack, inPiano, clipSilent, isIdea, snapStep, pianoTimeStep, snapFloor, snapRound, noteName, PIANO_LOW, PIANO_HIGH, PITCH_MAX, BAR, DEFAULT_VEL, withVelEnd, velsForLength, clean, meter, segAt, barLines, beatLines, barLength, gridBeatEnabled } from '../song.js';
 import {
   createSurface, capture, rulerDrag, startPan, onWheel, clamp, snapBands, mutedMark, edgeScroll, RIGHT_HOLD_MS, RIGHT_HOLD_SLOP,
@@ -65,8 +65,6 @@ import { doublePress } from '../doublepress.js';
 import { NEW_NOTE_POINT_ROUND } from '../curve.js';
 import { wheelNotches } from '../params.js';
 import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars } from './timegrid.js';
-import { hexToRgb, rgbToHex, stockColor } from '../modcolor.js';
-import { DEFAULT_STAVE_BRIGHTNESS } from '../pianorollpreferences.js';
 
 const CENTRAL = [61, 63, 66, 68, 70]; // black keys of octave 4
 const GRID_LOW = 22; // A#0 (American notation)
@@ -101,14 +99,7 @@ const VEL_MAX_SHARE = 0.5; // of the roll width
 const BG = '#5d5e6a';
 const PLAYHEAD = '#ff916e';
 const STAVE = TIME_GRID.color;
-const alternateStaveColor = (color, brightness) => {
-  const rgb = hexToRgb(stockColor({ color }));
-  const max = Math.max(...rgb);
-  const light = brightness / 100;
-  const low = 16 + 144 * light;
-  const high = 39 + 201 * light;
-  return max ? rgbToHex(...rgb.map((v) => low + (high - low) * v / max)) : rgbToHex(high, high, high);
-};
+const STAVE_WIDTH_MULTIPLIER = 1.25; // Fine-tune all stave and ledger-line widths.
 const isThree = (p) => [6, 8, 10].includes(p % 12);
 const BEAT = STAVE;
 const BAR_LINE = STAVE;
@@ -410,7 +401,7 @@ export function createPianoRoll(host, ctx) {
     g.strokeStyle = STAVE;
     g.lineCap = 'round';
     for (const thick of [false, true]) {
-      g.lineWidth = staveWidth() * (thick ? 1.6 : 1);
+      g.lineWidth = staveWidth() * (thick ? 1.6 : 1) * STAVE_WIDTH_MULTIPLIER;
       g.beginPath();
       for (let key = low; key <= high; key++) {
         if (!isBlack(key) || isThree(key) !== thick) continue;
@@ -565,7 +556,7 @@ export function createPianoRoll(host, ctx) {
     const size = SIG_SIZE;
     const gap = Math.round(size * 0.18);
     const digitH = size * 0.75;
-    g.font = `${WEIGHT} ${size}px ${FONT}`;
+    g.font = `${WEIGHT} ${fontSize(size)}px ${FONT}`;
     g.fillStyle = g.strokeStyle = STAVE;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
@@ -605,7 +596,7 @@ export function createPianoRoll(host, ctx) {
     const noteMargin = Math.max(32, 2 * headSize().height + 8);
     const visibleNotes = clip ? clip.notes.filter(n =>
       yOf(n.start) <= bottom + noteMargin && yOf(n.start + n.length) >= top - noteMargin) : [];
-    const geometryKey = JSON.stringify([s.w, s.h, s.dpr, view, keyboardH]);
+    const geometryKey = JSON.stringify([s.w, s.h, s.dpr, view, keyboardH, FONT_SCALE]);
     g.fillStyle = BG;
     g.fillRect(0, 0, w, h);
     const fullW = w;
@@ -660,7 +651,7 @@ export function createPianoRoll(host, ctx) {
         g.lineDashOffset = 0;
         g.lineCap = 'butt';
       }
-      g.font = `${WEIGHT} ${MEASURE_SIZE}px ${FONT}`;
+      g.font = `${WEIGHT} ${fontSize(MEASURE_SIZE)}px ${FONT}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       let labelY = -Infinity;
@@ -736,45 +727,37 @@ export function createPianoRoll(host, ctx) {
       }
 
       // Stave lines go over note bodies but under barlines.
-      const alternate = ctx.pianorollPreferences?.alternateStaveColors !== false;
-      const staveLight = alternate ? alternateStaveColor(ctx.color(clip), ctx.pianorollPreferences?.staveBrightness ?? DEFAULT_STAVE_BRIGHTNESS) : STAVE;
-      drawLayer(g, 'stave', JSON.stringify([geometryKey, alternate, staveLight]),
+      drawLayer(g, 'stave', geometryKey,
         [gridX(), top, w - gridX(), bottom - top], (g) => {
       g.lineCap = 'round';
       const thin = staveWidth();
-      const dottedWidth = thin * 1.5;
+      const dottedWidth = thin * 1.25;
       const staveTop = Math.min(bottom, Math.max(0, yOf(0)));
-      const staveColor = (p) => alternate && (Math.floor(p / 12) - 1) % 2 === 0 ? staveLight : STAVE;
       // the group of three (F# G# A#) is thicker than the group of two (C# D#)
-      const stave = (dashed, three, color, dotted = false) => {
-        g.strokeStyle = color;
-        g.lineWidth = dotted ? dottedWidth : thin;
+      const stave = (dashed, three, dotted = false) => {
+        g.strokeStyle = STAVE;
+        g.lineWidth = (dotted ? dottedWidth : thin) * STAVE_WIDTH_MULTIPLIER;
         g.beginPath();
         for (let p = PIANO_LOW; p <= PIANO_HIGH; p++) {
           if (!isBlack(p) || CENTRAL.includes(p) !== dashed || isThree(p) !== three) continue;
           const dottedGroup = [2, 6].includes(Math.floor(p / 12) - 1);
           if (dottedGroup !== dotted) continue;
-          if (staveColor(p) !== color) continue;
           const x = xOf(p) + kw / 2;
           g.moveTo(x, staveTop); g.lineTo(x, bottom);
         }
         g.stroke();
       };
-      for (const color of alternate ? [STAVE, staveLight] : [STAVE]) {
-        stave(false, false, color);
-        stave(false, true, color);
-      }
-      g.setLineDash([0, dottedWidth * 1.2]);
+      stave(false, false);
+      stave(false, true);
+      g.setLineDash([0, dottedWidth * 1.5]);
       g.lineDashOffset = Math.max(0, view.sy);
-      for (const color of alternate ? [STAVE, staveLight] : [STAVE]) {
-        stave(false, false, color, true);
-        stave(false, true, color, true);
-      }
+      stave(false, false, true);
+      stave(false, true, true);
       // Octave 4 is dashed; the dashes scroll with the notes.
       g.setLineDash([7, 5]);
       g.lineDashOffset = Math.max(0, view.sy);
-      stave(true, false, staveColor(CENTRAL[0]));
-      stave(true, true, staveColor(CENTRAL[0]));
+      stave(true, false);
+      stave(true, true);
       g.setLineDash([]);
       g.lineDashOffset = 0;
       g.lineCap = 'butt';
@@ -811,7 +794,7 @@ export function createPianoRoll(host, ctx) {
       }
     } else {
       g.fillStyle = '#c3c7d0';
-      g.font = `${WEIGHT} 12px ${FONT}`;
+      g.font = `${WEIGHT} ${fontSize(12)}px ${FONT}`;
       g.textAlign = 'center';
       g.fillText('No clip selected. Double-click in the TimeLine below to create one.', gridX() + (w - gridX()) / 2, 40);
     }
@@ -845,7 +828,7 @@ export function createPianoRoll(host, ctx) {
     g.beginPath();
     g.rect(gridX(), keysY, Math.max(0, w - gridX()), KEYS_H);
     g.clip();
-    g.font = `${WEIGHT} 8px ${FONT}`;
+    g.font = `${WEIGHT} ${fontSize(8)}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'bottom';
     const keyGap = Math.min(1, kw * 0.1);
@@ -956,7 +939,7 @@ export function createPianoRoll(host, ctx) {
       const seg = segAt(meter(ctx.song()), time);
       const label = `Measure ${seg.bar + Math.floor((time - seg.at) / seg.len + 1e-9) + 1}`;
       g.save();
-      g.font = `${WEIGHT} 12px ${FONT}`;
+      g.font = `${WEIGHT} ${fontSize(12)}px ${FONT}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       const width = Math.min(fullW - 8, g.measureText(label).width + 20);
@@ -1392,7 +1375,7 @@ export function createPianoRoll(host, ctx) {
     g.stroke();
     // label: key + cents
     g.fillStyle = '#e8e9ee';
-    g.font = `${WEIGHT} 11px ${FONT}`;
+    g.font = `${WEIGHT} ${fontSize(11)}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillText(`${noteName(n.pitch)} ${centsLabel(cents)}`, cx, top + 13);

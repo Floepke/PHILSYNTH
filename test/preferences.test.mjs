@@ -6,9 +6,10 @@ import { createPreferencesManager, parsePreferences, preferencesStorage, PREFERE
 import { migrateWoodTint, WOOD_TINT_ID, WOOD_TINT_KEY } from '../src/woodtheme.js';
 import { registerPreferences, launchFullscreen, showLaunchWindow } from '../electron/preferences.mjs';
 import { atomicWrite } from '../electron/atomicwrite.mjs';
-import { registerInterfacePreferences, PANEL_DIVIDER_WIDTH_ID, LAUNCH_FULLSCREEN_ID } from '../src/interfacepreferences.js';
+import { registerInterfacePreferences, PANEL_DIVIDER_WIDTH_ID, GLOBAL_FONT_SCALING_ID, LAUNCH_FULLSCREEN_ID } from '../src/interfacepreferences.js';
+import { fontSize } from '../src/font.js';
 import { registerMidiPreferences, migrateMidiInput, MIDI_INPUT_ID } from '../src/midipreferences.js';
-import { registerPianorollPreferences, SNAP_VELOCITY_ID, SHOW_NOTEHEADS_ID, ALTERNATE_STAVE_COLORS_ID, STAVE_BRIGHTNESS_ID } from '../src/pianorollpreferences.js';
+import { registerPianorollPreferences, SNAP_VELOCITY_ID, SHOW_NOTEHEADS_ID } from '../src/pianorollpreferences.js';
 import { registerPatcherPreferences, SPECTRUM_FLOW_ID, SPECTRUM_SIZE_ID } from '../src/patcherpreferences.js';
 import { registerAudioPreferences, audioLatencyHint, AUDIO_LATENCY_ID } from '../src/audiopreferences.js';
 import { Engine } from '../src/engine.js';
@@ -124,33 +125,12 @@ import { Engine } from '../src/engine.js';
   assert.equal(redraws, beforeNoteheadsPreview + 1);
   manager.restore();
   assert.equal(settings.showNoteheads, true, 'Cancel restores notehead visibility');
-  const beforeStavePreview = redraws;
-  manager.preview(ALTERNATE_STAVE_COLORS_ID, false);
-  assert.equal(settings.alternateStaveColors, false);
-  assert.equal(redraws, beforeStavePreview + 1);
-  manager.restore();
-  assert.equal(settings.alternateStaveColors, true, 'Cancel restores alternating stave colors');
-  assert.equal(settings.staveBrightness, 10, 'new users default to 10%');
-  const beforeBrightnessPreview = redraws;
-  manager.preview(STAVE_BRIGHTNESS_ID, 100);
-  assert.equal(settings.staveBrightness, 100);
-  assert.equal(redraws, beforeBrightnessPreview + 1);
-  manager.restore();
-  assert.equal(settings.staveBrightness, 10, 'Cancel restores brightness');
-  for (const invalid of [-1, 101, 0.5, '50']) assert.throws(() => manager.preview(STAVE_BRIGHTNESS_ID, invalid), /Invalid value/);
-  await manager.save({ [STAVE_BRIGHTNESS_ID]: 0 });
-  const existing = createPreferencesManager({ storage: { load: async () => stored } });
-  const existingSettings = registerPianorollPreferences(existing);
-  await existing.load();
-  assert.equal(existingSettings.staveBrightness, 0, 'previously saved brightness remains unchanged');
-  await manager.save({ [SNAP_VELOCITY_ID]: false, [SHOW_NOTEHEADS_ID]: false, [ALTERNATE_STAVE_COLORS_ID]: false, [STAVE_BRIGHTNESS_ID]: 75 });
+  await manager.save({ [SNAP_VELOCITY_ID]: false, [SHOW_NOTEHEADS_ID]: false });
   const reloaded = createPreferencesManager({ storage: { load: async () => stored } });
   const restored = registerPianorollPreferences(reloaded);
   await reloaded.load();
   assert.equal(restored.snapVelocity, false, 'velocity snapping persists across sessions');
   assert.equal(restored.showNoteheads, false, 'notehead visibility persists across sessions');
-  assert.equal(restored.alternateStaveColors, false, 'the stave color setting persists across sessions');
-  assert.equal(restored.staveBrightness, 75, 'brightness persists across sessions');
   await assert.rejects(manager.save({ [SNAP_VELOCITY_ID]: 0 }), /Invalid value/);
 }
 
@@ -206,7 +186,19 @@ const color = { id: WOOD_TINT_ID, label: 'Wood Tint', category: 'Interface', typ
   await manager.save({ [PANEL_DIVIDER_WIDTH_ID]: 16 });
   assert.equal(properties.get('--panel-divider-width'), '16px');
   for (const width of [9, 129, 10.5, '16']) await assert.rejects(manager.save({ [PANEL_DIVIDER_WIDTH_ID]: width }), /Invalid value/);
-  assert.deepEqual([...properties.keys()], ['--panel-divider-width'], 'other divider sizes are untouched');
+  const defaultFontScale = manager.get(GLOBAL_FONT_SCALING_ID);
+  manager.preview(GLOBAL_FONT_SCALING_ID, 1.5);
+  assert.equal(properties.get('--font-scale'), '1.5');
+  assert.equal(fontSize(12), 18, 'canvas text follows the preview scale');
+  manager.restore();
+  assert.equal(fontSize(12), 12 * defaultFontScale, 'Cancel restores the default font scale');
+  manager.preview(GLOBAL_FONT_SCALING_ID, 0.75);
+  assert.equal(fontSize(12), 9, 'fractional scales below one shrink text');
+  for (const scale of [0, -1, Infinity, NaN, '1.25']) {
+    assert.throws(() => manager.preview(GLOBAL_FONT_SCALING_ID, scale), /Invalid value/);
+  }
+  manager.restore();
+  assert.deepEqual([...properties.keys()], ['--font-scale', '--panel-divider-width'], 'other divider sizes are untouched');
   delete globalThis.document;
 }
 function setup(text = null) {

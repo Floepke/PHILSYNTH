@@ -3612,21 +3612,11 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
   clip.color = '#0010ff';
   const tinted = draw();
   assert.equal(tinted[0].operations, first[0].operations);
-  assert.ok(tinted[1].operations > first[1].operations, 'note color changes rebuild the cached stave');
+  assert.equal(tinted[1].operations, first[1].operations, 'note color changes leave the cached stave unchanged');
   assert.equal(tinted[2].operations, first[2].operations);
-  ctx.pianorollPreferences.staveBrightness = 100;
-  const bright = draw();
-  assert.equal(bright[0].operations, tinted[0].operations);
-  assert.ok(bright[1].operations > tinted[1].operations, 'brightness changes rebuild the cached stave');
-  assert.equal(bright[2].operations, tinted[2].operations);
-  ctx.pianorollPreferences.alternateStaveColors = false;
-  const uniform = draw();
-  assert.equal(uniform[0].operations, first[0].operations);
-  assert.ok(uniform[1].operations > bright[1].operations, 'stave preference rebuilds its layer');
-  assert.equal(uniform[2].operations, first[2].operations);
   ctx.heldKeys = () => new Set([60]);
   const held = draw();
-  assert.ok(held[2].operations > uniform[2].operations, 'live keyboard changes rebuild its layer');
+  assert.ok(held[2].operations > tinted[2].operations, 'live keyboard changes rebuild its layer');
   clip.notes.push(note(64, 0, 4));
   const sounding = draw();
   assert.ok(sounding[2].operations > held[2].operations, 'sounding pitches update the cached keyboard');
@@ -4781,9 +4771,9 @@ for (const free of [false, true]) {
   assert.ok(contrast(rgb('#c3c7d0'), rgb('#292b31')) >= 4.5);
 }
 
-// Vertical stave lines alternate by octave, starting at the lone black key in octave zero.
+// Uniform stave colors retain the dotted and dashed octave styles.
 {
-  const { roll, ctx } = setup();
+  const { roll } = setup();
   const cv = roll.surface.cv;
   cv.drawing.length = 0;
   roll.redraw();
@@ -4814,96 +4804,48 @@ for (const free of [false, true]) {
   }
   const first = lines.get(nx(22)); // A#0
   assert.ok(first, 'the first black key has a stave line');
-  const [light] = first;
   const dark = '#111216';
-  assert.notEqual(light, dark);
+  const width = first[2];
+  assert.equal(first[0], dark);
   for (const pitch of [25, 27, 30, 32, 34, 49, 51, 54, 56, 58, 106]) {
-    assert.deepEqual(lines.get(nx(pitch)), [dark, [], 14 * 0.22]);
+    assert.deepEqual(lines.get(nx(pitch)), [dark, [], width]);
   }
   for (const pitch of [73, 75, 78, 80, 82]) {
-    assert.deepEqual(lines.get(nx(pitch)), [dark, [], 14 * 0.22], 'octave 5 is solid');
+    assert.deepEqual(lines.get(nx(pitch)), [dark, [], width], 'octave 5 is solid');
   }
-  const dottedWidth = 14 * 0.22 * 1.5;
+  const dottedWidth = width * 1.25;
   for (const pitch of [37, 39, 42, 44, 46, 85, 87, 90, 92, 94]) {
-    assert.deepEqual(lines.get(nx(pitch)), [light, [0, dottedWidth * 1.2], dottedWidth], 'octaves 2 and 6 share dotted spacing and thickness');
+    assert.equal(lines.get(nx(pitch))[0], dark);
+    assert.deepEqual(lines.get(nx(pitch))[1], [0, 14 * 0.22 * 1.25 * 1.5], 'dot spacing is independent of the width multiplier');
+    assert.equal(lines.get(nx(pitch))[2], dottedWidth, 'octaves 2 and 6 share dotted thickness');
   }
   for (const pitch of [61, 63, 66, 68, 70]) {
-    assert.deepEqual(lines.get(nx(pitch)), [light, [7, 5], 14 * 0.22], 'all octave 4 stave lines are dashed');
+    assert.deepEqual(lines.get(nx(pitch)), [dark, [7, 5], width], 'all octave 4 stave lines are dashed');
   }
   assert.ok(barStrokes.get(ny(4) + 0.5) > lastStave, 'the barline is drawn over the stave');
   assert.ok(barStrokes.get(0.5) > lastStave, 'the clip start boundary is drawn over the stave');
 
-  ctx.pianorollPreferences.alternateStaveColors = false;
-  cv.drawing.length = 0;
-  roll.redraw();
-  flush();
-  assert.ok(!cv.drawing.some(([op, color]) => op === 'stroke' && color === light),
-    'uniform mode does not draw the lighter stave color');
   const central = cv.drawing.findIndex(([op, x, y]) => op === 'moveTo' && x === nx(61) && y === 0);
   assert.ok(central >= 0);
   assert.deepEqual(cv.drawing.slice(central - 2, central), [['setLineDash', [7, 5]], ['beginPath']]);
   assert.deepEqual(cv.drawing.slice(central).find(([op]) => op === 'stroke').slice(0, 2), ['stroke', dark]);
 }
 
-// Alternate octave lines follow the clip or destination color at the chosen brightness.
-{
-  const { clip, roll, ctx } = setup();
-  const cv = roll.surface.cv;
-  let moduleColor = '#680014';
-  ctx.color = (c) => c.color ?? moduleColor;
-  const tint = () => {
-    cv.drawing.length = 0;
-    roll.redraw(); flush();
-    let path = [];
-    for (const [op, ...args] of cv.drawing) {
-      if (op === 'beginPath') path = [];
-      if (op === 'moveTo' || op === 'lineTo') path.push([op, ...args]);
-      if (op === 'stroke' && path.some(([type, x, y]) => type === 'moveTo' && x === nx(22) && y === 0)) {
-        return args[0].slice(1).match(/../g).map((part) => parseInt(part, 16));
-      }
-    }
-    assert.fail('alternate stave line not drawn');
-  };
-  const defaultTint = tint();
-  ctx.pianorollPreferences.staveBrightness = 10;
-  assert.deepEqual(tint(), defaultTint, 'an unspecified brightness uses the 10% default');
-  ctx.pianorollPreferences.staveBrightness = 0;
-  const red = tint();
-  assert.ok(red[0] > red[2] && red[2] > red[1], 'destination red gives the stave a red tint');
-  ctx.pianorollPreferences.staveBrightness = 50;
-  const medium = tint();
-  ctx.pianorollPreferences.staveBrightness = 100;
-  const bright = tint();
-  assert.ok(bright[0] >= 220 && bright[1] >= 150 && bright[0] > bright[2] && bright[2] > bright[1],
-    'maximum brightness is a light red tint');
-  assert.ok(red.every((value, i) => value < medium[i] && medium[i] < bright[i]), 'brightness increases all channels');
-  ctx.pianorollPreferences.staveBrightness = 0;
-  moduleColor = '#0010ff';
-  const blue = tint();
-  assert.ok(blue[2] > blue[1] && blue[1] > blue[0], 'changing the destination color updates the stave');
-  clip.color = '#f00';
-  const override = tint();
-  assert.ok(override[0] > override[1] && override[1] === override[2], 'clip color takes precedence');
-  clip.color = '#000000';
-  const black = tint();
-  assert.equal(new Set(black).size, 1, 'black uses a visible neutral tint');
-  clip.color = '#ffffff';
-  const white = tint();
-  assert.equal(new Set(white).size, 1, 'white remains neutral');
-  for (const rgb of [red, blue, override, black, white]) {
-    assert.ok(rgb.every((value) => value >= 16 && value <= 39), 'all tints stay dark');
-  }
-}
-
 // Written out-of-range heads extend the stave with short, matching black-key groups.
 {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
+  let staveLineWidth;
   const drawnLedgers = () => {
     let path = [];
     return cv.drawing.flatMap(([op, ...args]) => {
       if (op === 'beginPath') path = [];
       if (op === 'moveTo' || op === 'lineTo') path.push([op, ...args]);
+      if (op === 'stroke' && args[0] === '#111216' && path.some(([kind, x, y], i) =>
+        kind === 'moveTo' && x === nx(25) && y === 0 &&
+        path[i + 1]?.[0] === 'lineTo' && path[i + 1][1] === x && path[i + 1][2] === 376)) {
+        staveLineWidth = args[1];
+      }
       if (op !== 'stroke' || args[0] !== '#111216' || !path.length || path.length % 2) return [];
       if (!path.every(([kind, x, y], i) => i % 2 === 0
         ? kind === 'moveTo'
@@ -4941,7 +4883,7 @@ for (const free of [false, true]) {
     assert.deepEqual(lines.map((l) => l.pitch).sort((a, b) => a - b), expected, `complete groups for pitch ${pitch}`);
     for (const line of lines) {
       const thick = [6, 8, 10].includes(line.pitch % 12);
-      assert.ok(Math.abs(line.width - 14 * 0.22 * (thick ? 1.6 : 1)) < 1e-9, 'ledger thickness matches the stave');
+      assert.ok(Math.abs(line.width - staveLineWidth * (thick ? 1.6 : 1)) < 1e-9, 'ledger thickness matches the stave');
       assert.ok(line.y0 < ny(1) && line.y1 > ny(1) && line.y1 < ny(2), 'ledgers surround only the notehead, not its duration');
     }
   }
@@ -4956,10 +4898,11 @@ for (const free of [false, true]) {
   cv.drawing.length = 0;
   point(cv, 'pointermove', nx(113), ny(3));
   assert.deepEqual(drawnLedgers().map((l) => l.pitch), [109, 111], 'only the written note has ledger lines');
+  const unzoomedWidth = ledgers(109)[0].width;
   roll.setView({ sy: 0, ppq: 48, hz: 2, hx: 100 }); flush();
   const zoomed = ledgers(109);
   assert.equal(zoomed[1].pitch - zoomed[0].pitch, 4, 'ledger pitch spacing follows horizontal zoom');
-  assert.equal(zoomed[0].width, 28 * 0.22, 'ledger thickness follows horizontal zoom');
+  assert.equal(zoomed[0].width, unzoomedWidth * 2, 'ledger thickness follows horizontal zoom');
 }
 
 // The A#0/A#7 time grid scales with the viewport; saved manual horizontal zoom is ignored.

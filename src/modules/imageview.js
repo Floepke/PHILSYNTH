@@ -20,7 +20,7 @@
 // photo at Propellor Speed (this picture's own clock: same speed, not the voices' exact angle).
 // Modulated controllers (LFO, ADSR, automation) move the scanner live. Dropping a picture on the
 // photo loads it too.
-import { FONT, WEIGHT } from '../font.js';
+import { FONT, WEIGHT, FONT_SCALE, fontSize } from '../font.js';
 import { addImage, getImage, onSample, MAX_IMAGE } from '../samples.js';
 import { stockImageId, STOCK_NAME } from './imagestock.js';
 import { createAdsrView, stepValue } from './adsrview.js';
@@ -176,6 +176,7 @@ export function createImageView(entry, api) {
   const g = cv.getContext('2d');
   const params = Object.fromEntries(entry.def.params.map((p) => [p.id, p]));
   let values = { ...entry.values };
+  let fontScale = FONT_SCALE;
   let spin = 0; // propellor angle of the picture (degrees)
   let last = 0;
   let raf = 0;
@@ -409,7 +410,7 @@ export function createImageView(entry, api) {
     outline(T.corners, 2, '#fff');
     points(T.at, T.span);
     loopArrow(T.at);
-    g.font = `${WEIGHT} 9px ${FONT}`;
+    g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     T.corners.forEach((q, i) => {
@@ -645,6 +646,8 @@ export function createImageView(entry, api) {
       values = { ...v };
       adsr.refresh(v);
       if (['x', 'y', 'length', 'rotation', 'scanType', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation', ...TRI].some((id) => v[id] !== was[id])) { draw(); kick(); }
+      else if (fontScale !== FONT_SCALE) draw();
+      fontScale = FONT_SCALE;
     },
   };
 }

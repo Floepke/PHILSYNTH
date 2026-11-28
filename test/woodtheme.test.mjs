@@ -227,7 +227,7 @@ app.whenReady().then(async () => {
       border: getComputedStyle(group).borderTopWidth,
       padding: getComputedStyle(group).paddingTop
     }))`);
-    assert.deepEqual(groups.map(g => g.label), ['Wood Tint', 'Launch in full screen', 'Controller Panel Divider Width']);
+    assert.deepEqual(groups.map(g => g.label), ['Wood Tint', 'Launch in full screen', 'Global Font Scaling', 'Controller Panel Divider Width']);
     assert.ok(groups.every(g => g.border === '2px' && g.padding === '16px'), 'each setting has a raised padded groupbox');
     const borderBeforeTint = await run("getComputedStyle(document.querySelector('.preference')).borderTopColor");
     await change([64, 128, 192]);
@@ -417,31 +417,16 @@ app.whenReady().then(async () => {
       input.checked = false; input.dispatchEvent(new Event('change'));
     })()`);
     await open(); await pianorollCategory();
-    assert.deepEqual(await run("Array.from(document.querySelectorAll('#preferences-content legend'), el => el.textContent)"), ['Snap velocity values to 16 step grid.', 'Alternate stave colors by octave', 'Alternate stave brightness (%)']);
+    assert.deepEqual(await run("Array.from(document.querySelectorAll('#preferences-content legend'), el => el.textContent)"), ['Snap velocity values to 16 step grid.', 'Show Noteheads']);
     assert.equal(await run("document.getElementById('pref-pianoroll-snapVelocity').type"), 'checkbox');
-    const brightness = value => run(`(() => {
-      const input = document.getElementById('pref-pianoroll-staveBrightness');
-      input.value = ${value}; input.dispatchEvent(new Event('change'));
-    })()`);
-    assert.equal(await run("document.getElementById('pref-pianoroll-staveBrightness').value"), '10');
-    await brightness(100);
-    assert.equal(await run('window.pianorollSettings.staveBrightness'), 100, 'brightness previews immediately');
     await unsnapVelocity();
     assert.equal(await run('window.pianorollSettings.snapVelocity'), false);
     await submit('cancel'); await flushClose();
     assert.equal(await run('window.pianorollSettings.snapVelocity'), true);
-    assert.equal(await run('window.pianorollSettings.staveBrightness'), 10, 'Cancel restores brightness');
     await open(); await pianorollCategory(); await unsnapVelocity();
-    await brightness(75);
     await submit('ok'); await flushClose();
     await win.loadURL(url);
     assert.equal(await run('window.pianorollSettings.snapVelocity'), false, 'piano-roll preferences survive reload');
-    assert.equal(await run('window.pianorollSettings.staveBrightness'), 75, 'brightness survives reload');
-    await open(); await pianorollCategory();
-    await run("document.querySelector('[aria-label=\"Reset Alternate stave brightness (%) to default\"]').click()");
-    assert.equal(await run('window.pianorollSettings.staveBrightness'), 10, 'Reset previews the default brightness');
-    await submit('cancel'); await flushClose();
-    assert.equal(await run('window.pianorollSettings.staveBrightness'), 75, 'Cancel restores saved brightness after Reset');
     const patcherCategory = () => run(`(() => {
       const list = document.getElementById('preferences-categories');
       list.value = 'Spectrum Analyser'; list.dispatchEvent(new Event('change'));
