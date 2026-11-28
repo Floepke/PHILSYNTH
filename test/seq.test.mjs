@@ -3543,7 +3543,7 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
     return cv.drawing.flatMap(([op, ...args]) => {
       if (op === 'beginPath') path = [];
       if (op === 'moveTo' || op === 'lineTo') path.push(args);
-      return op === 'stroke' && args[0].startsWith('color-mix') ? [path] : [];
+      return op === 'stroke' && args[0] === '#a0c3ff' ? [path] : [];
     });
   };
   roll.setView({ sy: 480 * 48, ppq: 48 });
@@ -4741,10 +4741,15 @@ for (const free of [false, true]) {
   cv.drawing.length = 0;
   roll.redraw();
   flush();
-  const white = 'color-mix(in srgb, #e76f51 75%, #fff)';
-  const black = `color-mix(in srgb, ${white} 76%, #000)`;
+  const white = '#a0c3ff';
+  const black = `color-mix(in srgb, ${white} 75%, #000)`;
   const pattern = [false, true, false, true, false, false, true, false, true, false, true, false];
   assert.deepEqual(fills(), pattern.map((b) => b ? black : white));
+  clip.color = '#ff00ff';
+  cv.drawing.length = 0;
+  roll.redraw();
+  flush();
+  assert.deepEqual(fills(), pattern.map((b) => b ? black : white), 'clip color does not affect note bodies');
   cv.drawing.length = 0;
   key(cv, 'a', { ctrlKey: true });
   assert.deepEqual(fills(), pattern.map((b) => b ? 'color-mix(in srgb, #607c69 76%, #000)' : '#607c69'));

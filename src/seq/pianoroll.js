@@ -99,6 +99,8 @@ const VEL_MAX_SHARE = 0.5; // of the roll width
 const BG = '#5d5e6a';
 const PLAYHEAD = '#ff916e';
 const STAVE = TIME_GRID.color;
+const NOTE_COLOR = '#a0c3ff';
+const BLACK_NOTE_COLOR = `color-mix(in srgb, ${NOTE_COLOR} 75%, #000)`;
 const STAVE_WIDTH_MULTIPLIER = 1.25; // Fine-tune all stave and ledger-line widths.
 const isThree = (p) => [6, 8, 10].includes(p % 12);
 const BEAT = STAVE;
@@ -691,9 +693,6 @@ export function createPianoRoll(host, ctx) {
       };
 
       // note bodies
-      // Lift the module hue off the charcoal background without changing its identity.
-      const color = `color-mix(in srgb, ${ctx.color(clip)} 75%, #fff)`;
-      const blackColor = `color-mix(in srgb, ${color} 76%, #000)`;
       const blackSelected = `color-mix(in srgb, ${SELECT} 76%, #000)`;
       const showNoteheads = ctx.pianorollPreferences?.showNoteheads !== false;
       for (const n of visibleNotes) {
@@ -709,7 +708,7 @@ export function createPianoRoll(host, ctx) {
         g.globalAlpha = n.start >= 0 && n.start < clip.length ? 1 : 0.35;
         g.fillStyle = g.strokeStyle = selected.has(n)
           ? (isBlack(n.pitch) ? blackSelected : SELECT)
-          : (isBlack(n.pitch) ? blackColor : color);
+          : (isBlack(n.pitch) ? BLACK_NOTE_COLOR : NOTE_COLOR);
         const edge = overlap();
         const bw = nw + 2 * edge;
         if (poly) {

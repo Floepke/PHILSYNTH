@@ -233,6 +233,7 @@ export const GUIDE = [
         title: 'Notes beneath the stave',
         items: [
           'Each note’s colored body begins at the middle of its notehead and ends at the note’s end time. The body is drawn <b>beneath</b> the stave lines, so the notes never cover the stave.',
+          'Note bodies use the same blue, with a darker shade for black-key notes. Selected notes remain highlighted.',
           'As a result, a note reveals its key along its whole length, even where the notehead is out of view: a note on a <b>black key</b> has a stave line running over it, and a note on a <b>white key</b> does not. This is how the stave solves the problem of the traditional pianoroll: the notes no longer hide the pattern that gives them their meaning.',
         ],
       },
