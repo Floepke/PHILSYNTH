@@ -114,7 +114,7 @@ export const GUIDE = [
         items: [
           'Drag a module (or any module of a selection) to move it or the whole selection. Near / past the edge of the patcher the view pans along (also while duplicating, Shift-wiring or drawing a selection rectangle).',
           '<b>Snap to Grid</b> (right-click menu, a checkbox): moved and duplicated modules snap with their left edge and top to an invisible 20 px grid (half a module high), the same step sideways. Remembered on this computer.',
-          `${k('Shift')} + drag on empty canvas or ${k('Middle mouse')} + drag (also over modules) pans the canvas. The mouse wheel or two-finger trackpad scrolling zooms around the pointer on every platform; pinch or ${k(CMD)} + wheel also zooms.`,
+          `${k('Shift')} + move the pointer without clicking pans the canvas, including over modules; ${k('Shift')} + drag on empty canvas or ${k('Middle mouse')} + drag also pans. The mouse wheel or two-finger trackpad scrolling zooms around the pointer on every platform; pinch or ${k(CMD)} + wheel also zooms.`,
         ],
       },
       {
@@ -176,7 +176,7 @@ export const GUIDE = [
       [k('F2'), 'rename the module'],
       [k('Enter'), 'open the selected Patch'],
       [`${k(CMD, 'Z')} / ${k(CMD, 'Shift', 'Z')}`, 'undo / redo'],
-      [`${k('Shift')} + drag empty canvas / ${k('Middle mouse')} drag, wheel`, 'pan'],
+      [`${k('Shift')} + move pointer / drag empty canvas / ${k('Middle mouse')} drag`, 'pan'],
       ['drag empty canvas / Forward button + drag', 'selection rectangle'],
       ['Wheel / two-finger scroll / pinch', 'zoom around the pointer'],
       [`${k('Right-click')}`, 'menu: cut, copy, paste, delete, open, save / load module, rename, Snap to Grid'],
@@ -295,6 +295,7 @@ export const GUIDE = [
         title: 'Read the pianoroll',
         items: [
           'Time runs <b>down</b>, and pitch runs left to right across all 128 MIDI notes; the strip on the left shows note velocity. The stave and the noteheads are explained in <b>Pianoroll — The Concept</b>.',
+          'Turn off <b>Preferences… > Pianoroll > Show Noteheads</b> to hide written and pointer-preview noteheads. Note bodies then start at the note time; the notehead editing areas still work.',
           'While the pointer is over the time-editing area, round-capped dashed horizontal guides match the grid lines and mark its snapped time on both sides of the stave, excluding the velocity editor. They remain visible when hovering over a note. Free timing lets the guides follow the pointer without snapping.',
           'Selecting a note also makes the pianoroll the active editor: Delete then removes selected notes, and the arrow keys move them, rather than editing modules or clips in another pane.',
         ],

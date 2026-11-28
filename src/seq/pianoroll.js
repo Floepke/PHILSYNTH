@@ -704,11 +704,12 @@ export function createPianoRoll(host, ctx) {
       const color = `color-mix(in srgb, ${ctx.color(clip)} 75%, #fff)`;
       const blackColor = `color-mix(in srgb, ${color} 76%, #000)`;
       const blackSelected = `color-mix(in srgb, ${SELECT} 76%, #000)`;
+      const showNoteheads = ctx.pianorollPreferences?.showNoteheads !== false;
       for (const n of visibleNotes) {
         const y = yOf(n.start);
         const hh = n.length * view.ppq;
         if (y > bottom || y + hh < 0) continue;
-        const bodyTop = headY(y, basePitch(n.pitch));
+        const bodyTop = showNoteheads ? headY(y, basePitch(n.pitch)) : y;
         const bodyHeight = y + hh - bodyTop;
         if (bodyHeight <= 0) continue;
         const poly = curveOf(n);
@@ -776,16 +777,18 @@ export function createPianoRoll(host, ctx) {
 
     if (clip) {
       for (const n of visibleNotes) ledgerLines(g, n.pitch, yOf(n.start), n.start >= 0 && n.start < clip.length ? 1 : 0.4);
-      // white heads first: a black one of a neighbouring key overlaps them
-      for (const black of [false, true]) {
-        for (const n of visibleNotes) {
-          if (isBlack(basePitch(n.pitch)) !== black) continue;
-          const y = yOf(n.start);
-          if (y < -2 * headSize(basePitch(n.pitch)).height || y > bottom) continue;
-          head(g, headX(n), y, n.pitch, n.start >= 0 && n.start < clip.length ? 1 : 0.4);
+      if (ctx.pianorollPreferences?.showNoteheads !== false) {
+        // white heads first: a black one of a neighbouring key overlaps them
+        for (const black of [false, true]) {
+          for (const n of visibleNotes) {
+            if (isBlack(basePitch(n.pitch)) !== black) continue;
+            const y = yOf(n.start);
+            if (y < -2 * headSize(basePitch(n.pitch)).height || y > bottom) continue;
+            head(g, headX(n), y, n.pitch, n.start >= 0 && n.start < clip.length ? 1 : 0.4);
+          }
         }
+        if (hover && !drag) head(g, xOf(hover.pitch) + kw / 2, yOf(hover.t), hover.pitch);
       }
-      if (hover && !drag) head(g, xOf(hover.pitch) + kw / 2, yOf(hover.t), hover.pitch);
       paintBends(g, clip);
       if (!isIdea(clip) && clipSilent(ctx.song(), clip)) mutedMark(g, gridX(), 0, w - gridX(), bottom);
       // play position

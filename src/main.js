@@ -273,6 +273,14 @@ canvas.addEventListener('wheel', (e) => {
   setCam(wheelCam(cam(), e, e.clientX - r.left, e.clientY - r.top));
 }, { passive: false });
 
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || e.buttons || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey ||
+      document.pointerLockElement || e.target.closest('input, select, textarea, button, [contenteditable]')) return;
+  if (!e.movementX && !e.movementY) return;
+  const c = cam();
+  setCam({ ...c, x: c.x + e.movementX, y: c.y + e.movementY });
+});
+
 // Any click in the patcher (or its controller panel) gives the patcher keyboard focus, so
 // Backspace deletes modules/cables instead of reaching the piano roll / TimeLine that had focus.
 canvas.tabIndex = -1;

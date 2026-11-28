@@ -4674,9 +4674,32 @@ for (const free of [false, true]) {
   point(cv, 'pointerup', nx(60), ny(1) + 5);
 }
 
+// Notehead visibility changes drawing only, including the pointer preview.
+{
+  const { clip, roll, ctx } = setup();
+  const cv = roll.surface.cv;
+  clip.notes.push(note(60, 1, 2));
+  point(cv, 'pointermove', nx(64), ny(2));
+  const draw = () => {
+    cv.drawing.length = 0;
+    roll.redraw(); flush();
+    return cv.drawing;
+  };
+  assert.equal(draw().filter(([op]) => op === 'ellipse').length, 2, 'written and preview heads are visible by default');
+  ctx.pianorollPreferences.showNoteheads = false;
+  const hidden = draw();
+  assert.equal(hidden.filter(([op]) => op === 'ellipse').length, 0, 'written and preview heads are hidden');
+  assert.ok(hidden.some(([op, , y]) => op === 'roundRect' && y === ny(1)), 'note body starts at the note time');
+  drag(cv, nx(60), ny(1) + 5, nx(61), ny(2) + 5);
+  assert.equal(clip.notes[0].pitch, 61, 'hidden head remains draggable');
+  assert.equal(clip.notes[0].start, 2);
+  ctx.pianorollPreferences.showNoteheads = true;
+  assert.ok(draw().some(([op]) => op === 'ellipse'), 'noteheads reappear when enabled');
+}
+
 // Note bodies begin at the head's vertical center while their musical end stays fixed.
 {
-  const { clip, roll } = setup();
+  const { clip, roll, ctx } = setup();
   const cv = roll.surface.cv;
   const draw = (n) => {
     clip.notes = [n];
@@ -4704,6 +4727,18 @@ for (const free of [false, true]) {
     assert.ok(small.some(([op]) => op === 'translate'), 'short note retains its head');
     assert.ok(!small.some(([op, , y]) => op === 'roundRect' && y < 376), 'short note has no negative-height body');
     assert.ok(!small.some(([op, , y]) => op === 'rect' && y > ny(1) && y < ny(1.01)), 'short bent note has no body clip');
+  }
+  ctx.pianorollPreferences.showNoteheads = false;
+  for (const n of [note(60, 1, 2), note(61, 1, 0.01)]) {
+    const body = draw(n).find(([op, , y]) => op === 'roundRect' && y === ny(n.start));
+    assert.ok(body, 'straight body starts at the note time, even for short notes');
+    assert.ok(Math.abs(body[2] + body[4] - ny(n.start + n.length)) < 1e-9, 'body ends at the note end');
+  }
+  for (const length of [2, 0.01]) {
+    const n = { ...note(60, 1, length), bends: [{ t: length / 2, d: 2, r: 0 }] };
+    const clipRect = draw(n).find(([op, , y, , h]) =>
+      op === 'rect' && y === ny(n.start) && Math.abs(y + h - ny(n.start + n.length)) < 1e-9);
+    assert.ok(clipRect, 'bent body is clipped to the note time and end, even for short notes');
   }
 }
 

@@ -29,7 +29,7 @@ app.whenReady().then(async () => {
         const path = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
         if (path !== root && !path.startsWith(root + sep)) throw new Error('Invalid path');
         let body = path === root ? index : await readFile(path);
-        if (path === resolve(root, 'src/main.js')) body += '\nwindow.shortcutTest = { engine, transport, seq, preferencesManager };\n';
+        if (path === resolve(root, 'src/main.js')) body += '\nwindow.shortcutTest = { engine, transport, seq, preferencesManager, cam, setCam, fitAll };\n';
         res.writeHead(200, { 'Content-Type': /\.(m?js)$/.test(path) ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html' });
         res.end(body);
       } catch {
@@ -65,6 +65,33 @@ app.whenReady().then(async () => {
     };
     await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
     await setup();
+    const panResults = await run(`(() => {
+      const { cam, setCam, fitAll } = window.shortcutTest;
+      const canvas = document.getElementById('canvas');
+      const original = { ...cam() };
+      fitAll();
+      const before = { ...cam() };
+      const move = (props = {}, target = canvas) => target.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true, pointerType: 'mouse', shiftKey: true, movementX: 4, movementY: -3, ...props,
+      }));
+      move();
+      const after = { ...cam() };
+      for (const props of [
+        { shiftKey: false }, { buttons: 1 }, { ctrlKey: true }, { metaKey: true },
+        { altKey: true }, { pointerType: 'touch' },
+      ]) move(props);
+      const input = document.createElement('input');
+      canvas.append(input);
+      move({}, input);
+      input.remove();
+      const guarded = { ...cam() };
+      setCam(original);
+      return { before, after, guarded };
+    })()`);
+    assert.equal(panResults.after.x, panResults.before.x + 4, 'Shift-pointer movement pans horizontally');
+    assert.equal(panResults.after.y, panResults.before.y - 3, 'Shift-pointer movement pans vertically');
+    assert.equal(panResults.after.z, panResults.before.z, 'Shift-pointer movement preserves zoom');
+    assert.deepEqual(panResults.guarded, panResults.after, 'other gestures and editable controls do not pan');
     const clock = await run(`(() => {
       const el = document.getElementById('clock');
       return { text: el.textContent, dateTime: el.dateTime };
