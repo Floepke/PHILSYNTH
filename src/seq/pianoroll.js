@@ -65,7 +65,7 @@ import { doublePress } from '../doublepress.js';
 import { NEW_NOTE_POINT_ROUND } from '../curve.js';
 import { wheelNotches } from '../params.js';
 import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars } from './timegrid.js';
-import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from '../points.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
 const CENTRAL = [61, 63, 66, 68, 70]; // black keys of octave 4
 const GRID_LOW = 22; // A#0 (American notation)
@@ -119,7 +119,6 @@ const DURATION_DRAG_THRESHOLD = 10; // px, minimum drag distance to resize a not
 const HZ_MAX = 24; // pitch (x) zoom: 1 = all 128 keys fit
 const HZ_STEP = 1.15; // per wheel notch
 const NOTE_MAX_W = 48; // px, notes stop growing with the pitch zoom (unless unzoomed keys are wider)
-const ROUND_STEP = 0.05; // rounding change per wheel step on a bend point
 // px, zooming out (time axis): grid lines closer together than this disappear. Beat lines go as a
 // whole, bar lines are thinned so the ones left stay at least this far apart (snap bands unaffected).
 export { GRID_MIN_PX } from './timegrid.js';
@@ -1835,7 +1834,7 @@ export function createPianoRoll(host, ctx) {
     const b = bendAt(x, y);
     if (!b) return false;
     const n = b.note;
-    const r = clamp(Math.round((n.bends[b.i].r + (e.deltaY < 0 ? ROUND_STEP : -ROUND_STEP)) * 100) / 100, 0, 1);
+    const r = roundPoint(n.bends[b.i].r, e);
     if (r !== n.bends[b.i].r) {
       n.bends = n.bends.map((p, j) => (j === b.i ? { ...p, r } : p));
       ctx.changed();

@@ -495,7 +495,7 @@ export const GUIDE = [
       [`${k(CMD)} + ${k('X')} / ${k('C')} / ${k('V')} / ${k('D')}`, 'cut / copy / paste at the pointer / duplicate'],
       ['drag clip-end line', 'resize the automation clip'],
       ['drag ruler up / down', 'zoom time around the grab position'],
-      ['wheel on a point', 'round its corner'],
+      ['wheel on a point', 'round its corner (small macOS trackpad scrolls adjust at quarter speed)'],
       ['short right-click / ' + k('Backspace'), 'delete the point / the selection'],
       ['right-click empty space / hold right on a point', 'menu'],
     ],

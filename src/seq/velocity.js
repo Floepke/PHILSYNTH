@@ -23,12 +23,11 @@ import { curvePolyline, sampleAt, NEW_NOTE_POINT_ROUND } from '../curve.js';
 import { doublePress } from '../doublepress.js';
 import { capture, clamp } from './surface.js';
 import { registerShortcutMenu } from '../shortcuts.js';
-import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from '../points.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
 export const VEL_W = 84; // default width; the piano roll's ruler drags it wider (o.width())
 const PAD = 7;
 const HIT = POINT_HIT;
-const ROUND_STEP = 0.05;
 const SELECT = '#607c69';
 const VEL_SNAP = 16; // velocity snapping levels: 0, 1/16 .. 1
 
@@ -278,7 +277,7 @@ export function createVelocityStrip(o) {
     g.textAlign = 'center';
     const p = drag?.point ?? (hover?.kind === 'point' ? group?.points[hover.i] : null);
     const v = drag?.note ? drag.note.vel : p ? p.v : hover?.kind === 'note' ? hover.note.vel : null;
-    const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? '↑ Velocity ↑' : `VEL ${Math.round(v * 127)}`;
+    const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? '↑ Velocity Strip ↑' : `VEL ${Math.round(v * 127)}`;
     g.fillText(label, W() / 2, labelTop + (h - labelTop) / 2);
     g.restore();
     g.strokeStyle = '#34363e';
@@ -544,7 +543,7 @@ export function createVelocityStrip(o) {
       if (i < 0 || group.points[i].start) return false;
       const p = group.points[i];
       for (const { point } of targetsFor(p)) {
-        point.r = clamp(Math.round((point.r + (e.deltaY < 0 ? ROUND_STEP : -ROUND_STEP)) * 100) / 100, 0, 1);
+        point.r = roundPoint(point.r, e);
       }
       o.changed();
       return true;

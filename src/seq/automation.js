@@ -27,14 +27,13 @@ import { doublePress } from '../doublepress.js';
 import { TOP_MARGIN } from './pianoroll.js';
 import { clipResizeBounds } from './clipplacement.js';
 import { TIME_GRID, beatsShown, spacedBars } from './timegrid.js';
-import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from '../points.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
 const GUTTER = 36;
 const VALUE_H = 24; // value scale strip at the bottom
 const PAD = 12; // free space left/right of the value range without a Margin Size preference
 const MIN_RANGE = 160; // px the value range keeps when the Margin Size does not fit
 const HIT = POINT_HIT;
-const ROUND_STEP = 0.05;
 const BG = '#45464e';
 const PLAYHEAD = '#ff916e';
 const SELECT = '#65b4ff';
@@ -795,7 +794,7 @@ export function createAutomationLane(host, ctx) {
     if (drag || !p || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    p.r = clamp(Math.round((p.r + (e.deltaY < 0 ? ROUND_STEP : -ROUND_STEP)) * 100) / 100, 0, 1);
+    p.r = roundPoint(p.r, e);
     updateHover(x, y);
     ctx.changed();
   }, { passive: false });

@@ -11,11 +11,10 @@
 import { FONT, WEIGHT, fontSize } from './font.js';
 import { MIN_GAP, NEW_POINT_ROUND, curvePolyline, normalizeCurve, sampleAt } from './curve.js';
 import { doublePress } from './doublepress.js';
-import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from './points.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from './points.js';
 
 const PAD = 12;
 const HIT = POINT_HIT;
-const ROUND_STEP = 0.05;
 
 const IN = (x) => `in ${x.toFixed(3)}`;
 const OUT = (y) => `out ${y.toFixed(3)}`;
@@ -286,7 +285,7 @@ export function createCurveEditor({ curve, color = '#c0a040', title = 'Shaping c
     if (i <= 0 || i >= pts.length - 1) return; // end points have no corner; let the panel scroll
     e.preventDefault();
     const p = pts[i];
-    p.r = Math.min(1, Math.max(0, Math.round((p.r + (e.deltaY < 0 ? ROUND_STEP : -ROUND_STEP)) * 100) / 100));
+    p.r = roundPoint(p.r, e);
     hover = i;
     commit();
   }, { passive: false });

@@ -13,6 +13,27 @@ import { initMouseNavigation } from '../src/mousebuttons.js';
 import { createPreferencesManager } from '../src/preferences.js';
 import { registerTimelinePreferences, SHOW_INPUT_GRID_ID, SHOW_VERTICAL_BARLINES_ID } from '../src/timelinepreferences.js';
 import { createAudioEditor } from '../src/audioeditor/editor.js';
+import { roundPoint } from '../src/points.js';
+
+{
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform: 'MacIntel' } });
+    const scroll = { deltaY: -4, deltaMode: 0 };
+    assert.equal(roundPoint(0.5, scroll), 0.5125, 'macOS trackpad rounds at quarter speed');
+    let r = 0.5;
+    for (let i = 0; i < 4; i++) r = roundPoint(r, scroll);
+    assert.equal(r, 0.55, 'four trackpad events equal one mouse-wheel step without rounding drift');
+    assert.equal(roundPoint(0.5, { ...scroll, deltaY: 4 }), 0.4875, 'trackpad rounds down at quarter speed');
+    assert.equal(roundPoint(0.5, { ...scroll, deltaY: -100 }), 0.55, 'pixel mouse-wheel steps retain their speed');
+    assert.equal(roundPoint(0.5, { ...scroll, deltaMode: 1 }), 0.55, 'line mouse-wheel steps retain their speed');
+    globalThis.navigator.platform = 'Win32';
+    assert.equal(roundPoint(0.5, scroll), 0.55, 'non-macOS scrolling retains its speed');
+  } finally {
+    if (navigator) Object.defineProperty(globalThis, 'navigator', navigator);
+    else delete globalThis.navigator;
+  }
+}
 
 {
   const target = new EventTarget();
@@ -5203,7 +5224,7 @@ for (const width of [300, 480, 900, 1912]) {
   lane.setView({ sy: -TOP_MARGIN, ppq: 48 }); flush();
   point(cv, 'pointerdown', 436, 176, { buttons: 1 });
   point(cv, 'pointerup', 436, 176);
-  fire(cv, 'wheel', { clientX: 436, clientY: 176, deltaY: -1, deltaMode: 0 });
+  fire(cv, 'wheel', { clientX: 436, clientY: 176, deltaY: -100, deltaMode: 0 });
   assert.equal(clip.points[0].r, 0.05, 'maximum-value point stays inside the grid and editable');
   clip.points[0].r = 0;
   assert.equal(JSON.stringify(clip.points), original, 'scrollbar gestures never edit automation');
