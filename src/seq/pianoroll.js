@@ -99,10 +99,14 @@ const VEL_MAX_SHARE = 0.5; // of the roll width
 const BG = '#5d5e6a';
 const PLAYHEAD = '#ff916e';
 const STAVE = TIME_GRID.color;
-const NOTE_COLOR = '#a0c3ff';
+const NOTE_COLOR = '#7999d1';
 const BLACK_NOTE_COLOR = `color-mix(in srgb, ${NOTE_COLOR} 75%, #000)`;
 const STAVE_WIDTH_MULTIPLIER = 1.25; // Fine-tune all stave and ledger-line widths.
 const isThree = (p) => [6, 8, 10].includes(p % 12);
+const dottedOctave = (p) => {
+  const octave = Math.floor(p / 12) - 1;
+  return octave !== 4 && octave % 2 === 0;
+};
 const BEAT = STAVE;
 const BAR_LINE = STAVE;
 const BOUNDARY = STAVE;
@@ -233,7 +237,9 @@ export function createPianoRoll(host, ctx) {
   const onHScrollbar = (x, y) => zoomedX() && x >= gridX() && x < rollRight() && y >= 0 && y < gridTop();
   // the keys play the live MIDI module (preview.key) even without a clip; else the clip's target
   const keysPlay = () => !!(ctx.preview.key || ctx.clip());
-  const staveWidth = () => Math.min(keyWidth(), noteW()) * 0.22; // C# D# lines; F# G# A# 1.6x as thick
+  const staveWidth = () => Math.min(keyWidth(), noteW()) * 0.22;
+  const dottedStaveWidth = () => staveWidth() * 1.25;
+  const dottedStaveSpacing = () => staveWidth() * 1.5 * 1.75;
   const headLine = () => Math.min(3, noteW() * 0.3); // notehead outline
   // Black noteheads keep one size. A white one grows towards each neighbouring black key until its
   // outer edge touches the middle of that stave line (C, F: right; E, B: left); D, G, A get the
@@ -402,17 +408,22 @@ export function createPianoRoll(host, ctx) {
     g.globalAlpha = alpha;
     g.strokeStyle = STAVE;
     g.lineCap = 'round';
-    for (const thick of [false, true]) {
-      g.lineWidth = staveWidth() * (thick ? 1.6 : 1) * STAVE_WIDTH_MULTIPLIER;
+    const staveTop = Math.min(gridBottom(), Math.max(0, yOf(0)));
+    for (const dotted of [false, true]) {
+      g.lineWidth = (dotted ? dottedStaveWidth() : staveWidth()) * STAVE_WIDTH_MULTIPLIER;
+      g.setLineDash(dotted ? [0, dottedStaveSpacing()] : []);
+      g.lineDashOffset = dotted ? Math.max(0, view.sy) + cy - half - staveTop : 0;
       g.beginPath();
       for (let key = low; key <= high; key++) {
-        if (!isBlack(key) || isThree(key) !== thick) continue;
+        if (!isBlack(key) || dottedOctave(key) !== dotted) continue;
         const x = centerX(key);
         g.moveTo(x, cy - half);
         g.lineTo(x, cy + half);
       }
       g.stroke();
     }
+    g.setLineDash([]);
+    g.lineDashOffset = 0;
     g.lineCap = 'round';
     g.globalAlpha = 1;
   }
@@ -730,16 +741,14 @@ export function createPianoRoll(host, ctx) {
         [gridX(), top, w - gridX(), bottom - top], (g) => {
       g.lineCap = 'round';
       const thin = staveWidth();
-      const dottedWidth = thin * 1.25;
       const staveTop = Math.min(bottom, Math.max(0, yOf(0)));
-      // the group of three (F# G# A#) is thicker than the group of two (C# D#)
       const stave = (dashed, three, dotted = false) => {
         g.strokeStyle = STAVE;
-        g.lineWidth = (dotted ? dottedWidth : thin) * STAVE_WIDTH_MULTIPLIER;
+        g.lineWidth = (dotted ? dottedStaveWidth() : thin) * STAVE_WIDTH_MULTIPLIER;
         g.beginPath();
         for (let p = PIANO_LOW; p <= PIANO_HIGH; p++) {
           if (!isBlack(p) || CENTRAL.includes(p) !== dashed || isThree(p) !== three) continue;
-          const dottedGroup = [2, 6].includes(Math.floor(p / 12) - 1);
+          const dottedGroup = dottedOctave(p);
           if (dottedGroup !== dotted) continue;
           const x = xOf(p) + kw / 2;
           g.moveTo(x, staveTop); g.lineTo(x, bottom);
@@ -748,12 +757,12 @@ export function createPianoRoll(host, ctx) {
       };
       stave(false, false);
       stave(false, true);
-      g.setLineDash([0, dottedWidth * 1.5]);
+      g.setLineDash([0, dottedStaveSpacing()]);
       g.lineDashOffset = Math.max(0, view.sy);
       stave(false, false, true);
       stave(false, true, true);
       // Octave 4 is dashed; the dashes scroll with the notes.
-      g.setLineDash([7, 5]);
+      g.setLineDash([9, 7]);
       g.lineDashOffset = Math.max(0, view.sy);
       stave(true, false);
       stave(true, true);

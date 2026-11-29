@@ -3543,7 +3543,7 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
     return cv.drawing.flatMap(([op, ...args]) => {
       if (op === 'beginPath') path = [];
       if (op === 'moveTo' || op === 'lineTo') path.push(args);
-      return op === 'stroke' && args[0] === '#a0c3ff' ? [path] : [];
+      return op === 'stroke' && args[0] === '#7999d1' ? [path] : [];
     });
   };
   roll.setView({ sy: 480 * 48, ppq: 48 });
@@ -4741,7 +4741,7 @@ for (const free of [false, true]) {
   cv.drawing.length = 0;
   roll.redraw();
   flush();
-  const white = '#a0c3ff';
+  const white = '#7999d1';
   const black = `color-mix(in srgb, ${white} 75%, #000)`;
   const pattern = [false, true, false, true, false, false, true, false, true, false, true, false];
   assert.deepEqual(fills(), pattern.map((b) => b ? black : white));
@@ -4810,7 +4810,7 @@ for (const free of [false, true]) {
   const first = lines.get(nx(22)); // A#0
   assert.ok(first, 'the first black key has a stave line');
   const dark = '#111216';
-  const width = first[2];
+  const width = lines.get(nx(25))[2];
   assert.equal(first[0], dark);
   for (const pitch of [25, 27, 30, 32, 34, 49, 51, 54, 56, 58, 106]) {
     assert.deepEqual(lines.get(nx(pitch)), [dark, [], width]);
@@ -4819,20 +4819,20 @@ for (const free of [false, true]) {
     assert.deepEqual(lines.get(nx(pitch)), [dark, [], width], 'octave 5 is solid');
   }
   const dottedWidth = width * 1.25;
-  for (const pitch of [37, 39, 42, 44, 46, 85, 87, 90, 92, 94]) {
+  for (const pitch of [22, 37, 39, 42, 44, 46, 85, 87, 90, 92, 94]) {
     assert.equal(lines.get(nx(pitch))[0], dark);
-    assert.deepEqual(lines.get(nx(pitch))[1], [0, 14 * 0.22 * 1.25 * 1.5], 'dot spacing is independent of the width multiplier');
-    assert.equal(lines.get(nx(pitch))[2], dottedWidth, 'octaves 2 and 6 share dotted thickness');
+    assert.deepEqual(lines.get(nx(pitch))[1], [0, 14 * 0.22 * 1.5 * 1.75], 'dot spacing is independent of the width multiplier');
+    assert.equal(lines.get(nx(pitch))[2], dottedWidth, 'dotted stave lines share the same thickness');
   }
   for (const pitch of [61, 63, 66, 68, 70]) {
-    assert.deepEqual(lines.get(nx(pitch)), [dark, [7, 5], width], 'all octave 4 stave lines are dashed');
+    assert.deepEqual(lines.get(nx(pitch)), [dark, [9, 7], width], 'all octave 4 stave lines are dashed');
   }
   assert.ok(barStrokes.get(ny(4) + 0.5) > lastStave, 'the barline is drawn over the stave');
   assert.ok(barStrokes.get(0.5) > lastStave, 'the clip start boundary is drawn over the stave');
 
   const central = cv.drawing.findIndex(([op, x, y]) => op === 'moveTo' && x === nx(61) && y === 0);
   assert.ok(central >= 0);
-  assert.deepEqual(cv.drawing.slice(central - 2, central), [['setLineDash', [7, 5]], ['beginPath']]);
+  assert.deepEqual(cv.drawing.slice(central - 2, central), [['setLineDash', [9, 7]], ['beginPath']]);
   assert.deepEqual(cv.drawing.slice(central).find(([op]) => op === 'stroke').slice(0, 2), ['stroke', dark]);
 }
 
@@ -4840,16 +4840,21 @@ for (const free of [false, true]) {
 {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
-  let staveLineWidth;
+  const staveStyles = new Map();
   const drawnLedgers = () => {
     let path = [];
+    let dashes = [];
     return cv.drawing.flatMap(([op, ...args]) => {
       if (op === 'beginPath') path = [];
+      if (op === 'setLineDash') [dashes] = args;
       if (op === 'moveTo' || op === 'lineTo') path.push([op, ...args]);
-      if (op === 'stroke' && args[0] === '#111216' && path.some(([kind, x, y], i) =>
-        kind === 'moveTo' && x === nx(25) && y === 0 &&
-        path[i + 1]?.[0] === 'lineTo' && path[i + 1][1] === x && path[i + 1][2] === 376)) {
-        staveLineWidth = args[1];
+      if (op === 'stroke' && args[0] === '#111216') {
+        for (const pitch of [22, 25]) {
+          if (path.some(([kind, x, y], i) => kind === 'moveTo' && x === nx(pitch) && y === 0 &&
+            path[i + 1]?.[0] === 'lineTo' && path[i + 1][1] === x && path[i + 1][2] === 376)) {
+            staveStyles.set(pitch, { width: args[1], dashes });
+          }
+        }
       }
       if (op !== 'stroke' || args[0] !== '#111216' || !path.length || path.length % 2) return [];
       if (!path.every(([kind, x, y], i) => i % 2 === 0
@@ -4860,7 +4865,7 @@ for (const free of [false, true]) {
         const [, x, y0] = path[i];
         const [, x1, y1] = path[i + 1];
         assert.equal(x, x1, 'ledger lines run along time, like stave lines');
-        segments.push({ pitch: (x - 120 - 7) / 14, y0, y1, width: args[1] });
+        segments.push({ pitch: (x - 120 - 7) / 14, y0, y1, width: args[1], dashes });
       }
       return segments;
     });
@@ -4887,8 +4892,10 @@ for (const free of [false, true]) {
     const lines = ledgers(pitch);
     assert.deepEqual(lines.map((l) => l.pitch).sort((a, b) => a - b), expected, `complete groups for pitch ${pitch}`);
     for (const line of lines) {
-      const thick = [6, 8, 10].includes(line.pitch % 12);
-      assert.ok(Math.abs(line.width - staveLineWidth * (thick ? 1.6 : 1)) < 1e-9, 'ledger thickness matches the stave');
+      const octave = Math.floor(line.pitch / 12) - 1;
+      const stave = staveStyles.get(octave % 2 === 0 ? 22 : 25);
+      assert.equal(line.width, stave.width, 'ledger width matches its stave style');
+      assert.deepEqual(line.dashes, stave.dashes, 'ledger dot pattern matches its stave style');
       assert.ok(line.y0 < ny(1) && line.y1 > ny(1) && line.y1 < ny(2), 'ledgers surround only the notehead, not its duration');
     }
   }

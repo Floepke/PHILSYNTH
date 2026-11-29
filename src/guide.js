@@ -207,10 +207,10 @@ export const GUIDE = [
       {
         title: 'Groups of two and groups of three',
         items: [
-          'The black keys of a piano form a repeating pattern: a group of <b>two</b> (C♯ and D♯) followed by a group of <b>three</b> (F♯, G♯ and A♯). The stave repeats exactly that pattern. The lines of the group of two are <b>thin</b>; the lines of the group of three are <b>slightly thicker</b>.',
-          'The difference in weight lets the eye find its place immediately. The group of two marks C, D and E; the group of three marks F, G, A and B. As on the piano, you never count lines, you recognise the groups.',
-          'All stave lines in octaves 2 and 6 use evenly spaced dots with a tiny gap between them; octave 5 uses solid lines.',
-          'Stave lines are uniformly dark. All five stave lines of the <b>central octave</b> (octave 4) are <b>dashed</b>, it is the clef of the stave that tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or from C8 upward have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three with the same thin/thick pattern. The cursor preview has no ledger lines. A0 itself needs no ledger lines. C8 and C♯8 add the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
+          'The black keys of a piano form a repeating pattern: a group of <b>two</b> (C♯ and D♯) followed by a group of <b>three</b> (F♯, G♯ and A♯). The stave repeats exactly that pattern.',
+          'The group of two marks C, D and E; the group of three marks F, G, A and B. As on the piano, you never count lines, you recognise the groups.',
+          'From the dashed central octave, solid and dotted octaves alternate outwards. Dotted lines use evenly spaced dots with a tiny gap between them.',
+          'Stave lines are uniformly dark. All five stave lines of the <b>central octave</b> (octave 4) are <b>dashed</b>, it is the clef of the stave that tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or from C8 upward have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three. Ledger lines match the stave widths and continue the alternating octave pattern. The cursor preview has no ledger lines. A0 itself needs no ledger lines. C8 and C♯8 add the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
         ],
       },
       {
