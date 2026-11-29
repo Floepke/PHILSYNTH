@@ -11,9 +11,10 @@
 import { FONT, WEIGHT, fontSize } from './font.js';
 import { MIN_GAP, NEW_POINT_ROUND, curvePolyline, normalizeCurve, sampleAt } from './curve.js';
 import { doublePress } from './doublepress.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from './points.js';
 
 const PAD = 12;
-const HIT = 9; // px
+const HIT = POINT_HIT;
 const ROUND_STEP = 0.05;
 
 const IN = (x) => `in ${x.toFixed(3)}`;
@@ -180,7 +181,7 @@ export function createCurveEditor({ curve, color = '#c0a040', title = 'Shaping c
       const [x, y] = toPx(p);
       const active = i === hover || i === drag;
       g.beginPath();
-      g.arc(x, y, active ? 6 : 4.5, 0, Math.PI * 2);
+      g.arc(x, y, active ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
       g.fillStyle = active ? '#fff' : color;
       g.fill();
       g.lineWidth = 1.5;
@@ -188,7 +189,7 @@ export function createCurveEditor({ curve, color = '#c0a040', title = 'Shaping c
       g.stroke();
       if (p.r) { // rounding ring
         g.beginPath();
-        g.arc(x, y, 8 + p.r * 6, -Math.PI / 2, -Math.PI / 2 + p.r * Math.PI * 2);
+        g.arc(x, y, ringRadius(p.r), -Math.PI / 2, -Math.PI / 2 + p.r * Math.PI * 2);
         g.strokeStyle = active ? '#fff' : color;
         g.stroke();
       }

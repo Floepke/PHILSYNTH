@@ -27,12 +27,13 @@ import { doublePress } from '../doublepress.js';
 import { TOP_MARGIN } from './pianoroll.js';
 import { clipResizeBounds } from './clipplacement.js';
 import { TIME_GRID, beatsShown, spacedBars } from './timegrid.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from '../points.js';
 
 const GUTTER = 36;
 const VALUE_H = 24; // value scale strip at the bottom
 const PAD = 12; // free space left/right of the value range without a Margin Size preference
 const MIN_RANGE = 160; // px the value range keeps when the Margin Size does not fit
-const HIT = 8;
+const HIT = POINT_HIT;
 const ROUND_STEP = 0.05;
 const BG = '#45464e';
 const PLAYHEAD = '#ff916e';
@@ -225,12 +226,12 @@ export function createAutomationLane(host, ctx) {
         for (const p of pts) {
           const x = xOf(p.v);
           const y = yOf(p.t);
-          if (y < -20 || y > bot + 20) continue;
+          if (y < -32 || y > bot + 32) continue;
           const sel = selected.has(p);
           const active = sel || p === hover;
           g.globalAlpha = p.t >= 0 && p.t <= clip.length ? 1 : 0.45;
           g.beginPath();
-          g.arc(x, y, active ? 6 : 4.5, 0, Math.PI * 2);
+          g.arc(x, y, active ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
           g.fillStyle = sel ? SELECT : active ? '#fff' : color;
           g.fill();
           g.lineWidth = 1.5;
@@ -238,7 +239,7 @@ export function createAutomationLane(host, ctx) {
           g.stroke();
           if (p.r) { // rounding ring
             g.beginPath();
-            g.arc(x, y, 8 + p.r * 6, -Math.PI / 2, -Math.PI / 2 + p.r * Math.PI * 2);
+            g.arc(x, y, ringRadius(p.r), -Math.PI / 2, -Math.PI / 2 + p.r * Math.PI * 2);
             g.strokeStyle = SELECT;
             g.lineWidth = 1.5;
             g.stroke();

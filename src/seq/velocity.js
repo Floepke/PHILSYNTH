@@ -16,17 +16,18 @@
 //                                       curve point it spans snaps onto it (the selected notes, or
 //                                       every note of the clip when nothing is selected)
 //   right-drag                         rectangle-select note starts and individual curve points
-//   right-click a curve point           menu: Delete point (not the first)
+//   right-click a curve point           delete it (not the first)
 import { FONT, WEIGHT, fontSize } from '../font.js';
 import { pianoTimeStep, snapRound, clean, notePoints, noteVelAt, applyVelLine } from '../song.js';
 import { curvePolyline, sampleAt, NEW_NOTE_POINT_ROUND } from '../curve.js';
 import { doublePress } from '../doublepress.js';
 import { capture, clamp } from './surface.js';
 import { registerShortcutMenu } from '../shortcuts.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from '../points.js';
 
 export const VEL_W = 84; // default width; the piano roll's ruler drags it wider (o.width())
 const PAD = 7;
-const HIT = 7;
+const HIT = POINT_HIT;
 const ROUND_STEP = 0.05;
 const SELECT = '#607c69';
 const VEL_SNAP = 16; // velocity snapping levels: 0, 1/16 .. 1
@@ -222,7 +223,7 @@ export function createVelocityStrip(o) {
         g.globalAlpha = 1;
         if (y >= o.top() - HIT && y <= bottom + HIT) {
           g.beginPath();
-          g.arc(xv(n.vel), y, hover?.note === n || drag?.note === n ? 4 : 3, 0, Math.PI * 2);
+          g.arc(xv(n.vel), y, hover?.note === n || drag?.note === n ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
           g.fillStyle = on ? SELECT : color;
           g.fill();
         }
@@ -230,15 +231,15 @@ export function createVelocityStrip(o) {
       if (group) {
         // Selected notes retain their own curves; show handles at their actual points.
         const pts = group.points;
-        const first = pointIndex(pts, o.timeAt(o.top() - 14));
-        const end = pointIndex(pts, o.timeAt(bottom + 14));
+        const first = pointIndex(pts, o.timeAt(o.top() - 32));
+        const end = pointIndex(pts, o.timeAt(bottom + 32));
         for (let i = first; i < end; i++) {
           const p = pts[i];
           const x = xv(p.v);
           const y = o.yOf(p.t);
           const active = (p.point && drag?.point === p.point) || (hover?.kind === 'point' && hover.i === i);
           g.beginPath();
-          g.arc(x, y, active ? 5.5 : 4.5, 0, Math.PI * 2);
+          g.arc(x, y, active ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
           g.fillStyle = active ? '#fff' : selectedPoints.has(p.point) || sel.has(p.note) ? SELECT : color;
           g.fill();
           g.lineWidth = 1.5;
@@ -246,7 +247,7 @@ export function createVelocityStrip(o) {
           g.stroke();
           if (p.r) {
             g.beginPath();
-            g.arc(x, y, 7 + p.r * 5, -Math.PI / 2, -Math.PI / 2 + p.r * Math.PI * 2);
+            g.arc(x, y, ringRadius(p.r), -Math.PI / 2, -Math.PI / 2 + p.r * Math.PI * 2);
             g.strokeStyle = SELECT;
             g.stroke();
           }
@@ -488,7 +489,7 @@ export function createVelocityStrip(o) {
         const items = pointMenuItems(p);
         e.preventDefault();
         o.selectRect(e, x, y, () => {
-          if (i >= 0) o.menu({ x: e.clientX, y: e.clientY, items, shortcutScope: 'velocity' });
+          if (i >= 0) items[0].action(); // right-click a point: delete it
           else {
             selectedPoints.clear();
             o.setSelected(new Set());

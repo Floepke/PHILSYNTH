@@ -65,6 +65,7 @@ import { doublePress } from '../doublepress.js';
 import { NEW_NOTE_POINT_ROUND } from '../curve.js';
 import { wheelNotches } from '../params.js';
 import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars } from './timegrid.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius } from '../points.js';
 
 const CENTRAL = [61, 63, 66, 68, 70]; // black keys of octave 4
 const GRID_LOW = 22; // A#0 (American notation)
@@ -93,7 +94,7 @@ const HEAD_STRETCH = 1.25; // noteheads are stretched along the time (y) axis
 const SIG_SIZE = 56; // px, time signature digits next to the stave
 const MEASURE_SIZE = 40;
 const SIG_SLANT = Math.PI / 18; // 10°, tilt of the time signature divider
-const GUTTER = 25; // bar / beat ruler (right of the velocity strip)
+const GUTTER = 25; // divider between the piano roll and the velocity strip
 const VEL_MIN = 0; // the ruler drags the velocity strip between these widths; the grid scales
 const VEL_MAX_SHARE = 0.5; // of the roll width
 const BG = '#5d5e6a';
@@ -113,7 +114,7 @@ const BOUNDARY = STAVE;
 const TIME_EPSILON = 1e-7;
 const MICRO_PX = 4; // px of sideways Shift-drag per cent of micropitch
 const SLIDER_W = 160; // px, the micropitch slider (±50 cents)
-const BEND_HIT = 8; // px, grab radius of a bend point
+const BEND_HIT = POINT_HIT; // px, grab radius of a bend point
 const DURATION_DRAG_THRESHOLD = 10; // px, minimum drag distance to resize a note's duration
 const HZ_MAX = 24; // pitch (x) zoom: 1 = all 128 keys fit
 const HZ_STEP = 1.15; // per wheel notch
@@ -546,10 +547,10 @@ export function createPianoRoll(host, ctx) {
       for (let i = first; i < end; i++) {
         const b = n.bends[i];
         const { x, y } = bendXY(n, b);
-        if (x < gridX() - 14 || x > rollRight() + 14) continue;
+        if (x < gridX() - 32 || x > rollRight() + 32) continue;
         const active = (drag?.kind === 'bend' && drag.note === n && drag.i === i) || (hoverBend?.note === n && hoverBend.i === i);
         g.beginPath();
-        g.arc(x, y, active ? 5.5 : 4.5, 0, Math.PI * 2);
+        g.arc(x, y, active ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
         g.fillStyle = active ? '#fff' : SELECT;
         g.fill();
         g.lineWidth = 1.5;
@@ -557,7 +558,7 @@ export function createPianoRoll(host, ctx) {
         g.stroke();
         if (b.r) {
           g.beginPath();
-          g.arc(x, y, 7 + b.r * 5, -Math.PI / 2, -Math.PI / 2 + b.r * Math.PI * 2);
+          g.arc(x, y, ringRadius(b.r), -Math.PI / 2, -Math.PI / 2 + b.r * Math.PI * 2);
           g.strokeStyle = SELECT;
           g.stroke();
         }

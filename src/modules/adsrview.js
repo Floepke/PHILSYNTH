@@ -11,12 +11,13 @@ import { FONT, WEIGHT, fontSize } from '../font.js';
 import { attackLevel, decayLevel, releaseLevel } from './adsrcurve.js';
 import { showMenu } from '../seq/menu.js';
 import { registerShortcutMenu } from '../shortcuts.js';
+import { POINT_ACTIVE_R, POINT_HIT, POINT_R } from '../points.js';
 
 const T_MIN = 0.001;
 const T_MAX = 10; // default lane range (OSC)
 const PAD = 7;
 const SUSTAIN_W = 0.16; // share of the width for the sustain plateau
-const HIT = 10; // px
+const HIT = POINT_HIT;
 const CURVE_PER_PX = 2; // curve % per pixel of vertical drag
 
 // Time (s) <-> share of a stage lane (0..1), log axis
@@ -193,8 +194,8 @@ export function createAdsrView({ color = '#db7c3d', values, params, setParam, be
       g.strokeStyle = '#111';
       g.lineWidth = 1;
       g.beginPath();
-      if (k.endsWith('Dot')) g.arc(p.x, p.y, on ? 4.5 : 3.5, 0, Math.PI * 2);
-      else { const r = on ? 5 : 4; g.rect(p.x - r, p.y - r, 2 * r, 2 * r); }
+      if (k.endsWith('Dot')) g.arc(p.x, p.y, on ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
+      else { const r = on ? POINT_ACTIVE_R - 1 : POINT_R - 1; g.rect(p.x - r, p.y - r, 2 * r, 2 * r); }
       g.fill();
       g.stroke();
     }

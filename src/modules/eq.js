@@ -5,6 +5,7 @@
 // DSP: eq.dsp.js (C++: cpp/eq.h).
 import { BANDS, MAX_DB, responseDb } from './eq.dsp.js';
 import { nudge, wheelAccumulator, wheelDelta } from '../params.js';
+import { POINT_ACTIVE_R, POINT_R } from '../points.js';
 
 const hz = (f) => (f >= 1000 ? `${+(f / 1000).toFixed(2)} kHz` : `${f} Hz`);
 const dB = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
@@ -72,7 +73,7 @@ export function createEqView({ color = '#7a6aa8', values, setParam, beginEdit, e
     g.fillStyle = color;
     BANDS.forEach((_, i) => {
       g.beginPath();
-      g.arc(bandX(i, w), yOf(gs[i], h), i === drag ? 5 : 3.5, 0, Math.PI * 2);
+      g.arc(bandX(i, w), yOf(gs[i], h), i === drag ? POINT_ACTIVE_R : POINT_R, 0, Math.PI * 2);
       g.fill();
     });
   };

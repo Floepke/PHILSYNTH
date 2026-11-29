@@ -3327,7 +3327,7 @@ for (const cancelled of [false, true]) {
   assert.deepEqual(a.vels?.map((p) => p.t), [1]);
   assert.deepEqual(b.vels?.map((p) => p.t), [0.5]);
   assert.equal(b.vel, 0.5, 'moving points never changes start velocity');
-  // wheel rounds the point; right click offers deletion without deleting immediately
+  // wheel rounds the point; right click deletes it
   point(cv, 'wheel', vx(1), ny(2.5), { deltaY: -100 });
   assert.equal(b.vels[0].r, 0.55);
   b.vels[0].r = 1;
@@ -3335,11 +3335,8 @@ for (const cancelled of [false, true]) {
   assert.equal(b.vels[0].r, 1, 'already at maximum rounding');
   point(cv, 'wheel', vx(1), ny(2.5), { deltaY: 100 });
   assert.equal(b.vels[0].r, 0.95);
-  holdRightClick(cv, vx(1), ny(2.5));
-  assert.ok(b.vels, 'releasing after the menu opened does not delete');
-  assert.ok(b.vels);
-  pick(menus, 'Delete point');
-  assert.equal('vels' in b, false);
+  click(cv, vx(1), ny(2.5), { button: 2 });
+  assert.equal('vels' in b, false, 'right-click deletes the point');
   assert.deepEqual(a.vels, [{ t: 1, v: 0.5, r: 0.5 }], 'deleting a point does not remove a different-time point');
   assert.ok(changes() > 4);
 }
@@ -3585,7 +3582,7 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
   };
   const before = curve();
   assert.ok(before.length < 2500, 'velocity paths omit offscreen vertices');
-  assert.ok(before.every(([, y]) => y >= -7.001 && y <= 383.001));
+  assert.ok(before.every(([, y]) => y >= -11.001 && y <= 387.001));
   assert.ok(cv.drawing.filter(([op, x]) => op === 'arc' && x < 84).length < 200,
     'offscreen selected velocity handles are not submitted');
   n.vels[4800].v += 0.1;
@@ -3943,12 +3940,10 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
     assert.equal(n.vels.length, 1);
     assert.equal(n.vels[0].v, 0.3125, 'replacing a point at the same time also snaps');
   }
-  holdRightClick(cv, vx(0.5), ny(1));
-  const firstMenu = menus.at(-1).items;
-  assert.equal(firstMenu.find((i) => i.label === 'Delete point').disabled, true, 'cannot delete the start point');
-  holdRightClick(cv, vx(0.3125), ny(2.5));
-  assert.ok(clip.notes[0].vels, 'opening menu does not delete');
-  pick(menus, 'Delete point');
+  click(cv, vx(0.5), ny(1), { button: 2 });
+  assert.equal(menus.length, 0, 'right-clicking the start point opens no menu');
+  assert.ok(clip.notes[0].vels, 'and cannot delete the start point');
+  click(cv, vx(0.3125), ny(2.5), { button: 2 });
   assert.ok(clip.notes.every((n) => !n.vels), 'deletion still works for shared curves');
 }
 
@@ -4215,10 +4210,8 @@ for (const free of [false, true]) {
   dbl(rc, 7 + 0.9 * 70, ny(2));
   assert.equal(clip.notes[0].vels.length, 1);
   click(rc, 7 + 0.9 * 70, ny(2), { button: 2 });
-  assert.equal(menus.length, 1, 'a normal right-click opens the velocity menu');
-  assert.equal(clip.notes[0].vels.length, 1, 'and deletes nothing by itself');
-  menus[0].items.find((it) => it.label === 'Delete point').action();
-  assert.equal('vels' in clip.notes[0], false, 'Delete point removes it');
+  assert.equal(menus.length, 0, 'a normal right-click opens no velocity menu');
+  assert.equal('vels' in clip.notes[0], false, 'right-click deletes the point');
 }
 
 // Automation lane: insert, drag (snapped, between neighbours), round, delete.
