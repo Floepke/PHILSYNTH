@@ -169,7 +169,7 @@ import { Engine } from '../src/engine.js';
 }
 
 const fileText = (values) => JSON.stringify({ format: PREFERENCES_FORMAT, version: 1, values });
-const color = { id: WOOD_TINT_ID, label: 'Wood Tint', category: 'Interface', type: 'color', defaultValue: '#290000' };
+const color = { id: WOOD_TINT_ID, label: 'Wood Tint', category: 'Interface', type: 'color', defaultValue: '#3e1d40' };
 {
   const properties = new Map();
   globalThis.document = { documentElement: { style: { setProperty: (key, value) => properties.set(key, value) } } };

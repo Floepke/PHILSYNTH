@@ -42,7 +42,7 @@
   --seq-divider: 48px;
   --panel-divider-width: 48px;
   --window-frame: 6px;
-  --wood-tint: #585858;
+  --wood-tint: #3e1d40;
   --wood-base: color-mix(in srgb, var(--wood-tint) 84%, #000);
   --wood-raised: color-mix(in srgb, var(--wood-tint) 58%, #000);
   --wood-inset: color-mix(in srgb, var(--wood-tint) 35%, #000);

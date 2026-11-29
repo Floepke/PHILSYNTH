@@ -111,10 +111,7 @@ app.whenReady().then(async () => {
       assert.equal(dialog.backdropBackground, 'rgba(0, 0, 0, 0)', 'dialogs do not darken the background');
       assert.equal(dialog.backdropFilter, 'none', 'dialogs do not blur the background');
     }
-    for (const { selector, background, image, filter } of results.surfaces) {
-      const [r, g, b] = background.match(/[\d.]+/g).map(Number);
-      assert.equal(r, g, selector + ' has neutral background');
-      assert.equal(g, b, selector + ' has neutral background');
+    for (const { selector, image, filter } of results.surfaces) {
       assert.ok(image.includes('data:image/svg+xml'), selector + ' retains wood texture');
       assert.equal(filter, 'none', selector + ' does not desaturate its children');
     }
@@ -182,7 +179,7 @@ app.whenReady().then(async () => {
       ['/src/dsp/analysis.js', ['text/javascript', readFileSync(new URL('../src/dsp/analysis.js', import.meta.url), 'utf8')]],
       ['/src/audioeditor/id.js', ['text/javascript', readFileSync(new URL('../src/audioeditor/id.js', import.meta.url), 'utf8')]],
       ['/src/seq/menu.js', ['text/javascript', readFileSync(new URL('../src/seq/menu.js', import.meta.url), 'utf8')]],
-      ...['woodtheme', 'modcolor', 'preferences', 'preferencesdialog', 'interfacepreferences', 'audiopreferences', 'timelinepreferences', 'pianorollpreferences', 'patcherpreferences', 'midipreferences', 'midi', 'modmidi', 'dialogs', 'song', 'curve', 'fileformat', 'shortcuts'].map(name => [`/src/${name}.js`, ['text/javascript',
+      ...['woodtheme', 'modcolor', 'preferences', 'preferencesdialog', 'interfacepreferences', 'audiopreferences', 'timelinepreferences', 'pianorollpreferences', 'patcherpreferences', 'midipreferences', 'font', 'midi', 'modmidi', 'dialogs', 'song', 'curve', 'fileformat', 'shortcuts'].map(name => [`/src/${name}.js`, ['text/javascript',
         readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8')]]),
     ]);
     server = http.createServer((req, res) => {
@@ -194,7 +191,7 @@ app.whenReady().then(async () => {
     const url = `http://127.0.0.1:${server.address().port}/`;
     await win.loadURL(url);
     const run = code => win.webContents.executeJavaScript(code);
-    const tint = () => run("document.documentElement.style.getPropertyValue('--wood-tint')");
+    const tint = () => run("getComputedStyle(document.documentElement).getPropertyValue('--wood-tint').trim()");
     const change = rgb => run(`(() => {
       ['r', 'g', 'b'].forEach((c, i) => { document.getElementById('pref-interface-woodTint-' + c).value = ${JSON.stringify(rgb)}[i]; });
       document.getElementById('pref-interface-woodTint-r').dispatchEvent(new Event('input'));
@@ -202,6 +199,15 @@ app.whenReady().then(async () => {
     const submit = value => run(`document.querySelector('#preferences-dialog form').requestSubmit(document.querySelector('#preferences-dialog button[value="${value}"]'))`);
     const open = () => run('window.openPreferences()');
     const flushClose = () => run('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    await run(`new Promise((resolve, reject) => {
+      const deadline = Date.now() + 5000;
+      const check = () => {
+        if (typeof window.openPreferences === 'function') resolve();
+        else if (Date.now() >= deadline) reject(new Error('Preferences UI did not initialize'));
+        else setTimeout(check, 10);
+      };
+      check();
+    })`);
     const initialSize = win.getSize();
     for (const width of [1200, 360]) {
       win.setSize(width, 700);
