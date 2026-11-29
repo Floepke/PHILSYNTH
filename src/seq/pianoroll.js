@@ -130,6 +130,7 @@ export { GRID_MIN_PX } from './timegrid.js';
 export function createPianoRoll(host, ctx) {
   const view = { sy: -TOP_MARGIN, ppq: 48, velW: VEL_W, hz: 1, hx: 0 }; // hz / hx: pitch zoom, px scrolled sideways
   let hover = null; // { pitch, t } where a click would insert a note
+  let hoverEnabled = false;
   let endHover = false; // the pointer is on the clip's end line
   let hoverPitch = null;
   let drag = null;
@@ -1035,7 +1036,7 @@ export function createPianoRoll(host, ctx) {
     const h = inside && !hoverBend ? hit(x, y) : null;
     endHover = !h && onClipEnd(x, y);
     hoverPitch = x >= gridX() && x < rollRight() ? (inKeyboard(x, y) ? keyAt(x, y) : pitchAt(x)) : null;
-    hover = inside && !h && !hoverBend ? { pitch: pitchAt(x), t: Math.max(0, snapFloor(timeAt(y), step())) } : null;
+    hover = hoverEnabled && inside && !h && !hoverBend ? { pitch: pitchAt(x), t: Math.max(0, snapFloor(timeAt(y), step())) } : null;
     const keyboard = keysPlay() && inKeyboard(x, y);
     cv.style.cursor = keyboard ? 'pointer' : h?.part === 'head' ? 'move' : h ? 'ns-resize' : 'default';
     const menuTip = 'right-click empty space for the menu; on a note, hold the right mouse button for the menu';
@@ -1784,6 +1785,7 @@ export function createPianoRoll(host, ctx) {
   cv.addEventListener('pointermove', (e) => {
     pointer = s.local(e);
     if (drag || e.buttons) { s.redraw(); return; }
+    hoverEnabled = true;
     const { x, y } = s.local(e);
     updateHover(x, y);
   });
@@ -1846,6 +1848,8 @@ export function createPianoRoll(host, ctx) {
   // Shift + wheel zooms pitch around the pointer; a wheel on a velocity / bend point rounds it
   // (both before the scroll / zoom handler)
   cv.addEventListener('wheel', (e) => {
+    hoverEnabled = false;
+    if (hover) { hover = null; s.redraw(); }
     if (e.ctrlKey || e.metaKey) return;
     if (e.shiftKey) {
       e.preventDefault();

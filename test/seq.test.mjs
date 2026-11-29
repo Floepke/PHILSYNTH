@@ -2513,6 +2513,40 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
 {
   const { roll } = setup();
   const cv = roll.surface.cv;
+  const heads = () => {
+    cv.drawing.length = 0;
+    roll.surface.draw();
+    return cv.drawing.filter(([op]) => op === 'ellipse').length;
+  };
+  const x = nx(60), y = ny(2);
+  assert.equal(heads(), 0, 'no insertion preview before pointer movement');
+  for (const wheel of [
+    { deltaX: 0, deltaY: 3, deltaMode: 0 },
+    { deltaX: 0, deltaY: 3, deltaMode: 1 },
+    { deltaX: 10, deltaY: 0, deltaMode: 0 },
+    { deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: true },
+    { deltaX: 0, deltaY: 100, deltaMode: 0, shiftKey: true },
+  ]) {
+    roll.setView({ sy: 0, ppq: 48, hz: 1, hx: 0 }); flush();
+    point(cv, 'pointermove', x, y);
+    assert.equal(heads(), 1, 'pointer movement shows the insertion preview');
+    fire(cv, 'wheel', { clientX: x, clientY: y, ...wheel });
+    assert.equal(heads(), 0, 'wheel or trackpad input removes the insertion preview');
+    assert.equal(heads(), 0, 'redraw does not restore the preview without pointer movement');
+  }
+  roll.setView({ sy: 0, ppq: 48, hz: 1, hx: 0 }); flush();
+  point(cv, 'pointermove', x, y);
+  point(cv, 'pointerdown', x, y, { button: 2, buttons: 2 });
+  fire(cv, 'wheel', { clientX: x, clientY: y, deltaX: 0, deltaY: 3, deltaMode: 0 });
+  point(cv, 'pointerup', x, y, { button: 2 });
+  assert.equal(heads(), 0, 'ending a drag after scrolling does not restore the preview');
+  point(cv, 'pointermove', x, y);
+  assert.equal(heads(), 1, 'the preview returns on the next pointer movement');
+}
+
+{
+  const { roll } = setup();
+  const cv = roll.surface.cv;
   roll.setView({ sy: 0 }); flush();
   const wheel = (deltaY, deltaMode = 0, deltaX = 0) => { fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX, deltaY, deltaMode }); flush(); };
   wheel(3);
