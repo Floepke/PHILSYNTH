@@ -34,8 +34,9 @@ TimeLine playhead in minutes and seconds, calculated from its musical position
 and the current BPM; it follows seeking and loop playback.
 
 Audio > Audio Latency offers Interactive (the default) and requested output
-latencies of 10, 20, 40, 80, or 160 ms. Save with OK, then restart the Electron app
-or reload the browser to apply it. Larger requests increase live keyboard/MIDI
+latencies of 5, 10, 20, 40, 80, or 160 ms. Save with OK and accept the prompt
+to restart the Electron app or reload the browser and apply the change. The project
+is autosaved first; declining leaves the setting for the next restart. Larger requests increase live keyboard/MIDI
 response latency. Web Audio and the audio device may choose a different actual
 latency. Electron now renders complete engine blocks on a dedicated worker,
 then the AudioWorklet plays them from a shared queue without waiting for DSP.

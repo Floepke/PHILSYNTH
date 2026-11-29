@@ -1,5 +1,6 @@
 // Builds a Linux AppImage and registers it in the current user's application menu.
 import { build, Platform } from 'electron-builder';
+import { readFileSync } from 'node:fs';
 import { chmod, copyFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,9 @@ import { installDesktopEntry } from './build-linux-desktop.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT = join(ROOT, 'release');
-const IMAGE = join(ROOT, 'PHILSYNTH.AppImage');
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const artifactName = `PHILSYNTH${pkg.version}.AppImage`;
+const IMAGE = join(ROOT, artifactName);
 
 if (process.platform !== 'linux') {
   console.error('build:linux runs on Linux.');
@@ -37,18 +40,18 @@ await build({
     linux: {
       target: 'AppImage',
       executableName: 'PHILSYNTH',
-      artifactName: 'PHILSYNTH.AppImage',
+      artifactName,
       category: 'AudioVideo',
       synopsis: 'Modular synthesizer',
       icon: join(ROOT, 'build', 'icons'),
       syncDesktopName: true,
     },
-    appImage: { artifactName: 'PHILSYNTH.AppImage' },
+    appImage: { artifactName },
   },
 });
 const temporaryImage = `${IMAGE}.${process.pid}.tmp`;
 try {
-  await copyFile(join(OUT, 'PHILSYNTH.AppImage'), temporaryImage);
+  await copyFile(join(OUT, artifactName), temporaryImage);
   await chmod(temporaryImage, 0o755);
   // Replace atomically so rebuilding also works while the previous AppImage is running.
   await rename(temporaryImage, IMAGE);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { confirmDialog, infoDialog } from '../src/dialogs.js';
-import { exitToOS } from '../src/exit.js';
+import { exitToOS, restartApp } from '../src/exit.js';
 import { createPersistence } from '../src/persist.js';
 
 class Dialog extends EventTarget {
@@ -9,7 +9,7 @@ class Dialog extends EventTarget {
   close(value = '') { this.open = false; this.returnValue = value; this.dispatchEvent(new Event('close')); }
 }
 const dialog = new Dialog();
-const elements = new Map(['confirm-title', 'confirm-text', 'confirm-ok', 'confirm-cancel'].map((id) => [id, { textContent: '' }]));
+const elements = new Map(['confirm-title', 'confirm-text', 'confirm-ok', 'confirm-cancel'].map((id) => [id, { textContent: '', focus() {} }]));
 elements.set('confirm-dialog', dialog);
 globalThis.document = { getElementById: (id) => elements.get(id) };
 let closes = 0;
@@ -24,6 +24,40 @@ const key = (value, repeat = false) => {
   dialog.dispatchEvent(e);
   return e;
 };
+
+{
+  let restarts = 0;
+  window.modsynthExit = { restart: async () => { assert.equal(saves, 1); restarts++; } };
+  const cancelled = restartApp(persist, notify);
+  assert.equal(elements.get('confirm-title').textContent, 'Restart PHILSYNTH?');
+  dialog.close('cancel');
+  await cancelled;
+  assert.equal(saves, 0, 'declining restart does not autosave or restart');
+  assert.equal(restarts, 0);
+  const failed = restartApp({ flush: async () => ({ local: false, disk: false }) }, notify);
+  dialog.close('ok');
+  await failed;
+  assert.equal(restarts, 0, 'failed autosave prevents restart');
+  assert.match(messages.pop(), /autosave failed/);
+  const done = restartApp(persist, notify);
+  dialog.close('ok');
+  await done;
+  assert.equal(restarts, 1, 'desktop restart follows successful autosave');
+  delete window.modsynthExit;
+  saves = 0;
+}
+{
+  let reloads = 0;
+  window.location = { reload() { reloads++; } };
+  const done = restartApp(persist, notify);
+  assert.equal(elements.get('confirm-title').textContent, 'Reload PHILSYNTH?');
+  dialog.close('ok');
+  await done;
+  assert.equal(saves, 1);
+  assert.equal(reloads, 1, 'browser reload follows successful autosave');
+  delete window.location;
+  saves = 0;
+}
 
 {
   let confirmed = 0;

@@ -31,11 +31,26 @@ app.whenReady().then(async () => {
     assert.equal(await win.webContents.executeJavaScript('window.requests'), 3, 'Cmd/Ctrl+Q quit requests confirmation');
     ipcMain.emit('exit:confirm', { sender: win.webContents, senderFrame: { url: 'https://untrusted.invalid/' } });
     assert.equal(exit.isApproved(), false, 'untrusted frames cannot approve exit');
+    const originalRelaunch = app.relaunch;
+    const originalQuit = app.quit;
+    let relaunchOptions;
+    let quitCalled = false;
+    try {
+      app.relaunch = (options) => { relaunchOptions = options; };
+      app.quit = () => { quitCalled = true; };
+      await win.webContents.executeJavaScript('window.modsynthExit.restart()');
+      assert.deepEqual(relaunchOptions, process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {});
+      assert.equal(quitCalled, true, 'restart quits the current app after scheduling a relaunch');
+      assert.equal(exit.isApproved(), true, 'restart bypasses the exit interception');
+    } finally {
+      app.relaunch = originalRelaunch;
+      app.quit = originalQuit;
+    }
     app.once('before-quit', () => {
       assert.equal(exit.isApproved(), true);
       console.log('native exit tests passed: close and quit require renderer approval');
     });
-    await win.webContents.executeJavaScript('window.modsynthExit.confirm();');
+    app.quit();
   } catch (err) {
     console.error(err);
     app.exit(1);

@@ -150,7 +150,7 @@ function setup({ snapVelocity = false } = {}) {
     select(id) { song.selected = id; roll.reveal(); roll.redraw(); arranger.redraw(); },
     preview: { on() { previews++; return {}; }, off(h) { if (h) previews--; } },
   };
-  const rollHost = { ...host(), clientWidth: ROLL_WIDTH };
+  const rollHost = { ...host(), clientWidth: ROLL_WIDTH, children: [], append(...children) { this.children.push(...children); } };
   const roll = createPianoRoll(rollHost, ctx);
   const initialView = roll.getView();
   const initialSnap = ctx.pianorollPreferences.snapVelocity;
@@ -742,7 +742,7 @@ const assertNoOverlap = (song) => {
   const cv = roll.surface.cv;
   clip.notes.push(note(60, 1, 2), note(63, 2, 1), note(67, 5, 1), note(70, 20, 1));
   const keyFill = (p) => {
-    const i = cv.drawing.findLastIndex(([op, x, y, w]) => (op === 'fillRect' || op === 'roundRect') && y === 377 && x <= nx(p) && nx(p) < x + w);
+    const i = cv.drawing.findLastIndex(([op, x, y, w]) => (op === 'fillRect' || op === 'roundRect') && y === 376 && x <= nx(p) && nx(p) < x + w);
     return cv.drawing[i]?.[0] === 'roundRect' ? cv.drawing[i + 1]?.[1] : cv.drawing[i]?.at(-1); // black keys: the fill after the rounded rect
   };
   const paintAt = (pos, playing = true) => {
@@ -819,7 +819,7 @@ for (const ending of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'
   key(cv, 'a', { ctrlKey: true });
   point(cv, 'pointerdown', nx(60), 390, { buttons: 1 });
   assert.deepEqual(calls, [['on', 60]]);
-  assert.ok(cv.drawing.some(([op, , y, , , color]) => op === 'fillRect' && y === 377 && color === '#ff916e'), 'held key highlighted');
+  assert.ok(cv.drawing.some(([op, , y, , , color]) => op === 'fillRect' && y === 376 && color === '#ff916e'), 'held key highlighted');
   if (ending === 'pointerup') {
     // keys held on the MIDI device / computer keyboard light up in the selection colour
     const held = new Set([62, 63]);
@@ -827,7 +827,7 @@ for (const ending of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'
     roll.redraw();
     flush();
     const keyFill = (p) => {
-    const i = cv.drawing.findLastIndex(([op, x, y, w]) => (op === 'fillRect' || op === 'roundRect') && y === 377 && x <= nx(p) && nx(p) < x + w);
+    const i = cv.drawing.findLastIndex(([op, x, y, w]) => (op === 'fillRect' || op === 'roundRect') && y === 376 && x <= nx(p) && nx(p) < x + w);
     return cv.drawing[i]?.[0] === 'roundRect' ? cv.drawing[i + 1]?.[1] : cv.drawing[i]?.at(-1); // black keys: the fill after the rounded rect
   };
     assert.equal(keyFill(62), '#607c69', 'held white key: selection green');
@@ -4475,6 +4475,9 @@ for (const free of [false, true]) {
   click(cv, nx(60), 380, { button: 2 });
   assert.deepEqual(clip.notes, before);
   assert.ok(cv.drawing.some(([op, x, y, w, h]) => op === 'fillRect' && x === 0 && y === 376 && w === ROLL_WIDTH && h === 24));
+  assert.ok(!cv.drawing.some(([op, x, y], i, drawing) => op === 'moveTo' && x === ROLL_LEFT && y === 376 &&
+    drawing[i + 1]?.[0] === 'lineTo' && drawing[i + 1][1] === ROLL_WIDTH - ROLL_SB && drawing[i + 1][2] === y),
+  'no border is drawn across the top of the keyboard');
   assert.ok(cv.drawing.some(([op, x, y, w, h]) => op === 'roundRect' && x === nx(60) - 7.5 && y > 48 && w === 15 && Math.abs(y + h - 96) < 1e-9));
   // noteheads: tilted ovals stretched 1.25× along time, with a thick (unstretched) outline; a white
   // C head is the black oval widened towards C# (its left edge stays, so its middle moves right)
@@ -4509,6 +4512,36 @@ for (const free of [false, true]) {
   const atPointer = (96 + roll.getView().sy) / roll.getView().ppq;
   fire(cv, 'wheel', { clientX: nx(72), clientY: 96, deltaY: -100, deltaMode: 0, ctrlKey: true });
   assert.ok(Math.abs((96 + roll.getView().sy) / roll.getView().ppq - atPointer) < 1e-9);
+}
+
+// The signature divider is centered between the visible digit bounds.
+{
+  const { song, roll } = setup();
+  const cv = roll.surface.cv;
+  const metrics = (text) => ({
+    width: text.length * 28,
+    actualBoundingBoxAscent: text.startsWith('7') || text.startsWith('12') ? 35 : 42,
+    actualBoundingBoxDescent: text.startsWith('7') || text.startsWith('12') ? 4 : 1,
+  });
+  cv.context.measureText = metrics;
+  for (const [num, den] of [[7, 8], [12, 16]]) {
+    setSig(song, 0, num, den);
+    roll.setView({ ...roll.getView(), sy: -100 });
+    cv.drawing.length = 0; roll.redraw(); flush();
+    const i = cv.drawing.findIndex((draw, index, all) =>
+      draw[0] === 'fillText' && draw[1] === String(num) &&
+      all[index + 1]?.[0] === 'fillText' && all[index + 1][1] === String(den));
+    assert.ok(i >= 3, 'signature fraction is drawn');
+    const from = cv.drawing[i - 3], to = cv.drawing[i - 2];
+    assert.equal(from[0], 'moveTo');
+    assert.equal(to[0], 'lineTo');
+    const lineY = (from[2] + to[2]) / 2;
+    const numeratorBottom = cv.drawing[i][3] + metrics(String(num)).actualBoundingBoxDescent;
+    const denominatorTop = cv.drawing[i + 1][3] - metrics(String(den)).actualBoundingBoxAscent;
+    assert.ok(Math.abs((numeratorBottom + denominatorTop) / 2 - lineY) < 1e-9, 'divider is centered between the visible digits');
+    assert.ok(numeratorBottom < Math.min(from[2], to[2]) - 2, 'numerator clears the slanted line');
+    assert.ok(denominatorTop > Math.max(from[2], to[2]) + 2, 'denominator clears the slanted line');
+  }
 }
 
 // Signature gridBeats filters piano-roll beat/bar lines, not the ruler or clip boundaries.
@@ -4731,7 +4764,7 @@ for (const free of [false, true]) {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
   for (let pitch = 60; pitch < 72; pitch++) clip.notes.push(note(pitch, 1, 2));
-  const fills = () => cv.drawing.flatMap((op, i) => op[0] === 'roundRect' && op[2] < 377 ? [cv.drawing[i + 1][1]] : []); // note bodies, not black keys
+  const fills = () => cv.drawing.flatMap((op, i) => op[0] === 'roundRect' && op[2] < 376 ? [cv.drawing[i + 1][1]] : []); // note bodies, not black keys
   cv.drawing.length = 0;
   roll.redraw();
   flush();
@@ -4853,7 +4886,7 @@ for (const free of [false, true]) {
       if (op !== 'stroke' || args[0] !== '#111216' || !path.length || path.length % 2) return [];
       if (!path.every(([kind, x, y], i) => i % 2 === 0
         ? kind === 'moveTo'
-        : kind === 'lineTo' && x === path[i - 1][1] && y > path[i - 1][2] && y - path[i - 1][2] < 48)) return [];
+        : kind === 'lineTo' && x === path[i - 1][1] && y > path[i - 1][2] && y - path[i - 1][2] < roll.surface.h / 2)) return [];
       const segments = [];
       for (let i = 0; i < path.length; i += 2) {
         const [, x, y0] = path[i];
@@ -4885,12 +4918,17 @@ for (const free of [false, true]) {
   ]) {
     const lines = ledgers(pitch);
     assert.deepEqual(lines.map((l) => l.pitch).sort((a, b) => a - b), expected, `complete groups for pitch ${pitch}`);
+    const headIndex = cv.drawing.findIndex(([op]) => op === 'ellipse');
+    const headCenter = cv.drawing.slice(0, headIndex).findLast(([op]) => op === 'translate')[2];
     for (const line of lines) {
       const octave = Math.floor(line.pitch / 12) - 1;
       const stave = staveStyles.get(octave % 2 === 0 ? 22 : 25);
       assert.equal(line.width, stave.width, 'ledger width matches its stave style');
       assert.deepEqual(line.dashes, stave.dashes, 'ledger dot pattern matches its stave style');
       assert.ok(line.y0 < ny(1) && line.y1 > ny(1) && line.y1 < ny(2), 'ledgers surround only the notehead, not its duration');
+      const above = ny(1) - line.y0;
+      const below = line.y1 - (2 * headCenter - ny(1));
+      assert.ok(above >= 16 - 1e-9 && Math.abs(above - below) < 1e-9, 'ledger lines extend equally beyond both ends of the notehead');
     }
   }
   assert.deepEqual(ledgers(108.49).map((l) => l.pitch), [109, 111], 'fine-tuned C8 retains its ledger pair');
@@ -4907,6 +4945,7 @@ for (const free of [false, true]) {
   const unzoomedWidth = ledgers(109)[0].width;
   roll.setView({ sy: 0, ppq: 48, hz: 2, hx: 100 }); flush();
   const zoomed = ledgers(109);
+  assert.equal(zoomed.length, 2, 'both zoomed ledger lines are detected');
   assert.equal(zoomed[1].pitch - zoomed[0].pitch, 4, 'ledger pitch spacing follows horizontal zoom');
   assert.equal(zoomed[0].width, unzoomedWidth * 2, 'ledger thickness follows horizontal zoom');
 }
@@ -4936,7 +4975,7 @@ for (const width of [240, 480, 1000, 1912, 3000]) {
   });
   assert.ok(lines.length > 0);
   assert.ok(lines.every(([from, to]) => from[2] === to[2] && from[1] >= left && to[1] <= right));
-  const bodies = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377); // note bodies, not black keys
+  const bodies = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376); // note bodies, not black keys
   assert.equal(bodies.length, 2, 'notes outside the grid bounds are still drawn');
   assert.ok(bodies[0][1] < left && bodies[1][1] > right);
 }
@@ -4956,10 +4995,10 @@ for (const width of [300, 480, 900, 1912]) {
   }
   assert.deepEqual(clip.notes.map((n) => n.pitch), Array.from({ length: 128 }, (_, i) => i), `all pitches at width ${width}`);
   assert.ok(clip.notes.every((n) => n.start === 1));
-  const keys = cv.drawing.filter(([op, , y, , h]) => (op === 'fillRect' && y === 377 && h === 23) || (op === 'roundRect' && y === 377 && h === 15)).slice(-128);
+  const keys = cv.drawing.filter(([op, , y, , h]) => (op === 'fillRect' && y === 376 && h === 24) || (op === 'roundRect' && y === 376 && h === 16)).slice(-128);
   assert.equal(keys.length, 128);
   assert.ok(keys[0][1] >= ROLL_LEFT - kw / 14 && keys.at(-1)[1] + keys.at(-1)[3] <= width + 1e-9, 'whole keyboard fits');
-  const fronts = cv.drawing.filter(([op, , y, , h]) => op === 'fillRect' && y === 377 && h === 23).slice(-75); // 75 white keys
+  const fronts = cv.drawing.filter(([op, , y, , h]) => op === 'fillRect' && y === 376 && h === 24).slice(-75); // 75 white keys
   assert.equal(fronts.length, 75);
   assert.ok(fronts.every(([, , , w]) => Math.abs(w - fronts[0][3]) < 1e-9), 'white key fronts are equally wide, like a real piano');
   assert.ok(Math.abs(fronts[7][1] - fronts[0][1] - 12 * kw) < 1e-9, 'seven fronts per octave');
@@ -5048,7 +5087,7 @@ for (const width of [300, 480, 900, 1912]) {
   click(cv, x, bottom + 10); // the dead corner beside the keyboard
   assert.equal(clip.notes.length, 0, 'the scrollbar never inserts notes');
   assert.equal(changes(), 0, 'scrolling is no undo step');
-  const keys = cv.drawing.filter(([op, , y, , h]) => op === 'roundRect' && y === 377 && h === 15);
+  const keys = cv.drawing.filter(([op, , y, , h]) => op === 'roundRect' && y === 376 && h === 16);
   assert.ok(keys.every(([, kx, , kw]) => kx + kw <= ROLL_WIDTH - ROLL_SB), 'the keyboard ends at the scrollbar');
 }
 
@@ -5188,7 +5227,7 @@ for (const width of [300, 480, 900, 1912]) {
     cv.drawing.length = 0;
     roll.redraw(); flush();
     // middles of the note bodies (a white key's head may sit off its column's middle)
-    return cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377).map(([, x, , w]) => x + w / 2).slice(0, 2);
+    return cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376).map(([, x, , w]) => x + w / 2).slice(0, 2);
   };
   const track = (y) => cv.drawing.some(([op, x0, y0, w, h, color]) => op === 'fillRect' && x0 === 0 && y0 === y && h === ROLL_SB && color === '#151517');
   const [a0, b0] = heads();
@@ -5215,7 +5254,7 @@ for (const width of [300, 480, 900, 1912]) {
   assert.ok(cv.drawing.some(([op, x, y, w, h]) => op === 'rect' && x === ROLL_LEFT && y === ROLL_SB
     && w === ROLL_WIDTH - ROLL_SB - ROLL_LEFT && h === 400 - 24 - ROLL_SB),
   'notes are clipped below the top scrollbar');
-  const bodies = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377); // note bodies, not black keys
+  const bodies = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376); // note bodies, not black keys
   assert.ok(bodies.length === 2 && bodies.every((r) => r[3] <= 48 + 1), 'notes stop growing at 48 px');
   // keys and stave stay aligned: click the keyboard and the stave under the same key
   click(cv, b1, 390);
@@ -5280,8 +5319,14 @@ for (const width of [300, 480, 900, 1912]) {
 
 // The bar ruler is a divider: dragging it widens the velocity strip and the note grid scales.
 {
-  const { clip, roll, ctx, changes } = setup();
+  const { clip, roll, rollHost, ctx, changes } = setup();
   const cv = roll.surface.cv;
+  const [rulerWood, keyboardWood] = rollHost.children;
+  const assertWoodJoin = () => {
+    assert.equal(rulerWood.style.left, keyboardWood.style.width, 'vertical and horizontal wood meet at the velocity strip edge');
+    assert.equal(parseFloat(rulerWood.style.top) + parseFloat(rulerWood.style.height),
+      parseFloat(keyboardWood.style.top) + parseFloat(keyboardWood.style.height), 'vertical wood reaches the bottom of the keyboard');
+  };
   let viewChanges = 0;
   ctx.viewChanged = () => viewChanges++;
   clip.notes.push(note(0, 1), note(127, 1));
@@ -5289,11 +5334,13 @@ for (const width of [300, 480, 900, 1912]) {
   const centers = () => { // middles of the note bodies (a white key's head may sit off its column's middle)
     cv.drawing.length = 0;
     roll.redraw(); flush();
-    return cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377).map(([, x, , w]) => x + w / 2);
+    return cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376).map(([, x, , w]) => x + w / 2);
   };
   assert.equal(roll.getView().velW, 84, 'default width');
+  assertWoodJoin();
   drag(cv, 100, 50, 200, 50);
   assert.equal(roll.getView().velW, 184, 'dragged 100 px wider');
+  assertWoodJoin();
   const left = ROLL_LEFT + 100;
   const kw = (ROLL_WIDTH - ROLL_SB - left) / 128;
   assert.deepEqual(centers(), [left + kw / 2, left + 127.5 * kw], 'the grid scales into the rest');
@@ -5304,6 +5351,7 @@ for (const width of [300, 480, 900, 1912]) {
   assert.equal(roll.getView().velW, ROLL_WIDTH * 0.5, 'at most 50 % of the roll');
   drag(cv, ROLL_WIDTH * 0.5 + 10, 50, -500, 50);
   assert.equal(roll.getView().velW, 0, 'velocity strip can collapse fully');
+  assertWoodJoin();
   point(cv, 'pointerdown', 10, 50, { buttons: 1, detail: 2 });
   point(cv, 'pointerup', 10, 50);
   assert.equal(roll.getView().velW, 84, 'double-click resets');
@@ -5362,7 +5410,7 @@ for (const width of [300, 480, 900, 1912]) {
     rollHost.resize();
     flush();
     // middles of the note bodies (a white key's head may sit off its column's middle)
-    const centers = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377).map(([, x, , w]) => x + w / 2);
+    const centers = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376).map(([, x, , w]) => x + w / 2);
     const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
     assert.deepEqual(centers, [ROLL_LEFT + kw / 2, ROLL_LEFT + 127.5 * kw]);
     roll.setView({ sx: 4000, kw: 40, sy: 0, ppq: 48 });
@@ -5373,7 +5421,7 @@ for (const width of [300, 480, 900, 1912]) {
     roll.setView({ sy: 0 });
     cv.drawing.length = 0;
     roll.redraw(); flush();
-    assert.deepEqual(cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377).map(([, x, , w]) => x + w / 2), centers);
+    assert.deepEqual(cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376).map(([, x, , w]) => x + w / 2), centers);
     assert.deepEqual(clip.notes, before, 'resizing and scrolling do not alter the notes');
     assert.deepEqual(Object.keys(roll.getView()).sort(), ['hx', 'hz', 'ppq', 'sy', 'velW'], 'the view includes pitch zoom and scroll, not preferences');
   }

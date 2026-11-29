@@ -1,6 +1,6 @@
 import { hexToRgb, rgbToHex } from './modcolor.js';
 
-export function createPreferencesDialog(preferencesManager, { loadError = '' } = {}) {
+export function createPreferencesDialog(preferencesManager, { loadError = '', onSaved } = {}) {
   const dialog = document.getElementById('preferences-dialog');
   const categories = document.getElementById('preferences-categories');
   const content = document.getElementById('preferences-content');
@@ -157,16 +157,20 @@ export function createPreferencesDialog(preferencesManager, { loadError = '' } =
     error.textContent = '';
     const controls = [...dialog.querySelectorAll('input, select, button')];
     controls.forEach((control) => { control.disabled = true; });
+    const previous = Object.fromEntries(preferencesManager.entries().map((item) => [item.id, preferencesManager.get(item.id)]));
+    let saved = false;
     try {
       await preferencesManager.save(draft);
       loadError = '';
       dialog.close('ok');
+      saved = true;
     } catch (err) {
       error.textContent = `Could not save preferences: ${err.message}`;
     } finally {
       saving = false;
       controls.forEach((control) => { control.disabled = false; });
     }
+    if (saved) onSaved?.(previous);
   });
   return () => {
     if (dialog.open) return;

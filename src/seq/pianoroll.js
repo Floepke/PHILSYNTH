@@ -405,7 +405,7 @@ export function createPianoRoll(host, ctx) {
   function ledgerLines(g, pitch, y, alpha = 1) {
     const p = basePitch(pitch);
     if (inPiano(p) && p !== PIANO_HIGH) return;
-    const half = headSize(p).height + 4;
+    const half = headSize(p).height + 16;
     const cy = headY(y, p);
     if (cy + half < gridTop() || cy - half > gridBottom()) return;
     // C..E belong to the pair, F..B to the triple; always finish the outer group.
@@ -575,29 +575,33 @@ export function createPianoRoll(host, ctx) {
       .filter((seg) => seg.at > off + TIME_EPSILON && seg.at < off + clip.length - TIME_EPSILON)
       .map((seg) => ({ t: seg.at - off, seg }))];
     const size = SIG_SIZE;
-    const gap = Math.round(size * 0.18);
-    const digitH = size * 0.75;
     g.font = `${WEIGHT} ${fontSize(size)}px ${FONT}`;
     g.fillStyle = g.strokeStyle = STAVE;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.lineWidth = size / 14;
     g.lineCap = 'round';
-    let lastY = -Infinity;
+    let lastBottom = -Infinity;
     for (const { t, seg } of sigs) {
       const y = Math.round(yOf(t));
-      if (y - lastY < 2 * (digitH + gap) + 8) continue; // zoomed out: no overlapping fractions
-      if (y + digitH + gap < 0 || y - digitH - gap > bottom) continue;
-      lastY = y;
       const num = String(seg.num);
       const den = String(seg.den);
-      const half = Math.max(g.measureText(num).width, g.measureText(den).width) / 2 + size * 0.15;
+      const numMetrics = g.measureText(num);
+      const denMetrics = g.measureText(den);
+      const half = Math.max(numMetrics.width, denMetrics.width) / 2 + size * 0.15;
+      const rise = half * Math.tan(SIG_SLANT); // the divider rises to the right, like a flattened slash
+      const gap = Math.max(Math.round(size * 0.18), rise + g.lineWidth / 2 + 2);
+      const numY = y - gap - numMetrics.actualBoundingBoxDescent;
+      const denY = y + gap + denMetrics.actualBoundingBoxAscent;
+      const top = numY - numMetrics.actualBoundingBoxAscent;
+      const end = denY + denMetrics.actualBoundingBoxDescent;
+      if (top - lastBottom < 8 || end < 0 || top > bottom) continue;
+      lastBottom = end;
       // centred in the margin left of the stave; pinned to the grid edge when the stave scrolls out on the left
       const cx = Math.max(gridX() + half + 6, (gridX() + staveLeft) / 2);
-      const rise = half * Math.tan(SIG_SLANT); // the divider rises to the right, like a flattened slash
       g.beginPath(); g.moveTo(cx - half, y + rise); g.lineTo(cx + half, y - rise); g.stroke();
-      g.fillText(num, cx, y - gap);
-      g.fillText(den, cx, y + gap + digitH);
+      g.fillText(num, cx, numY);
+      g.fillText(den, cx, denY);
     }
     g.lineCap = 'butt';
   }
@@ -867,7 +871,7 @@ export function createPianoRoll(host, ctx) {
       const fx = whiteFrontX(p);
       const fw = kw * 12 / 7;
       g.fillStyle = keyColor(p);
-      g.fillRect(fx + keyGap / 2, keysY + 1, fw - keyGap, KEYS_H - 1);
+      g.fillRect(fx + keyGap / 2, keysY, fw - keyGap, KEYS_H);
       if (p === hoverPitch) {
         g.fillStyle = PLAYHEAD;
         g.fillRect(fx + keyGap / 2, h - 5, fw - keyGap, 4);
@@ -883,7 +887,7 @@ export function createPianoRoll(host, ctx) {
       const corner = Math.min(2, (kw - keyGap) / 3); // slightly rounded bottom corners, like a real black key
       g.fillStyle = keyColor(p);
       g.beginPath();
-      g.roundRect(x + keyGap / 2, keysY + 1, kw - keyGap, BLACK_KEY - 1, [0, 0, corner, corner]);
+      g.roundRect(x + keyGap / 2, keysY, kw - keyGap, BLACK_KEY, [0, 0, corner, corner]);
       g.fill();
       if (p === hoverPitch) {
         g.fillStyle = PLAYHEAD;
@@ -894,15 +898,15 @@ export function createPianoRoll(host, ctx) {
     });
 
     // Reveal the CSS wood beams beneath the canvas without intercepting pointer input.
-    Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, width: `${GUTTER}px`, height: `${bottom - top}px` });
-    Object.assign(keyboardWood.style, { left: '0px', top: `${keysY}px`, width: `${gridX()}px`, height: `${KEYS_H}px` });
+    Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, width: `${GUTTER}px`, height: `${keysY + KEYS_H - top}px` });
+    Object.assign(keyboardWood.style, { left: '0px', top: `${keysY}px`, width: `${velW()}px`, height: `${KEYS_H}px` });
     Object.assign(keyboardRightWood.style, { left: `${w}px`, top: `${keysY}px`, width: `${fullW - w}px`, height: `${KEYS_H}px` });
     g.clearRect(velW(), top, GUTTER, bottom - top);
     g.clearRect(0, keysY, gridX(), KEYS_H);
     g.clearRect(w, keysY, fullW - w, KEYS_H);
     g.strokeStyle = '#34363e';
     g.lineWidth = 2;
-    g.beginPath(); g.moveTo(gridX(), 0); g.lineTo(gridX(), keysY); g.moveTo(gridX(), keysY); g.lineTo(w, keysY); g.stroke();
+    g.beginPath(); g.moveTo(gridX(), 0); g.lineTo(gridX(), keysY); g.stroke();
     // vertical scrollbar right of the note grid
     g.fillStyle = SB_TRACK;
     g.fillRect(w, top, fullW - w, bottom - top);

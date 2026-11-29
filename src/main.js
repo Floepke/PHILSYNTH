@@ -13,7 +13,7 @@ import { initWoodTheme, migrateWoodTint } from './woodtheme.js';
 import { createPreferencesManager } from './preferences.js';
 import { createPreferencesDialog } from './preferencesdialog.js';
 import { registerInterfacePreferences } from './interfacepreferences.js';
-import { registerAudioPreferences, audioLatencyHint } from './audiopreferences.js';
+import { registerAudioPreferences, audioLatencyHint, AUDIO_LATENCY_ID } from './audiopreferences.js';
 import { registerTimelinePreferences } from './timelinepreferences.js';
 import { registerPianorollPreferences } from './pianorollpreferences.js';
 import { registerAutomationPreferences } from './automationpreferences.js';
@@ -23,7 +23,7 @@ import { recordingReferences } from './audioeditor/references.js';
 import { registerPatcherPreferences } from './patcherpreferences.js';
 import { AudioTransport } from './audiotransport.js';
 import { unsavedDialog, exportLevelDialog, infoDialog } from './dialogs.js';
-import { exitToOS } from './exit.js';
+import { exitToOS, restartApp } from './exit.js';
 import { createSequencer } from './seq/index.js';
 import { defaultCam, validCam, toWorld, toScreen, wheelCam, fitBox, clampCam, resizeCam } from './camera.js';
 import { edgeScroll } from './seq/surface.js';
@@ -106,7 +106,14 @@ try {
   preferencesLoadError = `Could not load preferences: ${err.message}`;
   $('status').textContent = preferencesLoadError;
 }
-const openPreferences = createPreferencesDialog(preferencesManager, { loadError: preferencesLoadError });
+const openPreferences = createPreferencesDialog(preferencesManager, {
+  loadError: preferencesLoadError,
+  onSaved: (previous) => {
+    if (previous[AUDIO_LATENCY_ID] !== preferencesManager.get(AUDIO_LATENCY_ID)) {
+      restartApp(persist, (message) => { $('status').textContent = message; });
+    }
+  },
+});
 // Registered before the shortcut dispatcher: with text selected in the controller panel (e.g. the
 // manual), Cmd/Ctrl + C copies that text instead of running the patcher's Copy shortcut.
 window.addEventListener('keydown', (e) => {
@@ -2097,7 +2104,8 @@ window.modsynthExit?.onRequest(() => {
     nativeExitWaiting = true;
     dialog.addEventListener('close', () => {
       nativeExitWaiting = false;
-      request();
+      if (dialog.id === 'confirm-dialog' && $('confirm-title').textContent === 'Restart PHILSYNTH?') queueMicrotask(request);
+      else request();
     }, { once: true });
   }
 });

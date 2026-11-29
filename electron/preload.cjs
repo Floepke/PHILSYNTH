@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('modsynthExit', {
     ipcRenderer.send('exit:ready');
   },
   confirm: () => ipcRenderer.send('exit:confirm'),
+  restart: () => ipcRenderer.invoke('exit:restart'),
 });
 
 // Files go through the app's own file dialog (src/filepicker.js): it browses with list/target/

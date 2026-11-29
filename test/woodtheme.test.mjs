@@ -171,7 +171,10 @@ app.whenReady().then(async () => {
         }));
         registerAudioPreferences(window.preferencesManager);
         await window.preferencesManager.load();
-        window.openPreferences = createPreferencesDialog(window.preferencesManager);
+        window.savedPreferences = [];
+        window.openPreferences = createPreferencesDialog(window.preferencesManager, {
+          onSaved: previous => window.savedPreferences.push([previous['audio.latency'], window.preferencesManager.get('audio.latency')]),
+        });
       </script>`);
     const routes = new Map([
       ['/', ['text/html', html]],
@@ -264,24 +267,27 @@ app.whenReady().then(async () => {
       const input = document.getElementById('pref-audio-latency');
       input.value = '${value}'; input.dispatchEvent(new Event('change'));
     })()`);
+    await run('window.savedPreferences = []');
     await open();
     await audioCategory();
     assert.equal(await run("document.querySelector('#preferences-content legend').textContent"), 'Audio Latency');
     assert.equal(await run("document.getElementById('pref-audio-latency').value"), 'interactive');
-    assert.deepEqual(await run("Array.from(document.getElementById('pref-audio-latency').options, option => option.value)"), ['interactive', '10', '20', '40', '80', '160']);
+    assert.deepEqual(await run("Array.from(document.getElementById('pref-audio-latency').options, option => option.value)"), ['interactive', '5', '10', '20', '40', '80', '160']);
     await audioChange('80');
     await submit('cancel'); await flushClose();
     assert.equal(await run("window.preferencesManager.get('audio.latency')"), 'interactive', 'Cancel does not save audio latency');
+    assert.deepEqual(await run('window.savedPreferences'), [], 'Cancel does not notify about a saved change');
     await open(); await audioCategory();
-    await audioChange('80');
+    await audioChange('5');
     await submit('ok'); await flushClose();
+    assert.deepEqual(await run('window.savedPreferences'), [['interactive', '5']], 'successful save reports the old and new latency');
     await win.loadURL(url);
     await open(); await audioCategory();
-    assert.equal(await run("document.getElementById('pref-audio-latency').value"), '80', 'audio latency survives reload');
+    assert.equal(await run("document.getElementById('pref-audio-latency').value"), '5', 'audio latency survives reload');
     await run("document.querySelector('#preferences-content .preference-reset').click()");
     assert.equal(await run("document.getElementById('pref-audio-latency').value"), 'interactive', 'Reset selects the interactive default');
     await submit('cancel'); await flushClose();
-    assert.equal(await run("window.preferencesManager.get('audio.latency')"), '80', 'Cancel discards an audio latency reset');
+    assert.equal(await run("window.preferencesManager.get('audio.latency')"), '5', 'Cancel discards an audio latency reset');
     await win.loadURL(url);
     await open();
     await change([64, 128, 192]);

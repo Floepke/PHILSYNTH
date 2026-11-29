@@ -33,10 +33,17 @@ export function registerExit(app, win, local) {
   app.on('before-quit', beforeQuit);
   ipcMain.on('exit:ready', onReady);
   ipcMain.on('exit:confirm', onConfirm);
+  ipcMain.handle('exit:restart', (event) => {
+    if (!trusted(event)) throw new Error('Untrusted restart request');
+    app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : {});
+    approved = true;
+    app.quit();
+  });
   win.once('closed', () => {
     app.removeListener('before-quit', beforeQuit);
     ipcMain.removeListener('exit:ready', onReady);
     ipcMain.removeListener('exit:confirm', onConfirm);
+    ipcMain.removeHandler('exit:restart');
   });
   return { isApproved: () => approved };
 }

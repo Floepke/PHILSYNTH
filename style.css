@@ -1016,7 +1016,6 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 /* dividers are charcoal wood beams lit from above-left: rounded shading over the grain, dark chamfered edges */
 .splitter {
   --bevel-dir: to right;
-  --bevel-hi: inset 1px 0 0 rgba(224, 224, 224, 0.22);
   --bevel-lo: inset -1px 0 0 rgba(7, 7, 7, 0.9);
   --wood: var(--wood-v);
   --beam-ink: var(--wood-ink); /* text and marks drawn straight on the wood */
@@ -1025,7 +1024,7 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
   background-image:
     linear-gradient(var(--bevel-dir), rgba(5, 5, 5, 0.85) 0%, rgba(12, 12, 12, 0.45) 7%, rgba(220, 220, 220, 0.06) 22%, rgba(224, 224, 224, 0.14) 38%, rgba(0, 0, 0, 0) 55%, rgba(12, 12, 12, 0.18) 78%, rgba(7, 7, 7, 0.55) 93%, rgba(3, 3, 3, 0.9) 100%),
     var(--wood);
-  box-shadow: var(--bevel-hi), var(--bevel-lo);
+  box-shadow: var(--bevel-lo);
   cursor: move;
   transition: filter 0.12s;
   touch-action: none;
@@ -1033,7 +1032,6 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 }
 .splitter.horizontal {
   --bevel-dir: to bottom;
-  --bevel-hi: inset 0 1px 0 rgba(224, 224, 224, 0.22);
   --bevel-lo: inset 0 -1px 0 rgba(7, 7, 7, 0.9);
   --wood: var(--wood-h);
 }

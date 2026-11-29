@@ -24,13 +24,13 @@ import { Engine } from '../src/engine.js';
   manager.preview(AUDIO_LATENCY_ID, '80');
   assert.equal(audioLatencyHint(manager), 'interactive', 'preview does not change the saved startup latency');
   manager.restore();
-  await manager.save({ [AUDIO_LATENCY_ID]: '10' });
-  assert.equal(audioLatencyHint(manager), 0.01, 'milliseconds convert to seconds for AudioContext');
+  await manager.save({ [AUDIO_LATENCY_ID]: '5' });
+  assert.equal(audioLatencyHint(manager), 0.005, 'milliseconds convert to seconds for AudioContext');
   const restored = createPreferencesManager({ storage: { load: async () => stored } });
   registerAudioPreferences(restored);
   await restored.load();
-  assert.equal(audioLatencyHint(restored), 0.01, 'latency persists across sessions');
-  for (const [value, hint] of [['20', 0.02], ['40', 0.04], ['80', 0.08], ['160', 0.16], ['interactive', 'interactive']]) {
+  assert.equal(audioLatencyHint(restored), 0.005, 'latency persists across sessions');
+  for (const [value, hint] of [['10', 0.01], ['20', 0.02], ['40', 0.04], ['80', 0.08], ['160', 0.16], ['interactive', 'interactive']]) {
     await manager.save({ [AUDIO_LATENCY_ID]: value });
     assert.equal(audioLatencyHint(manager), hint);
   }
@@ -64,8 +64,10 @@ import { Engine } from '../src/engine.js';
     assert.deepEqual(options, { latencyHint: 'interactive' }, 'existing engine callers keep their default');
     assert.equal(queue.delay, 12, 'Interactive queues 20 ms plus the 512-sample burst margin at 48 kHz');
     await assert.rejects(new Engine().init({ buffered: true, latencyHint: audioLatencyHint(restored) }), error => error === stop);
-    assert.deepEqual(options, { latencyHint: 0.01 }, 'engine forwards the saved latency request');
-    assert.equal(queue.delay, 8, '10 ms reduces buffered rendering to eight blocks including the burst margin');
+    assert.deepEqual(options, { latencyHint: 0.005 }, 'engine forwards the saved latency request');
+    assert.equal(queue.delay, 6, '5 ms reduces buffered rendering to six blocks including the burst margin');
+    await assert.rejects(new Engine().init({ buffered: true, latencyHint: 0.01 }), error => error === stop);
+    assert.equal(queue.delay, 8, '10 ms retains eight blocks including the burst margin');
   } finally {
     keys.forEach((key, i) => {
       if (originals[i]) Object.defineProperty(globalThis, key, originals[i]);
