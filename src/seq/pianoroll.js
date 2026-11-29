@@ -93,7 +93,7 @@ const HEAD_STRETCH = 1.25; // noteheads are stretched along the time (y) axis
 const SIG_SIZE = 56; // px, time signature digits next to the stave
 const MEASURE_SIZE = 40;
 const SIG_SLANT = Math.PI / 18; // 10°, tilt of the time signature divider
-const GUTTER = 36; // bar / beat ruler (right of the velocity strip)
+const GUTTER = 25; // bar / beat ruler (right of the velocity strip)
 const VEL_MIN = 0; // the ruler drags the velocity strip between these widths; the grid scales
 const VEL_MAX_SHARE = 0.5; // of the roll width
 const BG = '#5d5e6a';
@@ -147,6 +147,13 @@ export function createPianoRoll(host, ctx) {
   const presses = doublePress(); // double-click a note body = down-up-DOWN: the new bend point drags at once
   const menu = (opts) => (ctx.menu ?? showMenu)({ shortcutScope: 'pianoroll', consumeOutsideClick: true, ...opts });
 
+  const rulerWood = document.createElement('div');
+  rulerWood.className = 'splitter roll-wood';
+  const keyboardWood = document.createElement('div');
+  keyboardWood.className = 'splitter horizontal roll-wood roll-keyboard-wood';
+  const keyboardRightWood = document.createElement('div');
+  keyboardRightWood.className = 'splitter horizontal roll-wood roll-keyboard-wood';
+  host.append(rulerWood, keyboardWood, keyboardRightWood);
   const s = createSurface(host, paint);
   const { cv } = s;
   const layers = new Map();
@@ -885,12 +892,16 @@ export function createPianoRoll(host, ctx) {
     g.restore();
     });
 
-    // bar / beat ruler, right of the velocity strip
-    g.fillStyle = '#292b31';
-    g.fillRect(velW(), 0, GUTTER, bottom);
+    // Reveal the CSS wood beams beneath the canvas without intercepting pointer input.
+    Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, width: `${GUTTER}px`, height: `${bottom - top}px` });
+    Object.assign(keyboardWood.style, { left: '0px', top: `${keysY}px`, width: `${gridX()}px`, height: `${KEYS_H}px` });
+    Object.assign(keyboardRightWood.style, { left: `${w}px`, top: `${keysY}px`, width: `${fullW - w}px`, height: `${KEYS_H}px` });
+    g.clearRect(velW(), top, GUTTER, bottom - top);
+    g.clearRect(0, keysY, gridX(), KEYS_H);
+    g.clearRect(w, keysY, fullW - w, KEYS_H);
     g.strokeStyle = '#34363e';
     g.lineWidth = 2;
-    g.beginPath(); g.moveTo(gridX(), 0); g.lineTo(gridX(), h); g.moveTo(0, keysY); g.lineTo(fullW, keysY); g.stroke();
+    g.beginPath(); g.moveTo(gridX(), 0); g.lineTo(gridX(), keysY); g.moveTo(gridX(), keysY); g.lineTo(w, keysY); g.stroke();
     // vertical scrollbar right of the note grid
     g.fillStyle = SB_TRACK;
     g.fillRect(w, top, fullW - w, bottom - top);

@@ -58,7 +58,7 @@ class Canvas extends EventTarget {
   classList = { add() {}, remove() {} };
   drawing = [];
   context = Object.fromEntries([
-    'setTransform', 'fillRect', 'strokeRect', 'beginPath', 'arc', 'fill', 'stroke',
+    'setTransform', 'fillRect', 'clearRect', 'strokeRect', 'beginPath', 'arc', 'fill', 'stroke',
     'save', 'rect', 'clip', 'setLineDash', 'moveTo', 'lineTo', 'restore',
     'fillText', 'strokeText', 'arcTo', 'closePath', 'ellipse', 'roundRect', 'quadraticCurveTo', 'translate', 'scale',
   ].map((name) => [name, (...args) => this.drawing.push([name, ...args])]));
@@ -126,7 +126,8 @@ const holdRightClick = (cv, x, y) => {
 };
 const host = () => ({ clientWidth: 480, clientHeight: 400, append() {} });
 const ROLL_SB = 32; // the piano roll's vertical scrollbar, right of the keys
-const ROLL_WIDTH = 120 + 128 * 14 + ROLL_SB;
+const ROLL_LEFT = 84 + 25; // velocity strip + divider
+const ROLL_WIDTH = ROLL_LEFT + 128 * 14 + ROLL_SB;
 const note = (pitch, start, length = 1, vel = 0.8) => ({ pitch, start, length, vel });
 
 function setup({ snapVelocity = false } = {}) {
@@ -168,7 +169,7 @@ const pick = (menus, label) => {
   flush();
 };
 const labels = (menus) => menus.at(-1).items.filter((i) => i !== '-').map((i) => i.label);
-const nx = (pitch) => 120 + pitch * 14 + 7;
+const nx = (pitch) => ROLL_LEFT + pitch * 14 + 7;
 const ny = (start) => start * 48;
 const ax = (start) => 70 + start * 16;
 const ay = (y) => 2 * CLIP_H + y + CLIP_H / 2;
@@ -713,7 +714,7 @@ const assertNoOverlap = (song) => {
   clip.notes.push(note(60, 0, 4));
   const expected = y => [
     ['beginPath'],
-    ['moveTo', 120, y], ['lineTo', nx(22), y],
+    ['moveTo', ROLL_LEFT, y], ['lineTo', nx(22), y],
     ['moveTo', nx(106), y], ['lineTo', ROLL_WIDTH - ROLL_SB, y],
   ];
   assert.deepEqual(move('pointerenter', nx(60), ny(1.4)), expected(60.5));
@@ -2609,7 +2610,7 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
   rc.drawing.length = 0;
   roll.redraw(); flush();
   const [x, y] = bigM()[0];
-  const LEFT = 84 + 36; // velocity strip + ruler
+  const LEFT = ROLL_LEFT;
   assert.ok(Math.abs(x - (LEFT + (rollHost.clientWidth - ROLL_SB - LEFT) / 2)) < 1, 'centred horizontally');
   assert.ok(Math.abs(y - (400 - 24) / 2) < 1, 'centred vertically');
   roll.setView({ sy: 2000 }); rc.drawing.length = 0; roll.redraw(); flush();
@@ -4531,7 +4532,7 @@ for (const free of [false, true]) {
       const [op, color, width] = cv.drawing[i];
       const from = cv.drawing[i - 2], to = cv.drawing[i - 1];
       if (op === 'stroke' && color === '#111216' && width === 4 &&
-          from[0] === 'moveTo' && to[0] === 'lineTo' && from[2] === to[2] && from[1] > 120 && from[2] > 0.5) times.push((from[2] - 0.5) / 96);
+          from[0] === 'moveTo' && to[0] === 'lineTo' && from[2] === to[2] && from[1] > ROLL_LEFT && from[2] > 0.5) times.push((from[2] - 0.5) / 96);
     }
     return times;
   };
@@ -4865,7 +4866,7 @@ for (const free of [false, true]) {
         const [, x, y0] = path[i];
         const [, x1, y1] = path[i + 1];
         assert.equal(x, x1, 'ledger lines run along time, like stave lines');
-        segments.push({ pitch: (x - 120 - 7) / 14, y0, y1, width: args[1], dashes });
+        segments.push({ pitch: (x - ROLL_LEFT - 7) / 14, y0, y1, width: args[1], dashes });
       }
       return segments;
     });
@@ -4927,17 +4928,17 @@ for (const width of [240, 480, 1000, 1912, 3000]) {
   cv.drawing.length = 0;
   roll.setView({ sx: 4676, kw: 40 });
   flush();
-  const kw = (width - ROLL_SB - 120) / 128;
-  const left = 120 + 22.5 * kw;
-  const right = 120 + 106.5 * kw;
-  const bands = cv.drawing.filter(([op, x, , , , color]) => op === 'fillRect' && color === 'rgba(0, 0, 0, 0.10)' && x >= 120);
+  const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
+  const left = ROLL_LEFT + 22.5 * kw;
+  const right = ROLL_LEFT + 106.5 * kw;
+  const bands = cv.drawing.filter(([op, x, , , , color]) => op === 'fillRect' && color === 'rgba(0, 0, 0, 0.10)' && x >= ROLL_LEFT);
   assert.ok(bands.length > 0);
   assert.ok(bands.every((b) => b[1] === left && b[3] === right - left));
   const lines = cv.drawing.flatMap(([op, color], i) => {
     const from = cv.drawing[i - 2];
     const to = cv.drawing[i - 1];
     if (op !== 'stroke' || color !== '#111216'
-      || from?.[0] !== 'moveTo' || to?.[0] !== 'lineTo' || from[2] !== to[2] || to[1] === 120) return [];
+      || from?.[0] !== 'moveTo' || to?.[0] !== 'lineTo' || from[2] !== to[2] || to[1] === ROLL_LEFT) return [];
     return [[from, to]];
   });
   assert.ok(lines.length > 0);
@@ -4954,8 +4955,8 @@ for (const width of [300, 480, 900, 1912]) {
   rollHost.clientWidth = width;
   rollHost.resize();
   flush();
-  const kw = (width - ROLL_SB - 120) / 128;
-  const center = (pitch) => 120 + (pitch + 0.5) * kw;
+  const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
+  const center = (pitch) => ROLL_LEFT + (pitch + 0.5) * kw;
   for (let pitch = 0; pitch < 128; pitch++) {
     cv.drawing.length = 0;
     click(cv, center(pitch), ny(1));
@@ -4964,7 +4965,7 @@ for (const width of [300, 480, 900, 1912]) {
   assert.ok(clip.notes.every((n) => n.start === 1));
   const keys = cv.drawing.filter(([op, , y, , h]) => (op === 'fillRect' && y === 377 && h === 23) || (op === 'roundRect' && y === 377 && h === 15)).slice(-128);
   assert.equal(keys.length, 128);
-  assert.ok(keys[0][1] >= 120 - kw / 14 && keys.at(-1)[1] + keys.at(-1)[3] <= width + 1e-9, 'whole keyboard fits');
+  assert.ok(keys[0][1] >= ROLL_LEFT - kw / 14 && keys.at(-1)[1] + keys.at(-1)[3] <= width + 1e-9, 'whole keyboard fits');
   const fronts = cv.drawing.filter(([op, , y, , h]) => op === 'fillRect' && y === 377 && h === 23).slice(-75); // 75 white keys
   assert.equal(fronts.length, 75);
   assert.ok(fronts.every(([, , , w]) => Math.abs(w - fronts[0][3]) < 1e-9), 'white key fronts are equally wide, like a real piano');
@@ -5024,7 +5025,7 @@ for (const width of [300, 480, 900, 1912]) {
   assert.equal(three.baseline, 'middle', 'number is vertically centered on its barline');
   assert.equal(three.y, 0.5);
   assert.equal(four.y, 3 * 48 + 0.5, 'number follows its barline');
-  assert.ok(!labels.some((label) => /^\d+$/.test(label.text) && label.x >= 84 && label.x < 120),
+  assert.ok(!labels.some((label) => /^\d+$/.test(label.text) && label.x >= 84 && label.x < ROLL_LEFT),
     'velocity divider has no bar numbering');
   clip.notes.push(note(110, 0, 2));
   cv.context.fillText = (...args) => cv.drawing.push(['fillText', ...args]);
@@ -5218,8 +5219,8 @@ for (const width of [300, 480, 900, 1912]) {
   roll.setView({ ...roll.getView(), sy: 0 }); flush();
   cv.drawing.length = 0;
   roll.redraw(); flush();
-  assert.ok(cv.drawing.some(([op, x, y, w, h]) => op === 'rect' && x === 120 && y === ROLL_SB
-    && w === ROLL_WIDTH - ROLL_SB - 120 && h === 400 - 24 - ROLL_SB),
+  assert.ok(cv.drawing.some(([op, x, y, w, h]) => op === 'rect' && x === ROLL_LEFT && y === ROLL_SB
+    && w === ROLL_WIDTH - ROLL_SB - ROLL_LEFT && h === 400 - 24 - ROLL_SB),
   'notes are clipped below the top scrollbar');
   const bodies = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377); // note bodies, not black keys
   assert.ok(bodies.length === 2 && bodies.every((r) => r[3] <= 48 + 1), 'notes stop growing at 48 px');
@@ -5247,7 +5248,7 @@ for (const width of [300, 480, 900, 1912]) {
   click(cv, 10, 16);
   click(cv, ROLL_WIDTH - 10, 16);
   assert.deepEqual(roll.getView(), beforeCorners, 'top corners do not change the view');
-  drag(cv, ROLL_WIDTH - ROLL_SB - 5, 16, 120, 16);
+  drag(cv, ROLL_WIDTH - ROLL_SB - 5, 16, ROLL_LEFT, 16);
   assert.equal(roll.getView().hx, 0, 'dragging the top scrollbar pans to the lowest keys');
   assert.equal(clip.notes.length, 2, 'the scrollbar inserts no notes');
   click(cv, ROLL_WIDTH - ROLL_SB - 2, 16);
@@ -5300,8 +5301,9 @@ for (const width of [300, 480, 900, 1912]) {
   assert.equal(roll.getView().velW, 84, 'default width');
   drag(cv, 100, 50, 200, 50);
   assert.equal(roll.getView().velW, 184, 'dragged 100 px wider');
-  const kw = (ROLL_WIDTH - ROLL_SB - 220) / 128;
-  assert.deepEqual(centers(), [220 + kw / 2, 220 + 127.5 * kw], 'the grid scales into the rest');
+  const left = ROLL_LEFT + 100;
+  const kw = (ROLL_WIDTH - ROLL_SB - left) / 128;
+  assert.deepEqual(centers(), [left + kw / 2, left + 127.5 * kw], 'the grid scales into the rest');
   assert.equal(viewChanges, 1, 'saved as a view change');
   assert.equal(changes(), 0, 'no undo step');
   assert.deepEqual(clip.notes, before, 'notes untouched');
@@ -5368,8 +5370,8 @@ for (const width of [300, 480, 900, 1912]) {
     flush();
     // middles of the note bodies (a white key's head may sit off its column's middle)
     const centers = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 377).map(([, x, , w]) => x + w / 2);
-    const kw = (width - ROLL_SB - 120) / 128;
-    assert.deepEqual(centers, [120 + kw / 2, 120 + 127.5 * kw]);
+    const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
+    assert.deepEqual(centers, [ROLL_LEFT + kw / 2, ROLL_LEFT + 127.5 * kw]);
     roll.setView({ sx: 4000, kw: 40, sy: 0, ppq: 48 });
     flush();
     fire(cv, 'wheel', { clientX: 200, clientY: 150, deltaX: 100, deltaY: 0, deltaMode: 0 });
@@ -5489,7 +5491,7 @@ for (const notes of [
       this.scrollLeft = 0;
     }
     children = [];
-    append(child) { this.children.push(child); }
+    append(...children) { this.children.push(...children); }
     add() {}
     setAttribute(name, value) { this.attributes.set(name, value); }
     replaceChildren(...children) { this.children = children; }
@@ -5504,6 +5506,7 @@ for (const notes of [
     'workspace', 'patcher', 'roll', 'arranger', 'seq-split', 'seq-hsplit', 'panel', 'panel-split', 'status']) {
     elements.set(id, new Element(inputIds.includes(id) ? 'input' : transportIds.includes(id) ? 'button' : 'div'));
   }
+  const editorCanvas = (index) => elements.get('roll').children.filter((child) => !child.className?.includes('roll-wood'))[index];
   document.getElementById = (id) => elements.get(id);
   document.body = new Element();
   globalThis.Option = class { constructor(label, value) { this.label = label; this.value = value; } };
@@ -5555,8 +5558,8 @@ for (const notes of [
   };
   clip.notes.push(note(60, 0, 0.5, 0.23));
   seq.applyView({ roll: { sy: 0, ppq: 48 } }); flush();
-  const rollCv = elements.get('roll').children[0];
-  const x = 120 + 60.5 * (480 - 120 - ROLL_SB) / 128;
+  const rollCv = editorCanvas(0);
+  const x = ROLL_LEFT + 60.5 * (480 - ROLL_LEFT - ROLL_SB) / 128;
   for (const [velocity, expected] of [[0, 0.1], [0.05, 0.1], [0.0999, 0.1], [0.1, 0.1], [0.23, 0.23], [1, 1]]) {
     clip.notes[0].vel = velocity;
     click(rollCv, x, 1);
@@ -5701,7 +5704,7 @@ for (const notes of [
   assert.equal(transport.playing, false, 'clip playback needs a selection');
   assert.match(elements.get('status').textContent, /Select a clip/);
   song.selected = selected;
-  const rollCanvas = elements.get('roll').children[0];
+  const rollCanvas = editorCanvas(0);
   seq.applyView({ roll: { sy: 0, ppq: 48 } });
   flush();
   point(rollCanvas, 'pointermove', 200, ny(0.37));
@@ -5748,7 +5751,7 @@ for (const notes of [
   seq.reload();
   seq.applyView({ lane: { sy: 0, ppq: 48 } });
   flush();
-  const laneCanvas = elements.get('roll').children[1];
+  const laneCanvas = editorCanvas(1);
   point(laneCanvas, 'pointermove', 200, 1.4 * 48);
   press(' ', {}, laneCanvas);
   assert.equal(transport.pos, 9.5, 'automation Space starts at clip start plus floor-snapped mouse time');
@@ -5921,7 +5924,7 @@ for (const notes of [
     point(cv, 'dblclick', ax(1), ay(0));
     assert.equal(song.selected, midi.id, 'double-click selects the clicked clip without relying on pointerdown');
     assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1], 'both dividers move to the bottom');
-    assert.equal(document.activeElement, elements.get('roll').children[0], 'piano roll receives keyboard focus');
+    assert.equal(document.activeElement, editorCanvas(0), 'piano roll receives keyboard focus');
     assert.deepEqual(song.clips, clips, 'maximizing is view-only');
     assert.ok(viewChanges > before, 'layout change is persisted');
     const saved = JSON.parse(JSON.stringify(seq.viewState()));
@@ -5931,7 +5934,7 @@ for (const notes of [
     seq.applyView({ top: 0.37, bottom: 0.81 });
     point(cv, 'dblclick', ax(7), ay(0));
     assert.equal(song.selected, auto.id);
-    assert.equal(document.activeElement, elements.get('roll').children[1], 'automation clips focus the automation editor');
+    assert.equal(document.activeElement, editorCanvas(1), 'automation clips focus the automation editor');
     assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1]);
     seq.applyView({ top: 0.37, bottom: 0.81 });
     const count = song.clips.length;
@@ -5961,8 +5964,8 @@ for (const notes of [
     const auto = addAutoClip(song, { length: 128, y: 68 });
     const auto2 = addAutoClip(song, { length: 128, y: 102 });
     const timeline = elements.get('arranger').children[0];
-    const roll = elements.get('roll').children[0];
-    const lane = elements.get('roll').children[1];
+    const roll = editorCanvas(0);
+    const lane = editorCanvas(1);
     song.selected = midi.id;
     seq.reload(); flush();
     seq.applyView({ arranger: { sx: 0, sy: 0, ppq: 16 } });
@@ -6036,9 +6039,9 @@ for (const notes of [
     engine.root.modules.set(7, { id: 7, def: { type: 'AMP', hasInput: true }, name: 'Audio input' });
     engine.root.modules.set(8, { id: 8, def: { type: 'OSC', acceptsMidi: true }, name: 'MIDI input' });
     seq.reload(); flush();
-    assert.equal(elements.get('roll').children[0].style.display, 'none');
-    assert.equal(elements.get('roll').children[1].style.display, 'none');
-    assert.equal(elements.get('roll').children[2].style.display, '');
+    assert.equal(editorCanvas(0).style.display, 'none');
+    assert.equal(editorCanvas(1).style.display, 'none');
+    assert.equal(editorCanvas(2).style.display, '');
     assert.deepEqual(elements.get('seq-target').children.map(option => option.value), ['', 7]);
     elements.get('seq-record').onclick();
     assert.equal(seq.recordArmed(), false, 'MIDI recording does not write into audio clips');

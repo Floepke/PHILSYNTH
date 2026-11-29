@@ -271,20 +271,18 @@ export function createVelocityStrip(o) {
     g.beginPath();
     g.rect(0, labelTop, W(), h - labelTop);
     g.clip();
-    g.fillStyle = '#292b31';
-    g.fillRect(0, labelTop, W(), h - labelTop);
-    g.fillStyle = '#9a9ea8';
-    g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
+    g.fillStyle = '#ffffff';
+    g.font = `${WEIGHT} ${fontSize(10)}px ${FONT}`;
     g.textBaseline = 'middle';
     g.textAlign = 'center';
     const p = drag?.point ?? (hover?.kind === 'point' ? group?.points[hover.i] : null);
     const v = drag?.note ? drag.note.vel : p ? p.v : hover?.kind === 'note' ? hover.note.vel : null;
-    const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? 'VELOCITY' : `VEL ${Math.round(v * 127)}`;
+    const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? 'Velocity' : `VEL ${Math.round(v * 127)}`;
     g.fillText(label, W() / 2, labelTop + (h - labelTop) / 2);
     g.restore();
     g.strokeStyle = '#34363e';
     g.lineWidth = 2;
-    g.beginPath(); g.moveTo(W(), 0); g.lineTo(W(), h); g.stroke();
+    g.beginPath(); g.moveTo(W(), 0); g.lineTo(W(), bottom); g.stroke();
   }
 
   function dragPoint(e, i, x, y, inserted = null) {

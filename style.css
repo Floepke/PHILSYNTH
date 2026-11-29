@@ -1013,8 +1013,7 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
   --wood-h: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27900%27 height=%2764%27%3E%3Cfilter id=%27r%27 x=%270%27 y=%270%27 width=%27100%25%27 height=%27100%25%27 color-interpolation-filters=%27sRGB%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.0022 0.09%27 numOctaves=%274%27 seed=%2711%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .08 0 0 0 0 .08 0 0 0 0 .08 1.6 0 0 0 -.3%27/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%27table%27 tableValues=%270 .62 .08 .5 0 .66 .12 .55 0 .7%27/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%27f%27 x=%270%27 y=%270%27 width=%27100%25%27 height=%27100%25%27 color-interpolation-filters=%27sRGB%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.012 0.6%27 numOctaves=%272%27 seed=%2714%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .046 0 0 0 0 .046 0 0 0 0 .046 0 0 0 -2.2 1.35%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 fill=%27%23585858%27/%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url%28%23r%29%27/%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url%28%23f%29%27 opacity=%27.55%27/%3E%3C/svg%3E");
   --wood-v: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2764%27 height=%27900%27%3E%3Cfilter id=%27r%27 x=%270%27 y=%270%27 width=%27100%25%27 height=%27100%25%27 color-interpolation-filters=%27sRGB%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.09 0.0022%27 numOctaves=%274%27 seed=%2723%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .08 0 0 0 0 .08 0 0 0 0 .08 1.6 0 0 0 -.3%27/%3E%3CfeComponentTransfer%3E%3CfeFuncA type=%27table%27 tableValues=%270 .62 .08 .5 0 .66 .12 .55 0 .7%27/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id=%27f%27 x=%270%27 y=%270%27 width=%27100%25%27 height=%27100%25%27 color-interpolation-filters=%27sRGB%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.6 0.012%27 numOctaves=%272%27 seed=%2726%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 .046 0 0 0 0 .046 0 0 0 0 .046 0 0 0 -2.2 1.35%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 fill=%27%23585858%27/%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url%28%23r%29%27/%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url%28%23f%29%27 opacity=%27.55%27/%3E%3C/svg%3E");
 }
-/* dividers are charcoal wood beams lit from above-left: rounded shading over the grain, dark chamfered edges
-   (the piano roll's velocity / bar ruler is drawn on its canvas, not wood) */
+/* dividers are charcoal wood beams lit from above-left: rounded shading over the grain, dark chamfered edges */
 .splitter {
   --bevel-dir: to right;
   --bevel-hi: inset 1px 0 0 rgba(224, 224, 224, 0.22);
@@ -1119,6 +1118,9 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.85));
 }
 .splitter:hover::after { opacity: 1; }
+.seq-view .roll-wood { position: absolute; pointer-events: none; }
+.seq-view .roll-wood::after { display: none; }
+.seq-view .roll-keyboard-wood { box-shadow: none; }
 
 /* ---------- status bar ---------- */
 #statusbar {
