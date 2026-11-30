@@ -5,7 +5,7 @@ namespace ms {
 
 struct Sampler : SamplePoly {
   enum { POLYPHONY, SEL_START, SEL_LENGTH, PLAY_MODE, TRANSPOSE, FINETUNE, INTERPOLATION,
-    ATTACK, DECAY, SUSTAIN, RELEASE, GAIN, PARAMS };
+    ATTACK, DECAY, SUSTAIN, RELEASE, GAIN, ATK_CURVE, DEC_CURVE, REL_CURVE, PARAMS };
   SampleBank* bank = nullptr; // Reference owned by the adapter cache.
   double rate = 0, selStart = 0, selLength = 100, transpose = 0, finetune = 0;
   int playMode = 0, interpolation = 2;
@@ -28,6 +28,9 @@ struct Sampler : SamplePoly {
       case SUSTAIN: sustain = v; break;
       case RELEASE: release = v; break;
       case GAIN: gain = v; break;
+      case ATK_CURVE: atkCurve = v; break;
+      case DEC_CURVE: decCurve = v; break;
+      case REL_CURVE: relCurve = v; break;
     }
   }
   void region(double& a, double& b) const {
@@ -57,6 +60,7 @@ struct Sampler : SamplePoly {
       auto& v = voices[vi];
       if (!v.stage) continue;
       active++;
+      curveBlock(v, e);
       double vel = v.vel;
       const double dv = glide(v, e.k, n), ds = (speed(v.pitch) - v.step) / n;
       if (loop) v.dir = playMode == 4 ? -1 : 1;

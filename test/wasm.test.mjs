@@ -318,6 +318,24 @@ for (const playMode of [0, 1, 2, 3, 4, 5]) for (const interpolation of [0, 1, 2]
   });
 }
 
+// Sample synth curves, including live edits, interrupted stages and retriggers.
+for (const kind of ['sampler', 'wavetable']) for (const amount of [-100, 0, 100]) {
+  compare(kind, {
+    blocks: 100,
+    script: [
+      ...(kind === 'sampler' ? [[0, { type: 'sample', rate: 48000, channels: [sampleL, sampleR] }], [0, param('playMode', 3)]] : []),
+      [0, param('attack', 0.02)], [0, param('decay', 0.03)], [0, param('sustain', 0.35)],
+      [0, param('release', 0.04)], [0, param('atkCurve', amount)],
+      [0, param('decCurve', amount)], [0, param('relCurve', amount)], [0, noteOn(1, 60.3, 0.9, 0.2)],
+      [10, { type: 'noteOff', id: 1 }], [12, param('relCurve', -amount)], [14, param('release', 0.015)],
+      [24, noteOn(2, 72.1)], [26, param('atkCurve', -amount)], [27, param('attack', 0.04)],
+      [29, { type: 'noteOff', id: 2 }], [31, { type: 'noteOff', id: 2 }],
+      [32, noteOn(2, 67.4)], [50, param('decCurve', -amount)], [51, param('decay', 0.01)],
+      [60, { type: 'noteOff', id: 2 }], [61, noteOn(2, 48.2)], [80, 'panic'],
+    ],
+  });
+}
+
 for (const kind of ['sampler', 'wavetable', 'spectra']) {
   compare(kind, {
     blocks: 160,

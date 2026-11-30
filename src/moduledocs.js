@@ -21,7 +21,7 @@ const ENV_CURVES = {
   decCurve: 'Shape of the decay toward Sustain. 0 = Linear; +100 % = analog exponential (falls fast, then eases into the sustain level, -60 dB of the distance at the end of the Decay time); negative = the inverse (holds, then drops). With Sustain at 0 it moves together with Release Curve.',
   relCurve: 'Shape of the release, like Decay Curve: 0 = Linear, +100 % = analog exponential fade (-60 dB at the end of the Release time), negative = holds and then drops off.',
 };
-const ADSR_EDITOR = 'drag the peak (Attack time), the corner (Decay time and Sustain level), the end (Release time) or the round dot in the middle of a stage (up/down sets its Curve). It moves the real controllers, so the graph and the sliders always agree; double-click a handle to reset it. The time axis is logarithmic per stage (1 ms up to the controller\'s maximum), the sustain plateau has a fixed width. Right-click the graph for <b>Copy ADSR</b> / <b>Paste ADSR</b>: copies Attack, Decay, Sustain, Release and the three Curves to another module\'s ADSR editor (OSC, OPERATOR, ADSR, IMAGE SAMPLER; Sustain is converted between 0–1 and %, values beyond the target\'s range are clamped). Paste is one undo step.';
+const ADSR_EDITOR = 'drag the peak (Attack time), the corner (Decay time and Sustain level), the end (Release time) or the round dot in the middle of a stage (up/down sets its Curve). It moves the real controllers, so the graph and the sliders always agree; double-click a handle to reset it. The time axis is logarithmic per stage (1 ms up to the controller\'s maximum), the sustain plateau has a fixed width. Right-click the graph for <b>Copy ADSR</b> / <b>Paste ADSR</b>: copies Attack, Decay, Sustain, Release and the three Curves to another module\'s ADSR editor (OSC, OPERATOR, ADSR, SAMPLER, WAVETABLE, SPECTRA, IMAGE SAMPLER; Sustain is converted between 0–1 and %, values beyond the target\'s range are clamped). Paste is one undo step.';
 const VOICE_ENV = {
   attack: 'Time for each note to rise from silence to full level.',
   decay: 'Time to fall from full level to the Sustain level.',
@@ -90,6 +90,7 @@ export const DOCS = {
     params: {
       polyphony: POLYPHONY,
       ...VOICE_ENV,
+      ...ENV_CURVES,
       transpose: 'Shifts the sample\'s pitch in semitones; use it (with Finetune) to put the sample\'s own pitch on C4.',
       finetune: 'Fine pitch correction of the sample, ±100 cents.',
       interpolation: INTERPOLATION,
@@ -102,6 +103,8 @@ export const DOCS = {
       '<b>Start phase:</b> incoming note Phase offsets the starting position within Selection Start / Selection Length. 0 % keeps the normal start; 25 % starts a quarter of the way along the initial playback direction; 50 % starts in the middle. Forward modes measure from the region start; reversed modes measure from its end. Ping Pong keeps its initial direction and bounces normally. Phase wraps every 100 % and is applied on each note trigger.',
       '<b>Load Sample</b> (or drop an audio file on the picture): WAV, AIFF, FLAC, MP3, OGG… up to 60 s, mono or stereo. The audio is saved inside the project and .phmod files.',
       '<b>Sample editor:</b> drag to select the region, drag its edges to trim; double-click (or <kbd>Ctrl/Cmd</kbd> + <kbd>A</kbd>) selects everything. <kbd>Backspace</kbd> / <kbd>Delete</kbd> or a short right-click inside the region cuts it out (undo with <kbd>Ctrl/Cmd</kbd> + <kbd>Z</kbd>). Hold the right button for 250 ms for <b>Normalize</b> (peak to full scale) and <b>Center</b> (removes DC offset) on the selected region.',
+      `<b>ADSR editor</b> (below the sample): ${ADSR_EDITOR}`,
+      'The Attack/Decay/Release Curves default to 0 (linear), preserving the envelope shapes of older projects.',
     ],
   },
 
@@ -134,6 +137,7 @@ export const DOCS = {
     params: {
       polyphony: POLYPHONY,
       ...VOICE_ENV,
+      ...ENV_CURVES,
       position: 'Position in the table (0–100 %). Moves smoothly through the frames; route an LFO or ADSR to it for the typical wavetable movement.',
       block: 'Samples per frame. Auto reads it from the file (Serum / Vital WAV: 2048, Surge .wt / WaveEdit: 256) or guesses it; set it by hand for raw WAV tables.',
       interpolation: INTERPOLATION,
@@ -141,6 +145,8 @@ export const DOCS = {
     notes: [
       NOTES_IN,
       '<b>Load Wavetable</b> (or drop a .wav / .wt on the picture) replaces the built-in table (sine → triangle → saw → square). High notes play band-limited copies of each frame, so they do not alias.',
+      `<b>ADSR editor</b> (below the wavetable): ${ADSR_EDITOR}`,
+      'The Attack/Decay/Release Curves default to 0 (linear), preserving the envelope shapes of older projects.',
     ],
   },
 

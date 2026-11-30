@@ -8,7 +8,7 @@
 // stays below Nyquist, so high notes do not alias. Interpolation reads between table samples.
 // The table arrives from the main thread: { type: 'table', data: Float32Array | null, frame };
 // null = the built-in table (sine -> triangle -> saw -> square).
-import { PolyKernel, envTick } from './poly.dsp.js';
+import { PolyKernel, curveEnv, curveStart, curveRelease, curveBlock, curveTick } from './poly.dsp.js';
 import { readWrapped } from './interp.js';
 import { fft, nextPow2 } from './fft.js';
 
@@ -119,6 +119,12 @@ export default class WavetableKernel extends PolyKernel {
 
   start(v, phase) {
     v.pos = Number.isFinite(phase) ? phase - Math.floor(phase) : 0;
+    curveStart(v);
+  }
+
+  noteOff(id) {
+    const v = this.voiceOf(id);
+    if (v && v.stage !== 4) curveRelease(v);
   }
 
   process(_inputs, outputs) {
@@ -127,6 +133,7 @@ export default class WavetableKernel extends PolyKernel {
     const buf = out[0];
     buf.fill(0);
     const e = this.blockEnv(n);
+    const curves = curveEnv(this.p);
     const mode = Math.max(0, Math.min(2, this.p.interpolation | 0));
     const last = this.frames - 1;
     const posT = Math.min(1, Math.max(0, this.p.position / 100));
@@ -143,6 +150,7 @@ export default class WavetableKernel extends PolyKernel {
       const v = this.voices[vi];
       if (!v.stage) continue;
       active++;
+      curveBlock(v, curves);
       let vel = v.vel;
       const velStep = this.glide(v, e.k, n);
       const inc = Math.min(0.45, (440 * Math.pow(2, (v.pitch - 69) / 12)) / sampleRate);
@@ -154,7 +162,7 @@ export default class WavetableKernel extends PolyKernel {
       const needsNextFrame = stableFrame && firstFrame < last && (firstFp !== firstFrame || posStep !== 0);
       const b0 = needsNextFrame ? this.frame(firstFrame + 1)[L] : null;
       for (let i = 0; i < n; i++) {
-        const lvl = envTick(v, e);
+        const lvl = curveTick(v, curves);
         if (!v.stage) break;
         vel += velStep;
         const fp = (pos0 + posStep * i) * last;

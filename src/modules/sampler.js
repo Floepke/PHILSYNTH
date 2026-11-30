@@ -10,6 +10,8 @@
 import { linkDecayRelease } from './envlink.js';
 import { INTERP_NAMES } from './interp.js';
 import { createSampleView } from './sampleview.js';
+import { createAdsrView } from './adsrview.js';
+import { curveParams } from './adsrcurve.js';
 import { PLAY_MODES } from './sampler.dsp.js';
 import { getSample, onSample } from '../samples.js';
 
@@ -79,11 +81,18 @@ export default {
     { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 1, step: 0.01 },
     { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.3, step: 0.001 },
     { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+    ...curveParams(),
   ],
   linked: linkDecayRelease,
   defaultState: () => sampleState(null),
   normalizeState: sampleState,
-  view: (entry, api) => createSampleView(entry, api),
+  view(entry, api) {
+    const sample = createSampleView(entry, api);
+    const adsr = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
+    const el = document.createElement('div');
+    el.append(sample.el, adsr.el);
+    return { el, refresh(v) { sample.refresh(v); adsr.refresh(v); } };
+  },
   create(_ctx, _def, host) {
     const node = host.dsp.create('sampler'); // DSP: sampler.dsp.js
     const send = (m) => node.send(m);

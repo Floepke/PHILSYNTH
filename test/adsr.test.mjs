@@ -126,7 +126,9 @@ console.log('adsr tests passed');
   const adsr = (await import('../src/modules/adsr.js')).default;
   const osc = (await import('../src/modules/osc.js')).default;
   const operator = (await import('../src/modules/operator.js')).default;
-  const { copyAdsr, pasteAdsr } = await import('../src/modules/adsrview.js');
+  const wavetable = (await import('../src/modules/wavetable.js')).default;
+  const sampler = (await import('../src/modules/sampler.js')).default;
+  const { copyAdsr, pasteAdsr, adsrLayout, adsrPath, handleAt } = await import('../src/modules/adsrview.js');
   const { linkDecayRelease } = await import('../src/modules/envlink.js');
   const defaults = (m) => Object.fromEntries(m.params.map((p) => [p.id, p.default]));
   // set the changes one by one like PatchRuntime.setParam, including the Decay/Release link
@@ -155,5 +157,22 @@ console.log('adsr tests passed');
   // a target at Sustain 0 gets an independent Decay and Release when the pasted Sustain is not 0
   const u = apply(operator, { ...defaults(operator), sustain: 0, decay: 3, release: 3 }, pasteAdsr(copyAdsr(o, osc.params), operator.params));
   assert.deepEqual([u.sustain, u.decay, u.release], [0.35, 1.2, 10]);
+
+  for (const def of [wavetable, sampler]) {
+    const w = apply(def, defaults(def), pasteAdsr(clip, def.params));
+    assert.deepEqual([w.attack, w.decay, w.sustain, w.release, w.atkCurve, w.decCurve, w.relCurve],
+      [0.05, 1.2, 0.35, 10, 40, -20, 60], `ADSR -> ${def.type} includes all stage curves`);
+    const L = adsrLayout(w, 300, 96, def.params);
+    for (const h of ['peak', 'corner', 'end', 'atkDot', 'decDot', 'relDot']) {
+      assert.ok(L.handles.includes(h), `${def.type} exposes ${h}`);
+      assert.equal(handleAt(L, L[h].x, L[h].y), h, `${def.type} can drag ${h}`);
+    }
+    assert.ok(adsrPath(L).every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+    const back = apply(osc, defaults(osc), pasteAdsr(copyAdsr(w, def.params), osc.params));
+    assert.deepEqual([back.atkCurve, back.decCurve, back.relCurve], [40, -20, 60], `${def.type} -> OSC retains curves`);
+    const linked = apply(def, { ...defaults(def), sustain: 0 }, pasteAdsr(pure, def.params));
+    assert.deepEqual([linked.decay, linked.release, linked.decCurve, linked.relCurve], [0.8, 0.8, 30, 30],
+      `${def.type} links Decay/Release times and curves at Sustain 0`);
+  }
   console.log('adsr copy/paste ok');
 }

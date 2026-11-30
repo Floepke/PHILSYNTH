@@ -8,7 +8,7 @@
 // Forward Loop / Reverse Loop repeat the region forwards / backwards while the note sounds.
 // The region is read every block, so modulating it moves the window under playing voices.
 // Stereo samples play in stereo. The sample arrives from the main thread: { type: 'sample', rate, channels }.
-import { PolyKernel, envTick } from './poly.dsp.js';
+import { PolyKernel, curveEnv, curveStart, curveRelease, curveBlock, curveTick } from './poly.dsp.js';
 import { readClamped } from './interp.js';
 import { startPhase } from './osc.dsp.js';
 
@@ -55,6 +55,12 @@ export default class SamplerKernel extends PolyKernel {
     const offset = startPhase(phase) * (b - 1 - a);
     v.pos = v.dir < 0 ? b - 1 - offset : a + offset;
     v.step = this.speedOf(v.pitch);
+    curveStart(v);
+  }
+
+  noteOff(id) {
+    const v = this.voiceOf(id);
+    if (v && v.stage !== 4) curveRelease(v);
   }
 
   process(_inputs, outputs) {
@@ -67,6 +73,7 @@ export default class SamplerKernel extends PolyKernel {
     L.fill(0);
     R?.fill(0);
     const e = this.blockEnv(n);
+    const curves = curveEnv(this.p);
     const mode = Math.max(0, Math.min(2, this.p.interpolation | 0));
     const cL = d.channels[0];
     const cR = d.channels[1] ?? null;
@@ -82,6 +89,7 @@ export default class SamplerKernel extends PolyKernel {
       const v = this.voices[vi];
       if (!v.stage) continue;
       active++;
+      curveBlock(v, curves);
       let vel = v.vel;
       const velStep = this.glide(v, e.k, n);
       const stepStep = (this.speedOf(v.pitch) - v.step) / n; // follows pitch glides and transpose changes
@@ -91,7 +99,7 @@ export default class SamplerKernel extends PolyKernel {
         if (v.pos < a || v.pos > top) v.pos = Math.max(a, Math.min(top, v.pos)); // the window moved away
       } else if (v.dir < 0) { if (v.pos > top) v.pos = top; } else if (v.pos < a) v.pos = a;
       for (let i = 0; i < n; i++) {
-        const lvl = envTick(v, e);
+        const lvl = curveTick(v, curves);
         if (!v.stage) break;
         if (pingPong) {
           if (top - a < 1) v.pos = a;

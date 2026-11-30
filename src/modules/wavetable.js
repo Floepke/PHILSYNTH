@@ -9,6 +9,8 @@ import { linkDecayRelease } from './envlink.js';
 import { INTERP_NAMES } from './interp.js';
 import { BLOCK_NAMES } from './wavetable.dsp.js';
 import { createSampleView } from './sampleview.js';
+import { createAdsrView } from './adsrview.js';
+import { curveParams } from './adsrcurve.js';
 import { sampleState, sampleFeeder, noteMessages } from './sampler.js';
 
 const tableState = (s) => ({ ...sampleState(s), frame: Number.isInteger(s?.frame) && s.frame > 0 ? s.frame : 0 });
@@ -30,11 +32,18 @@ export default {
     { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 0.7, step: 0.01 },
     { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.4, step: 0.001 },
     { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+    ...curveParams(),
   ],
   linked: linkDecayRelease,
   defaultState: () => tableState(null),
   normalizeState: tableState,
-  view: (entry, api) => createSampleView(entry, api, { table: true }),
+  view(entry, api) {
+    const table = createSampleView(entry, api, { table: true });
+    const adsr = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
+    const el = document.createElement('div');
+    el.append(table.el, adsr.el);
+    return { el, refresh(v) { table.refresh(v); adsr.refresh(v); } };
+  },
   create(_ctx, _def, host) {
     const node = host.dsp.create('wavetable'); // DSP: wavetable.dsp.js
     const send = (m) => node.send(m);

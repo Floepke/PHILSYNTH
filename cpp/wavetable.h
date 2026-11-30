@@ -85,7 +85,7 @@ struct SampleTable {
 };
 
 struct Wavetable : SamplePoly {
-  enum { POLYPHONY, BLOCK, POSITION, INTERPOLATION, ATTACK, DECAY, SUSTAIN, RELEASE, GAIN, PARAMS };
+  enum { POLYPHONY, BLOCK, POSITION, INTERPOLATION, ATTACK, DECAY, SUSTAIN, RELEASE, GAIN, ATK_CURVE, DEC_CURVE, REL_CURVE, PARAMS };
   SampleTable* table = nullptr; // Reference owned by the adapter cache.
   double position = 0, pos = 0;
   int interpolation = 2;
@@ -100,6 +100,9 @@ struct Wavetable : SamplePoly {
       case SUSTAIN: sustain = v; break;
       case RELEASE: release = v; break;
       case GAIN: gain = v; break;
+      case ATK_CURVE: atkCurve = v; break;
+      case DEC_CURVE: decCurve = v; break;
+      case REL_CURVE: relCurve = v; break;
     }
   }
   void start(Voice& v, double phase) override { v.pos = isfinite(phase) ? phase - floor(phase) : 0; }
@@ -121,6 +124,7 @@ struct Wavetable : SamplePoly {
       auto& v = voices[vi];
       if (!v.stage) continue;
       active++;
+      curveBlock(v, e);
       double vel = v.vel;
       const double dv = glide(v, e.k, n);
       const double inc = mind(0.45, 440 * pow(2, (v.pitch - 69) / 12) / sr);

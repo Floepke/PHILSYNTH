@@ -53,6 +53,7 @@ export function adsrLayout(values, w, h, params) {
   const xR = xS + lane * timeFrac(v.release, R.release);
   const ys = yOf(v.sustain);
   return {
+    handles: HANDLES.filter((k) => !params || RESET[k].every((id) => params.some((p) => p.id === id))),
     R, v, lane, top, bottom, yOf, x0, xA, xD, xS, xR,
     peak: { x: xA, y: top },
     corner: { x: xD, y: ys },
@@ -80,7 +81,7 @@ const RESET = { peak: ['attack'], corner: ['decay', 'sustain'], end: ['release']
 export function handleAt(L, x, y) {
   let best = null;
   let bd = HIT;
-  for (const k of HANDLES) {
+  for (const k of L.handles) {
     const d = Math.hypot(L[k].x - x, L[k].y - y);
     if (d <= bd) { bd = d; best = k; }
   }
@@ -123,7 +124,7 @@ export const adsrClipboard = () => clipboard;
 
 export function copyAdsr(values, params) {
   const R = adsrRanges(params);
-  const c = { sustain: values.sustain / R.sustain };
+  const c = { sustain: values.sustain / R.sustain, atkCurve: 0, decCurve: 0, relCurve: 0 };
   for (const id of ['attack', 'decay', 'release', 'atkCurve', 'decCurve', 'relCurve']) if (typeof values[id] === 'number') c[id] = values[id];
   return c;
 }
@@ -187,7 +188,7 @@ export function createAdsrView({ color = '#db7c3d', values, params, setParam, be
     pts.forEach(([x, lv], i) => (i ? g.lineTo(x, L.yOf(lv)) : g.moveTo(x, L.yOf(lv))));
     g.stroke();
     // handles: squares for times/levels, round dots for curves
-    for (const k of HANDLES) {
+    for (const k of L.handles) {
       const p = L[k];
       const on = k === (drag?.h ?? hover);
       g.fillStyle = on ? '#fff' : color;

@@ -5,6 +5,7 @@ import sampler from '../src/modules/sampler.js';
 import wavetable from '../src/modules/wavetable.js';
 import { readClamped, readWrapped } from '../src/modules/interp.js';
 import { fft } from '../src/modules/fft.js';
+import { attackLevel, decayLevel, releaseLevel } from '../src/modules/adsrcurve.js';
 import {
   addSample, getSample, exportSamples, importSamples, withSamples, parseWav, parseSurgeWt, guessFrame, tableFromFile, sampleFromFile,
 } from '../src/samples.js';
@@ -25,9 +26,9 @@ function run(k, blocks) {
 }
 
 // ---- controllers (numbered by order: append new ones at the end) ----
-assert.deepEqual(sampler.params.map((p) => p.id), ['polyphony', 'selStart', 'selLength', 'playMode', 'transpose', 'finetune', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain']);
+assert.deepEqual(sampler.params.map((p) => p.id), ['polyphony', 'selStart', 'selLength', 'playMode', 'transpose', 'finetune', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain', 'atkCurve', 'decCurve', 'relCurve']);
 assert.deepEqual(sampler.params.find((p) => p.id === 'playMode').options, ['Forward', 'Reverse', 'Ping Pong', 'Forward Loop', 'Reverse Loop', 'Ping Pong (start reversed)']);
-assert.deepEqual(wavetable.params.map((p) => p.id), ['polyphony', 'block', 'position', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain']);
+assert.deepEqual(wavetable.params.map((p) => p.id), ['polyphony', 'block', 'position', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain', 'atkCurve', 'decCurve', 'relCurve']);
 for (const def of [sampler, wavetable]) {
   const interp = def.params.find((p) => p.id === 'interpolation');
   assert.deepEqual(interp.options, ['Off', 'Linear', 'Spline']);
@@ -213,6 +214,59 @@ assert.ok(Math.abs(readWrapped(sine, 64, 10.37, 2) - exact) < Math.abs(readWrapp
     assert.ok(tiny.every((x) => x >= 0.7 - 1e-6 && x <= 0.7015), `tiny Ping Pong window (mode ${mode})`);
     k.message({ type: 'noteOff', id: 4 });
     run(k, 10);
+  }
+}
+
+// ---- curved envelopes shape the actual sample/table audio and keep their stage durations ----
+for (const kind of ['sampler', 'wavetable']) {
+  const Proc = await loadKernel(`${kind}.dsp.js`, SR);
+  for (const amount of [-100, 0, 100]) {
+    const k = new Proc(), ref = new Proc();
+    const param = (id, value) => k.message({ type: 'param', id, value });
+    for (const node of [k, ref]) {
+      if (kind === 'sampler') {
+        node.message({ type: 'sample', rate: SR, channels: [new Float32Array(1024).fill(0.8)] });
+        node.message({ type: 'param', id: 'playMode', value: 3 });
+      }
+      node.message({ type: 'param', id: 'attack', value: 0.001 });
+      node.message({ type: 'param', id: 'sustain', value: 1 });
+    }
+    param('attack', 1024 / SR);
+    param('decay', 2048 / SR);
+    param('sustain', 0.35);
+    param('release', 2048 / SR);
+    // Omit curve messages at 0 to cover older projects without these controls.
+    if (amount) for (const id of ['atkCurve', 'decCurve', 'relCurve']) param(id, amount);
+    const start = () => {
+      for (const node of [k, ref]) node.message({ type: 'noteOn', id: 1, pitch: 60, velocity: 1, phase: 0.21 });
+    };
+    start();
+    const held = run(k, 32).L, base = run(ref, 32).L;
+    for (const i of [127, 511, 1023, 1279, 2047, 3071, 3500]) {
+      const expected = i < 1024 ? attackLevel((i + 1) / 1024, amount)
+        : i < 3072 ? decayLevel((i + 1 - 1024) / 2048, amount, 0.35) : 0.35;
+      assert.ok(Math.abs(base[i]) > 1e-3, 'audible reference sample');
+      close(held[i], base[i] * expected, 1e-6, `${kind} curve ${amount}: held sample ${i}`);
+    }
+    assert.equal(k.voices[0].stage, 3, 'sustain after the Attack and Decay times');
+    k.message({ type: 'noteOff', id: 1 });
+    const first = run(k, 8).L;
+    k.message({ type: 'noteOff', id: 1 });
+    const released = [...first, ...run(k, 8).L], baseRel = run(ref, 16).L;
+    for (const i of [127, 1023, 1535, 2047]) {
+      close(released[i], baseRel[i] * releaseLevel((i + 1) / 2048, amount, 0.35), 1e-6,
+        `${kind} curve ${amount}: release sample ${i}`);
+    }
+    assert.equal(run(k, 1).live, false, 'repeated noteOff does not extend the Release time');
+
+    start();
+    run(k, 2); run(ref, 2);
+    const level = attackLevel(0.25, amount);
+    k.message({ type: 'noteOff', id: 1 });
+    const early = run(k, 16).L, earlyBase = run(ref, 16).L;
+    close(early[1023], earlyBase[1023] * releaseLevel(0.5, amount, level), 1e-6,
+      `${kind} curve ${amount}: release starts from the interrupted Attack level`);
+    assert.equal(run(k, 1).live, false, 'interrupted Attack releases in the specified time');
   }
 }
 

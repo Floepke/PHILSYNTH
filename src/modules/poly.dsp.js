@@ -12,7 +12,7 @@ export class PolyKernel extends Kernel {
   constructor(params) {
     super();
     this.poly = 8;
-    this.p = { attack: 0.005, decay: 0.2, sustain: 1, release: 0.3, gain: 0.5, ...params };
+    this.p = { attack: 0.005, decay: 0.2, sustain: 1, release: 0.3, gain: 0.5, atkCurve: 0, decCurve: 0, relCurve: 0, ...params };
     this.clock = 0;
     this.voices = Array.from({ length: MAX_VOICES }, () => ({
       stage: 0, // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
