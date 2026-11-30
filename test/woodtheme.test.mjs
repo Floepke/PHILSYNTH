@@ -216,13 +216,23 @@ app.whenReady().then(async () => {
         const time = document.getElementById('seq-time');
         clock.textContent = '23:59:59';
         time.textContent = '100:00';
-        const rect = element => { const r = element.getBoundingClientRect(); return { left: r.left, right: r.right }; };
+        const rect = element => { const r = element.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
         return { clockParent: clock.parentElement.id, timeParent: time.parentElement.id,
+          cursors: ['#panel-split', '#seq-split', '#seq-hsplit', '.seq-grab', '#seq-play'].map(selector => getComputedStyle(document.querySelector(selector)).cursor),
+          areas: ['patcher', 'seq-split', 'seq', 'seq-hsplit', 'arranger'].map(id => ({ id, ...rect(document.getElementById(id)) })),
+          upper: Array.from(document.getElementById('seq-split').children, el => el.id),
+          lower: Array.from(document.getElementById('seq-hsplit').children, el => el.id),
           clock: rect(clock), toolbar: rect(document.getElementById('seq-bar')),
           time: rect(time), transport: rect(document.getElementById('seq-transport')), width: innerWidth };
       })()`);
-      assert.equal(positions.clockParent, 'seq-split', 'wall clock is on the upper divider');
-      assert.equal(positions.timeParent, 'seq-hsplit', 'playhead time is on the lower divider');
+      assert.equal(positions.clockParent, 'seq-hsplit', 'wall clock is on the lower divider');
+      assert.equal(positions.timeParent, 'seq-split', 'playhead time is on the upper divider');
+      assert.deepEqual(positions.cursors, ['ew-resize', 'ns-resize', 'ns-resize', 'ns-resize', 'default'], 'divider cursors match their axes without overriding toolbar buttons');
+      assert.deepEqual(positions.upper, ['crumbs', 'seq-transport', 'seq-time'], 'upper divider holds the patch path and transport');
+      assert.deepEqual(positions.lower, ['brand', 'seq-bar', 'clock'], 'lower divider holds the menu and clip controls');
+      for (let i = 1; i < positions.areas.length; i++) {
+        assert.ok(Math.abs(positions.areas[i - 1].bottom - positions.areas[i].top) < 1, `${width}: ${positions.areas[i].id} follows the preceding area`);
+      }
       assert.ok(positions.toolbar.right <= positions.clock.left, `${width}: clock clears the toolbar`);
       assert.ok(positions.transport.right <= positions.time.left && positions.time.right <= positions.width, `${width}: playhead time fits beside transport`);
     }
@@ -236,7 +246,7 @@ app.whenReady().then(async () => {
       border: getComputedStyle(group).borderTopWidth,
       padding: getComputedStyle(group).paddingTop
     }))`);
-    assert.deepEqual(groups.map(g => g.label), ['Wood Tint', 'Launch in full screen', 'Global Font Scaling', 'Controller Panel Divider Width']);
+    assert.deepEqual(groups.map(g => g.label), ['Wood Tint', 'Launch in full screen', 'Global Font Scaling']);
     assert.ok(groups.every(g => g.border === '2px' && g.padding === '16px'), 'each setting has a raised padded groupbox');
     const borderBeforeTint = await run("getComputedStyle(document.querySelector('.preference')).borderTopColor");
     await change([64, 128, 192]);
@@ -357,46 +367,42 @@ app.whenReady().then(async () => {
         panel: panel.getBoundingClientRect().width,
         upper: document.getElementById('seq-split').getBoundingClientRect().height,
         lower: document.getElementById('seq-hsplit').getBoundingClientRect().height,
-        grip: parseFloat(grip.width) + 4,
-        room: getComputedStyle(document.getElementById('patcher')).getPropertyValue('--panel-room')
+        grip: parseFloat(grip.width) + 4
       };
     })()`);
     await open();
     const before = await dividerSizes();
+    assert.equal(before.panel * 2, before.upper, 'vertical divider is half the horizontal thickness');
+    assert.equal(before.panel * 2, before.lower);
+    assert.ok(before.panel >= before.grip + 4, 'grip fits with padding');
+    await run("document.documentElement.style.setProperty('--seq-divider', '63px')");
+    const resized = await dividerSizes();
+    assert.equal(resized.panel, 31.5, 'vertical thickness follows half the shared horizontal size');
+    assert.equal(resized.upper, 63);
+    assert.equal(resized.lower, 63);
+    await run("document.documentElement.style.removeProperty('--seq-divider')");
+    assert.equal(await run("document.getElementById('pref-interface-controllerPanelDividerWidth')"), null, 'divider width preference is removed');
     assert.equal(await run("document.getElementById('pref-interface-launchFullscreen').checked"), true, 'fullscreen checkbox defaults on');
     await run(`(() => {
       const input = document.getElementById('pref-interface-launchFullscreen');
       input.checked = false; input.dispatchEvent(new Event('change'));
     })()`);
-    const widthInput = 'pref-interface-controllerPanelDividerWidth';
-    await run(`(() => {
-      const input = document.getElementById('${widthInput}');
-      input.value = 10; input.dispatchEvent(new Event('change'));
-    })()`);
-    const minimum = await dividerSizes();
-    assert.equal(minimum.panel, 10, 'only controller divider changes to minimum width');
-    assert.equal(minimum.upper, before.upper);
-    assert.equal(minimum.lower, before.lower);
-    assert.ok(minimum.panel >= minimum.grip + 4, 'grip fits with padding');
-    assert.ok(minimum.room.includes('10px'), 'panel layout accounts for the independent divider width');
     await submit('cancel'); await flushClose();
-    assert.equal((await dividerSizes()).panel, 48, 'Cancel restores divider width');
+    assert.equal((await dividerSizes()).panel, before.panel, 'Cancel leaves the fixed divider width unchanged');
     assert.equal(await run("window.preferencesManager.get('interface.launchFullscreen')"), true, 'Cancel keeps the saved launch mode');
     await open();
     await run(`(() => {
-      const input = document.getElementById('${widthInput}');
-      input.value = 16; input.dispatchEvent(new Event('change'));
       const fullscreen = document.getElementById('pref-interface-launchFullscreen');
       fullscreen.checked = false; fullscreen.dispatchEvent(new Event('change'));
     })()`);
     await submit('ok'); await flushClose();
     await win.loadURL(url);
-    assert.equal((await dividerSizes()).panel, 16, 'divider width survives reload');
+    assert.equal((await dividerSizes()).panel, before.panel, 'divider thickness stays fixed after reload');
     assert.equal(await run("window.preferencesManager.get('interface.launchFullscreen')"), false, 'launch mode survives reload');
     assert.equal(win.isFullScreen(), false, 'saving launch preference does not change the current window');
     win.webContents.setZoomFactor(1.5);
     const scaled = await dividerSizes();
-    assert.equal(scaled.panel, 16, 'CSS width is preserved under app scaling');
+    assert.equal(scaled.panel * 2, scaled.upper, 'divider thickness ratio is preserved under app scaling');
     assert.equal(win.webContents.getZoomFactor(), 1.5, 'app scaling remains active');
     assert.equal(scaled.upper, before.upper);
     assert.equal(scaled.lower, before.lower);

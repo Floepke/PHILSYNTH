@@ -1,5 +1,5 @@
-// The sequencer surrounds the patcher: piano roll above, TimeLine arranger below,
-// with a toolbar for transport, the selected clip and the snap grid above the roll.
+// The piano roll sits between the patcher and TimeLine, with transport controls
+// on its upper divider and selected-clip / snap-grid controls on its lower divider.
 // An automation clip shows the automation lane editor in place of the piano roll.
 import { newNoteId } from '../modmidi.js';
 import { heldPitches, onHeldChange } from '../midi.js';
@@ -91,7 +91,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
       onChange();
     },
     focusEditor() {
-      layout.top = 1;
+      layout.top = 0;
       layout.bottom = 1;
       applyLayout();
       const editor = isAudio(clip()) ? audioEditor : isAuto(clip()) ? lane : roll;
@@ -619,17 +619,17 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
   const controller = $('panel-split');
   const upper = $('seq-split');
   const lower = $('seq-hsplit');
-  // The toolbar lives on the upper divider, so both surrounding panes can collapse completely.
+  // Toolbars live on the dividers, so all three panes can collapse completely.
   const room = () => Math.max(0, (workspace.getBoundingClientRect?.().height ?? 0)
     - (upper.getBoundingClientRect?.().height ?? 0) - (lower.getBoundingClientRect?.().height ?? 0));
   function applyLayout() {
     document.body.classList.toggle('panel-collapsed', layout.panelWidth === 0);
     document.body.style.setProperty('--panel-width', `${layout.panelWidth}px`);
-    workspace.style.setProperty('--roll-fr', `${layout.top}fr`);
-    workspace.style.setProperty('--patch-fr', `${layout.bottom - layout.top}fr`);
+    workspace.style.setProperty('--patch-fr', `${layout.top}fr`);
+    workspace.style.setProperty('--roll-fr', `${layout.bottom - layout.top}fr`);
     workspace.style.setProperty('--arr-fr', `${1 - layout.bottom}fr`);
-    workspace.classList.toggle('roll-collapsed', layout.top <= 1e-6);
-    workspace.classList.toggle('patcher-collapsed', layout.top === layout.bottom);
+    workspace.classList.toggle('patcher-collapsed', layout.top <= 1e-6);
+    workspace.classList.toggle('roll-collapsed', layout.top === layout.bottom);
     workspace.classList.toggle('arranger-collapsed', layout.bottom === 1);
     for (const [handle, value] of [[upper, layout.top], [lower, layout.bottom]]) {
       handle.setAttribute('aria-valuemin', '0');
@@ -639,13 +639,13 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
   }
   // S maximizes the patcher, then restores both surrounding panes to their saved positions.
   function toggleRoll() {
-    if (layout.top > 1e-6 || layout.bottom < 1) {
+    if (layout.top < 1) {
       layout.restoreTop = layout.top;
       layout.restoreBottom = layout.bottom;
-      layout.top = 0;
+      layout.top = 1;
       layout.bottom = 1;
     } else {
-      const restorable = layout.restoreTop > 1e-6 || layout.restoreBottom < 1;
+      const restorable = layout.restoreTop < 1;
       layout.top = restorable ? layout.restoreTop : defaults.top;
       layout.bottom = restorable ? layout.restoreBottom : defaults.bottom;
     }
@@ -658,26 +658,22 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
     else layout.top = Math.min(layout.top, layout.bottom);
   }
   function saveLayout(start) {
-    const min = 1e-6;
-    if (layout.top <= min && layout.bottom === 1 && (start.top > min || start.bottom < 1)) {
+    if (layout.top === 1 && start.top < 1) {
       layout.restoreTop = start.top;
       layout.restoreBottom = start.bottom;
     }
     onChange();
   }
-  // Field names on the upper divider (Clip:, Send to:, Input Grid:, …; class seq-grab) drag it
+  // Field names on the lower divider (Clip:, Send to:, Input Grid:, …; class seq-grab) drag it
   // too; a click on one does not focus or open its field.
   const grabs = (target) => !!target?.closest?.('.seq-grab');
-  upper.addEventListener('click', (e) => { if (grabs(e.target)) e.preventDefault(); });
+  lower.addEventListener('click', (e) => { if (grabs(e.target)) e.preventDefault(); });
   for (const [handle, boundary] of [[controller, 'top'], [upper, 'top'], [lower, 'bottom']]) {
     handle.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || (!grabs(e.target) && e.target.closest?.('button, input, select, label, .spinbox'))) return;
       e.preventDefault();
       const space = room();
       const panelHandle = controller.getBoundingClientRect();
-      const dragBoundary = handle === controller
-        ? (e.clientY > panelHandle.top + panelHandle.height / 2 ? 'bottom' : 'top')
-        : boundary;
       const patcher = $('patcher').getBoundingClientRect();
       const available = Math.max(0, patcher.width - panelHandle.width);
       const panelStart = panelHandle.left - patcher.left;
@@ -692,8 +688,8 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
       };
       capture(handle, e, (ev) => {
         const dx = ev.clientX - x0;
-        layout.panelWidth = dx ? clamp(panelStart + dx, 0, available) : start.panelWidth;
-        if (space > 0) moveBoundary(dragBoundary, start[dragBoundary] + (ev.clientY - y0) / space);
+        if (handle === controller) layout.panelWidth = dx ? clamp(panelStart + dx, 0, available) : start.panelWidth;
+        if (handle !== controller && space > 0) moveBoundary(boundary, start[boundary] + (ev.clientY - y0) / space);
         // Keep every boundary collision, but lay out the DOM only once per frame.
         if (!pending) {
           pending = true;
@@ -766,9 +762,9 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
           const width = Number.isFinite(v.width) ? clamp(v.width, 0, 1) : 0.5;
           const split = Number.isFinite(v.split) ? clamp(v.split, 0, 1) : 0.62;
           const restore = Number.isFinite(v.restoreWidth) && v.restoreWidth > 0 ? clamp(v.restoreWidth, 0, 1) : width || 0.5;
-          layout.top = v.open === false ? 0 : width * split;
+          layout.top = v.open === false ? 1 : 1 - width;
           layout.bottom = v.open === false ? 1 : 1 - width * (1 - split);
-          layout.restoreTop = restore * split;
+          layout.restoreTop = 1 - restore;
           layout.restoreBottom = 1 - restore * (1 - split);
         }
         if (Number.isFinite(v.top)) layout.top = clamp(v.top, 0, 1);

@@ -59,7 +59,7 @@ export const GUIDE = [
       {
         title: 'Find your way',
         items: [
-          'The <b>pianoroll</b> at the top edits notes, the <b>patcher</b> in the middle builds instruments, and the <b>TimeLine</b> at the bottom arranges clips. Keyboard shortcuts act on the area you last clicked: for example, Delete removes selected notes in the pianoroll or selected modules in the patcher.',
+          'The <b>patcher</b> at the top builds instruments, the <b>pianoroll</b> in the middle edits notes, and the <b>TimeLine</b> at the bottom arranges clips. Keyboard shortcuts act on the area you last clicked: for example, Delete removes selected notes in the pianoroll or selected modules in the patcher.',
           'Select a module to replace this manual with its controllers, descriptions and usage notes. Your reading position and open / closed chapters are remembered on this device, including after reopening the app, separately from your project.',
           `Select text in this panel and press ${k(CMD, 'C')} to copy it, for example to quote the manual when asking a question.`,
           'Click <b>PHILSYNTH</b> for project commands and <b>Preferences…</b>; see <b>Workspace & files</b>.',
@@ -83,7 +83,7 @@ export const GUIDE = [
   {
     id: 'patcher',
     title: 'Patcher',
-    intro: 'The patcher (middle pane) is where the instrument is built. Every box is a module with a number (<b>#</b>); cables carry sound, MIDI notes or modulation from one module to the next and finally into the <b>Output</b>.',
+    intro: 'The patcher (top pane) is where the instrument is built. Every box is a module with a number (<b>#</b>); cables carry sound, MIDI notes or modulation from one module to the next and finally into the <b>Output</b>.',
     steps: [
       {
         title: 'Insert modules',
@@ -157,7 +157,7 @@ export const GUIDE = [
       {
         title: 'Patches (modules inside a module)',
         items: [
-          `Select a Patch and click <b>Edit Patch...</b> beside <b>Controllers…</b> to enter it (or ${k('Double-click')}, press ${k('Enter')}, or right-click → <b>Open patch</b>); ${k('Esc')}, the mouse <b>back</b> button or the patch path (<b>Main</b> / …, left on the lower divider) goes up and selects the Patch module you returned from.`,
+          `Select a Patch and click <b>Edit Patch...</b> beside <b>Controllers…</b> to enter it (or ${k('Double-click')}, press ${k('Enter')}, or right-click → <b>Open patch</b>); ${k('Esc')}, the mouse <b>back</b> button or the patch path (<b>Main</b> / …, left on the upper divider) goes up and selects the Patch module you returned from.`,
           'While inside an uncabled Patch, its Output is heard directly through the main Output. Once the Patch is cabled, its normal connections are used instead.',
           'Audio, MIDI and modulation cabled into a Patch go to its <b>Input Module</b> (default <kbd>1</kbd>: the first module inserted inside; <kbd>0</kbd> = straight to the inner Output). <b>Instances</b> plays notes round-robin over copies of the contents.',
           '<b>Controllers…</b> (in the panel of a selected Patch) maps controllers of modules inside onto the Patch module, so they can be set, modulated and automated from outside.',
@@ -210,8 +210,8 @@ export const GUIDE = [
         items: [
           'The black keys of a piano form a repeating pattern: a group of <b>two</b> (C♯ and D♯) followed by a group of <b>three</b> (F♯, G♯ and A♯). The stave repeats exactly that pattern.',
           'The group of two marks C, D and E; the group of three marks F, G, A and B. As on the piano, you never count lines, you recognise the groups.',
-          'From the dashed central octave, solid and dotted octaves alternate outwards. Dotted lines use evenly spaced dots with a tiny gap between them.',
-          'Stave lines are uniformly dark. All five stave lines of the <b>central octave</b> (octave 4) are <b>dashed</b>, it is the clef of the stave that tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or from C8 upward have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three. Ledger lines match the stave widths and continue the alternating octave pattern. The cursor preview has no ledger lines. A0 itself needs no ledger lines. C8 and C♯8 add the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
+          'Solid and dotted octaves alternate throughout the stave. Dotted lines use evenly spaced dots with a tiny gap between them.',
+          'Stave lines are uniformly dark. All five stave lines of the <b>central octave</b> (octave 4) are <b>dotted</b>, like the other even-numbered octaves; the clef of the stave tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or from C8 upward have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three. Ledger lines match the stave widths and continue the alternating octave pattern. The cursor preview has no ledger lines. A0 itself needs no ledger lines. C8 and C♯8 add the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
         ],
       },
       {
@@ -258,14 +258,14 @@ export const GUIDE = [
   {
     id: 'timeline',
     title: 'Pianoroll and Timeline',
-    intro: 'The <b>TimeLine</b> (bottom pane) arranges the song: time runs left to right, and clips sit on numbered lanes. Select a <b>note clip</b> to edit its notes in the <b>pianoroll</b> above the patcher, where time runs down. These are two views of the same clip: edit its notes above, then arrange it in the song below. Automation clips (marked ∿) use the same TimeLine but open a controller-curve editor instead; see the Automation chapter.',
+    intro: 'The <b>TimeLine</b> (bottom pane) arranges the song: time runs left to right, and clips sit on numbered lanes. Select a <b>note clip</b> to edit its notes in the <b>pianoroll</b> between the patcher and TimeLine, where time runs down. These are two views of the same clip: edit its notes above, then arrange it in the song below. Automation clips (marked ∿) use the same TimeLine but open a controller-curve editor instead; see the Automation chapter.',
     steps: [
       {
         title: 'Create a note clip',
         items: [
           `${k('Double-click')} empty TimeLine space: a one-bar clip appears on that lane, at the grid position under the pointer, and opens in the pianoroll.`,
           'A new clip plays the module selected in the patcher. When none is selected, or the selected one takes no notes (Filter, Output…), it plays the last selected module of this patch level that does.',
-          'Pick the module that plays it under <b>Send to</b> in the upper divider (the bar between the pianoroll and the patcher). With multiple MIDI clips selected in the TimeLine, this changes all their destinations in one undoable edit; selected automation clips are left unchanged. Linked clones still share their destination.',
+          'Pick the module that plays it under <b>Send to</b> in the lower divider (the bar between the pianoroll and the TimeLine). With multiple MIDI clips selected in the TimeLine, this changes all their destinations in one undoable edit; selected automation clips are left unchanged. Linked clones still share their destination.',
         ],
       },
       {
@@ -273,7 +273,7 @@ export const GUIDE = [
         items: [
           'Right-click the TimeLine and choose <b>Import Audio…</b> to place a WAV, AIFF, MP3, MP4/M4A, FLAC, Ogg or other supported audio file. Codec support depends on the browser. Audio is converted to 24-bit WAV in working storage; very long files are limited by the WAV size and available disk space.',
           'Select an audio clip and choose an audio-input module under <b>Send to</b> to route it through your own effects. Audio follows the clip’s musical length: changing tempo or stretching the clip changes its playback speed and pitch.',
-          'The upper editor shows the waveform vertically, with stereo channels side by side. The left ruler follows the TimeLine grid, measure numbers and time signatures; drag it up/down to zoom around the grabbed position, like the pianoroll. Right-click the editor to enable drawing, then drag to edit samples; drawing starts off. The audio-editor margin is adjustable in Preferences. Linked clones share their edits and the same stored WAV.',
+          'The middle editor shows the waveform vertically, with stereo channels side by side. The left ruler follows the TimeLine grid, measure numbers and time signatures; drag it up/down to zoom around the grabbed position, like the pianoroll. Right-click the editor to enable drawing, then drag to edit samples; drawing starts off. The audio-editor margin is adjustable in Preferences. Linked clones share their edits and the same stored WAV.',
           'For recording, connect an INPUT or other audio source to a RECORDER, turn its Arm controller on and choose a Record lane and Mono or Stereo. Arm the TimeLine Record button and start song playback. Multiple armed recorders need different lanes. After the count-in, each records until stopped, until it reaches another clip on its lane, or until the tempo changes; the finished take becomes an audio clip.',
           'Recordings use origin-private working storage, which is subject to browser quota and eviction. Working files are not automatically removed after editing or deleting clips. Save the project to include its WAVs in the project archive. Browser download-only saves do not yet support projects with audio clips.',
         ],
@@ -281,14 +281,14 @@ export const GUIDE = [
       {
         title: 'Name a clip',
         items: [
-          'The <b>Clip</b> field in the upper divider shows the name of the selected clip. Click it once to select the whole name and type the new one; it updates on the TimeLine as you type.',
+          'The <b>Clip</b> field in the lower divider shows the name of the selected clip. Click it once to select the whole name and type the new one; it updates on the TimeLine as you type.',
           'The TimeLine shows the name followed by the module (and controller) the clip sends to. Linked clones share one name; copies keep the name of their source.',
         ],
       },
       {
         title: 'The Grid',
         items: [
-          '<b>Grid</b> in the upper divider sets the snap step: a note value (Whole … 128th) divided by the number beside <b>÷</b> (1–64; e.g. Quarter ÷ 3 = eighth-note triplets). Hover the number to see the step in quarter notes.',
+          '<b>Grid</b> in the lower divider sets the snap step: a note value (Whole … 128th) divided by the number beside <b>÷</b> (1–64; e.g. Quarter ÷ 3 = eighth-note triplets). Hover the number to see the step in quarter notes.',
           '<b>TimeLine:</b> inserting, moving, trimming and resizing clips and pasting snap to the grid step (the edges of neighbouring clips take priority). The restart marker instead snaps to barlines (whole measures), independently of the Input Grid.',
           '<b>Pianoroll:</b> new notes start on the grid line at or before the pointer; dragging lengths and moving notes, pasting, the clip-end line, the velocity-curve point times, the arrow-key nudges and <b>Quantize</b> (Shift + Q) all use the grid step. The light / dark bands show it.',
           '<b>Free timing</b> (the checkbox beside the Grid) frees pianoroll notes and velocity-curve times from the grid; the bands stay as a guide. Press <kbd>F</kbd> to toggle it, or right-click the checkbox or its label to assign a custom shortcut. The TimeLine and the automation editor keep snapping.',
@@ -370,7 +370,7 @@ export const GUIDE = [
       {
         title: 'Timeline: arrange clips',
         items: [
-          `Click a clip to select it (when stopped the playhead jumps to its start). Double-click a clip to focus its editor and maximize the pianoroll area by moving both dividers to the bottom; drag the dividers back to show the other panes. Drag on empty space or use the mouse <b>Forward</b> button + drag to draw a selection rectangle (${k(CMD)} + drag adds). Forward-drag can also start over a clip. ${k(CMD)} + click toggles a clip. One clip always stays selected (a new project starts with one empty bar, selected), so the pianoroll always shows a clip.`,
+          `Click a clip to select it (when stopped the playhead jumps to its start). Double-click a clip to focus its editor and maximize the pianoroll area by moving the upper divider to the top and the lower divider to the bottom; drag the dividers back to show the other panes. Drag on empty space or use the mouse <b>Forward</b> button + drag to draw a selection rectangle (${k(CMD)} + drag adds). Forward-drag can also start over a clip. ${k(CMD)} + click toggles a clip. One clip always stays selected (a new project starts with one empty bar, selected), so the pianoroll always shows a clip.`,
           `Drag a clip (or the selection) to move it in time and up / down over the lanes; drag its left / right edge to trim the start / set the length. ${k(CMD)} + drag an edge time-stretches the clip instead: the notes inside (with their velocity and bend curves, or the automation points) scale along, the other edge stays put; linked clones stretch together. ${k(CMD)} + click without dragging still toggles the selection. Every drag (clips, the selection rectangle, the restart marker, scrubbing, the M / S buttons) scrolls the TimeLine along near / past an edge of the view.`,
           'Clips never overlap: a moved, pasted or new clip snaps to the nearest free position, and resizing stops at neighbours. Use separate lanes for clips that play together.',
           `${k('Alt')} + drag copies; ${k('Shift')} + drag makes <i>linked clones</i> (hatched in a lighter or darker shade of the clip colour, ⧉) that share their notes: editing one edits all. ${k(CMD, 'D')} clones the selection right after itself, ${k(CMD, 'Shift', 'D')} duplicates it.`,
@@ -408,7 +408,7 @@ export const GUIDE = [
         items: [
           `${k('Space')} plays / stops (over the pianoroll grid or automation lane: from the pointer's time). Stopping parks the playhead at the restart point (when set), else at the start of the selected clip. The TimeLine always shows the playhead; the pianoroll and automation lanes only draw it during playback.`,
           `${k('.')} plays / resumes the song, ${k(',')} restarts it at zero, ${k('/')} loops the time range of the selected clip with everything else that plays there, ${k("'")} stops (pressed again: panic, all notes and tails off).`,
-          'The lower divider, left of the clock, has matching buttons: bar + play starts from the beginning, play resumes from the playhead, play + c loops the selected clip, and the square stops playback (press again for panic).',
+          'The upper divider, left of the playhead time, has matching buttons: bar + play starts from the beginning, play resumes from the playhead, play + c loops the selected clip, and the square stops playback (press again for panic).',
           'While looping a clip, select another clip to switch to it when the current clip finishes. The selection at the loop boundary is the one that plays next.',
           `Press ${k('.')} during a clip loop to leave loop mode and continue the song from the current playhead position, without restarting playback or held notes.`,
           'Starting in the middle of a note plays it for the rest of its length.',
@@ -455,13 +455,13 @@ export const GUIDE = [
   {
     id: 'automation',
     title: 'Automation',
-    intro: '<b>Automation clips</b> (marked ∿ in the TimeLine) move one module controller over time. Selecting one replaces the pianoroll with the automation editor above the patcher. Use the TimeLine to arrange it alongside note clips; use the editor to draw its controller curve.',
+    intro: '<b>Automation clips</b> (marked ∿ in the TimeLine) move one module controller over time. Selecting one replaces the pianoroll with the automation editor below the patcher. Use the TimeLine to arrange it alongside note clips; use the editor to draw its controller curve.',
     steps: [
       {
         title: 'Create and target an automation clip',
         items: [
           `${k('Double right-click')} empty TimeLine space: an automation clip (<i>Automation</i>) appears and the automation editor replaces the pianoroll. You can also choose <b>Insert automation clip</b> from the empty-space menu.`,
-          'In the upper divider choose the module under <b>Send to</b> and the controller it drives under <b>Controller</b>. The <b>Clip</b> field names the clip; the TimeLine shows its name followed by its destination module and controller.',
+          'In the lower divider choose the module under <b>Send to</b> and the controller it drives under <b>Controller</b>. The <b>Clip</b> field names the clip; the TimeLine shows its name followed by its destination module and controller.',
         ],
       },
       {
@@ -471,7 +471,7 @@ export const GUIDE = [
           `${k('Double-click')} inserts a point; drag moves it (${k('Shift')} = fine value). The wheel on a point rounds its corner. A short right-click on a point deletes it.`,
           `Select points as in the pianoroll: right-drag (or ${k('Shift')} + drag from empty space) draws a selection rectangle, ${k(CMD)} + click adds or removes a point, ${k(CMD)} + ${k('A')} selects all and Escape clears the selection. Drag a selected point to move the whole selection.`,
           `${k(CMD)} + ${k('X')} / ${k('C')} / ${k('V')} cut, copy and paste; paste puts the earliest point at the pointer's snapped time. ${k(CMD)} + ${k('D')} duplicates the selection one grid step after it, and ${k('Backspace')} deletes it. Right-click empty space, or hold the right mouse button on a point, for the same commands in a menu.`,
-          'The times of new and moved points snap to the <b>Grid</b> in the upper divider and stay within the clip; a single point stays between its neighbours, while a moved selection may pass other points. <b>Free timing</b> only frees pianoroll notes and velocity-curve times; automation points keep snapping.',
+          'The times of new and moved points snap to the <b>Grid</b> in the lower divider and stay within the clip; a single point stays between its neighbours, while a moved selection may pass other points. <b>Free timing</b> only frees pianoroll notes and velocity-curve times; automation points keep snapping.',
           'Dragging points near / past the top or bottom edge scrolls the editor along; the wheel scrolls time when not over a point.',
           'Drag the thick clip-end line to shorten or lengthen the clip, just like in the pianoroll. It snaps to the Grid and stops at the next clip on the same lane. Scroll the wheel or drag past an edge to go further; Escape cancels. Shortening keeps existing points beyond the end, so extending the clip reveals them again. Points take priority when grabbing the end line.',
           'The time grid matches the pianoroll: dark barlines, dashed beat lines and alternating snap bands, with the same line widths, time-signature beat visibility and zoom-dependent line spacing.',
@@ -509,7 +509,7 @@ export const GUIDE = [
       {
         title: 'Main menu',
         items: [
-          `Click <b>PHILSYNTH</b> (in the upper divider, left side) for <b>New</b> (${k(CMD, 'N')}), <b>Open…</b> (${k(CMD, 'O')}), <b>Save</b> (${k(CMD, 'S')}), <b>Save As…</b> (${k(CMD, 'Shift', 'S')}), <b>Export…</b> (folds open to <b>Export Audio…</b> and <b>Export MIDI…</b>), <b>Preferences…</b>, <b>Version…</b> and <b>Exit</b>. Version shows the current app version. Audio export still uses ${k(CMD, 'E')}.`,
+          `Click <b>PHILSYNTH</b> (in the lower divider, left side) for <b>New</b> (${k(CMD, 'N')}), <b>Open…</b> (${k(CMD, 'O')}), <b>Save</b> (${k(CMD, 'S')}), <b>Save As…</b> (${k(CMD, 'Shift', 'S')}), <b>Export…</b> (folds open to <b>Export Audio…</b> and <b>Export MIDI…</b>), <b>Preferences…</b>, <b>Version…</b> and <b>Exit</b>. Version shows the current app version. Audio export still uses ${k(CMD, 'E')}.`,
           'Menu groups fold inline like folders, without opening a second menu. The PHILSYNTH menu opens below its button when it fits, otherwise above it; expanding a group updates its position too. Menus widen only as needed to fit labels, up to the available window width. Long menus scroll within the available space. Use Up/Down to navigate, Right/Left to expand/collapse, Enter/Space to choose, and Escape to close.',
           '<b>Preferences…</b> opens with <kbd>Cmd</kbd> + <kbd>,</kbd> on macOS, or <kbd>Ctrl</kbd> + <kbd>P</kbd> on Windows and Linux. It has a category list on the left; the settings of a category scroll on the right. <b>Reset all defaults</b> (bottom left) previews every default at once; OK saves, Cancel restores. <b>Interface > Wood Tint</b> previews any RGB tint on the wooden frame, dividers, controls and dialogs without changing module colors. <b>OK</b> remembers it on this device; <b>Cancel</b> or Escape restores the saved tint. <b>Reset to default</b> previews the default tint.',
           `Projects are <b>.phproject</b> files. New saves bundle the project and its media in a ZIP. Older JSON projects (.phproject, .mds, .json) still open; their first save asks for a new file to preserve the original. The file name shows in the status bar and the window title, with <b>•</b> for unsaved changes; New and Open ask to save them first: ${k('Enter')} Yes, ${k('Backspace')} No, ${k('Esc')} Cancel. Every change is also autosaved, so the app starts with your latest project.`,
@@ -537,8 +537,8 @@ export const GUIDE = [
       {
         title: 'Layout',
         items: [
-          'Pianoroll, patcher and TimeLine are stacked top to bottom. Drag a divider up / down to resize the panes (to an edge hides a pane), left / right to resize this controller panel. The patcher keeps the same patch position centred as its viewport resizes; the TimeLine likewise keeps the same time and lane position centred, without changing zoom. Arrow keys, Home and End move a focused divider. Positions are saved with the project.',
-          'The upper divider holds the clip name, <i>Send to</i>, the Grid and Free timing; their names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) drag the divider too. When it is too narrow, move the pointer along it to reveal its controls. The lower divider shows the patch path on the left and the TimeLine transport buttons and play position immediately left of the clock on the right.',
+          'Patcher, pianoroll and TimeLine are stacked top to bottom. Drag a horizontal divider up / down to resize the panes (to an edge hides a pane). The vertical controller-panel divider only moves left / right; both horizontal dividers only move up / down. Their cursors show the available directions. The patcher keeps the same patch position centred as its viewport resizes; the TimeLine likewise keeps the same time and lane position centred, without changing zoom. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project.',
+          'The upper divider shows the patch path on the left and the TimeLine transport buttons, play position and playhead time on the right. The lower divider holds the main menu, clip name, <i>Send to</i>, the Grid, Free timing and wall clock; the field names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) drag the divider too. When it is too narrow, move the pointer along it to reveal its controls.',
         ],
       },
       {

@@ -6,7 +6,7 @@ import { createPreferencesManager, parsePreferences, preferencesStorage, PREFERE
 import { migrateWoodTint, WOOD_TINT_ID, WOOD_TINT_KEY } from '../src/woodtheme.js';
 import { registerPreferences, launchFullscreen, showLaunchWindow } from '../electron/preferences.mjs';
 import { atomicWrite } from '../electron/atomicwrite.mjs';
-import { registerInterfacePreferences, PANEL_DIVIDER_WIDTH_ID, GLOBAL_FONT_SCALING_ID, LAUNCH_FULLSCREEN_ID } from '../src/interfacepreferences.js';
+import { registerInterfacePreferences, GLOBAL_FONT_SCALING_ID, LAUNCH_FULLSCREEN_ID } from '../src/interfacepreferences.js';
 import { fontSize } from '../src/font.js';
 import { registerMidiPreferences, migrateMidiInput, MIDI_INPUT_ID } from '../src/midipreferences.js';
 import { registerPianorollPreferences, SNAP_VELOCITY_ID, SHOW_NOTEHEADS_ID } from '../src/pianorollpreferences.js';
@@ -173,21 +173,17 @@ const color = { id: WOOD_TINT_ID, label: 'Wood Tint', category: 'Interface', typ
 {
   const properties = new Map();
   globalThis.document = { documentElement: { style: { setProperty: (key, value) => properties.set(key, value) } } };
-  const manager = createPreferencesManager({ storage: { load: async () => null, save: async () => {} } });
+  const manager = createPreferencesManager({ storage: {
+    load: async () => fileText({ 'interface.controllerPanelDividerWidth': 96 }), save: async () => {},
+  } });
   registerInterfacePreferences(manager);
   await manager.load();
   assert.equal(manager.get(LAUNCH_FULLSCREEN_ID), true);
   await manager.save({ [LAUNCH_FULLSCREEN_ID]: false });
   assert.equal(manager.get(LAUNCH_FULLSCREEN_ID), false);
   await assert.rejects(manager.save({ [LAUNCH_FULLSCREEN_ID]: 'false' }), /Invalid value/);
-  assert.equal(properties.get('--panel-divider-width'), '48px');
-  manager.preview(PANEL_DIVIDER_WIDTH_ID, 10);
-  assert.equal(properties.get('--panel-divider-width'), '10px');
-  manager.restore();
-  assert.equal(properties.get('--panel-divider-width'), '48px');
-  await manager.save({ [PANEL_DIVIDER_WIDTH_ID]: 16 });
-  assert.equal(properties.get('--panel-divider-width'), '16px');
-  for (const width of [9, 129, 10.5, '16']) await assert.rejects(manager.save({ [PANEL_DIVIDER_WIDTH_ID]: width }), /Invalid value/);
+  assert.ok(!manager.entries().some(item => item.id === 'interface.controllerPanelDividerWidth'), 'divider width is no longer configurable');
+  assert.equal(properties.has('--panel-divider-width'), false, 'legacy divider preferences do not override the shared CSS thickness');
   const defaultFontScale = manager.get(GLOBAL_FONT_SCALING_ID);
   manager.preview(GLOBAL_FONT_SCALING_ID, 1.5);
   assert.equal(properties.get('--font-scale'), '1.5');
@@ -200,7 +196,7 @@ const color = { id: WOOD_TINT_ID, label: 'Wood Tint', category: 'Interface', typ
     assert.throws(() => manager.preview(GLOBAL_FONT_SCALING_ID, scale), /Invalid value/);
   }
   manager.restore();
-  assert.deepEqual([...properties.keys()], ['--font-scale', '--panel-divider-width'], 'other divider sizes are untouched');
+  assert.deepEqual([...properties.keys()], ['--font-scale'], 'interface preferences do not override divider sizes');
   delete globalThis.document;
 }
 function setup(text = null) {

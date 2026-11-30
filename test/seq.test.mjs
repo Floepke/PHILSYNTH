@@ -91,7 +91,7 @@ class Canvas extends EventTarget {
     this.context.stroke = () => this.drawing.push(['stroke', this.context.strokeStyle, this.context.lineWidth]);
   }
   getContext() { return this.context; }
-  getBoundingClientRect() { return { left: 0, top: 0 }; }
+  getBoundingClientRect() { return { left: 0, top: 0, width: 24 }; }
   setPointerCapture() {}
   focus() { document.activeElement = this; }
 }
@@ -147,7 +147,7 @@ const holdRightClick = (cv, x, y) => {
 };
 const host = () => ({ clientWidth: 480, clientHeight: 400, append() {} });
 const ROLL_SB = 32; // the piano roll's vertical scrollbar, right of the keys
-const ROLL_LEFT = 84 + 25; // velocity strip + divider
+const ROLL_LEFT = 84 + 24; // velocity strip + divider
 const ROLL_WIDTH = ROLL_LEFT + 128 * 14 + ROLL_SB;
 const note = (pitch, start, length = 1, vel = 0.8) => ({ pitch, start, length, vel });
 
@@ -2544,12 +2544,12 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
 {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
-  for (const [value, expected] of [[0.123456, '0.12'], [0.99999, '1.00'], [0.5, '0.50']]) {
+  for (const [value, expected] of [[0.123456, '0.123'], [0.99999, '1.000'], [0.5, '0.500']]) {
     clip.notes = [note(60, 2, 1, value)];
     cv.drawing.length = 0;
     point(cv, 'pointermove', 84 * value, ny(2));
     assert.ok(cv.drawing.some(([op, text]) => op === 'fillText' && text === `Velocity: ${expected}`),
-      'velocity labels show two decimal places without changing the note value');
+      'velocity labels show three decimal places without changing the note value');
     assert.equal(clip.notes[0].vel, value);
   }
 }
@@ -4903,7 +4903,24 @@ for (const free of [false, true]) {
   assert.ok(contrast(rgb('#c3c7d0'), rgb('#292b31')) >= 4.5);
 }
 
-// Uniform stave colors retain the dotted and dashed octave styles.
+// The velocity divider's rendered CSS width also controls note-grid geometry and hit testing.
+{
+  const { clip, roll, rollHost } = setup();
+  const cv = roll.surface.cv;
+  const gutter = 31.5;
+  rollHost.children[0].getBoundingClientRect = () => ({ left: 84, top: 0, width: gutter });
+  cv.drawing.length = 0;
+  roll.redraw();
+  flush();
+  assert.ok(cv.drawing.some(([op, x, y, width]) => op === 'clearRect' && x === 84 && y === 0 && width === gutter),
+    'the exposed divider follows its CSS width, including fractional widths');
+  const left = 84 + gutter;
+  const keyWidth = (ROLL_WIDTH - ROLL_SB - left) / 128;
+  click(cv, left + 60.5 * keyWidth, ny(1));
+  assert.equal(clip.notes[0].pitch, 60, 'note hit testing uses the same divider width');
+}
+
+// Uniform stave colors alternate solid and dotted octaves, including octave 4.
 {
   const { roll } = setup();
   const cv = roll.surface.cv;
@@ -4946,20 +4963,17 @@ for (const free of [false, true]) {
     assert.deepEqual(lines.get(nx(pitch)), [dark, [], width], 'octave 5 is solid');
   }
   const dottedWidth = width * 1.25;
-  for (const pitch of [22, 37, 39, 42, 44, 46, 85, 87, 90, 92, 94]) {
+  for (const pitch of [22, 37, 39, 42, 44, 46, 61, 63, 66, 68, 70, 85, 87, 90, 92, 94]) {
     assert.equal(lines.get(nx(pitch))[0], dark);
     assert.deepEqual(lines.get(nx(pitch))[1], [0, 14 * 0.22 * 1.5 * 1.75], 'dot spacing is independent of the width multiplier');
     assert.equal(lines.get(nx(pitch))[2], dottedWidth, 'dotted stave lines share the same thickness');
-  }
-  for (const pitch of [61, 63, 66, 68, 70]) {
-    assert.deepEqual(lines.get(nx(pitch)), [dark, [9, 7], width], 'all octave 4 stave lines are dashed');
   }
   assert.ok(barStrokes.get(ny(4) + 0.5) > lastStave, 'the barline is drawn over the stave');
   assert.ok(barStrokes.get(0.5) > lastStave, 'the clip start boundary is drawn over the stave');
 
   const central = cv.drawing.findIndex(([op, x, y]) => op === 'moveTo' && x === nx(61) && y === 0);
   assert.ok(central >= 0);
-  assert.deepEqual(cv.drawing.slice(central - 2, central), [['setLineDash', [9, 7]], ['beginPath']]);
+  assert.deepEqual(lines.get(nx(61)), lines.get(nx(37)), 'central octave uses exactly the same dotted style as other even octaves');
   assert.deepEqual(cv.drawing.slice(central).find(([op]) => op === 'stroke').slice(0, 2), ['stroke', dark]);
 }
 
@@ -6064,19 +6078,19 @@ for (const notes of [
     const before = viewChanges;
     point(cv, 'dblclick', ax(1), ay(0));
     assert.equal(song.selected, midi.id, 'double-click selects the clicked clip without relying on pointerdown');
-    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1], 'both dividers move to the bottom');
+    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [0, 1], 'dividers move to opposite edges to maximize the middle editor');
     assert.equal(document.activeElement, editorCanvas(0), 'piano roll receives keyboard focus');
     assert.deepEqual(song.clips, clips, 'maximizing is view-only');
     assert.ok(viewChanges > before, 'layout change is persisted');
     const saved = JSON.parse(JSON.stringify(seq.viewState()));
     seq.applyView(null);
     seq.applyView(saved);
-    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1], 'maximized layout survives saving/loading');
+    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [0, 1], 'maximized layout survives saving/loading');
     seq.applyView({ top: 0.37, bottom: 0.81 });
     point(cv, 'dblclick', ax(7), ay(0));
     assert.equal(song.selected, auto.id);
     assert.equal(document.activeElement, editorCanvas(1), 'automation clips focus the automation editor');
-    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1]);
+    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [0, 1]);
     seq.applyView({ top: 0.37, bottom: 0.81 });
     const count = song.clips.length;
     point(cv, 'dblclick', ax(13), ay(0));
@@ -6205,17 +6219,17 @@ for (const notes of [
 
   // Older side-by-side layouts migrate to the same relative pane areas.
   seq.applyView({ width: 0.5, split: 0.6 });
-  assert.equal(seq.viewState().top, 0.3);
+  assert.equal(seq.viewState().top, 0.5);
   assert.equal(seq.viewState().bottom, 0.8);
   assert.equal('width' in seq.viewState(), false);
   assert.equal('split' in seq.viewState(), false);
   seq.applyView({ open: false, width: 0.4, split: 0.5 });
-  assert.equal(seq.viewState().top, 0);
+  assert.equal(seq.viewState().top, 1);
   assert.equal(seq.viewState().bottom, 1);
-  assert.equal(seq.viewState().restoreTop, 0.2);
+  assert.equal(seq.viewState().restoreTop, 0.6);
   assert.equal(seq.viewState().restoreBottom, 0.8);
   seq.applyView({ width: 0, restoreWidth: 0.8, split: 0.5 });
-  assert.equal(seq.viewState().restoreTop, 0.4);
+  assert.ok(Math.abs(seq.viewState().restoreTop - 0.2) < 1e-9);
   assert.equal(seq.viewState().restoreBottom, 0.6);
   seq.applyView(null);
   assert.equal(seq.viewState().top, 0.4, 'new projects reset the layout');
@@ -6230,8 +6244,8 @@ for (const notes of [
   const controller = elements.get('panel-split');
   controller.getBoundingClientRect = () => {
     const left = Math.min(seq.viewState().panelWidth, window.innerWidth - 24);
-    const { top, bottom } = seq.viewState();
-    return { left, right: left + 24, width: 24, top: 124 + top * 500, height: (bottom - top) * 500 };
+    const { top } = seq.viewState();
+    return { left, right: left + 24, width: 24, top: 100, height: top * 500 };
   };
   upper.getBoundingClientRect = () => ({ top: 100 + seq.viewState().top * 500, height: 24 });
   lower.getBoundingClientRect = () => ({ top: 124 + seq.viewState().bottom * 500, height: 24 });
@@ -6256,7 +6270,8 @@ for (const notes of [
       near(seq.viewState().bottom, 0.9, 'the pushed boundary is retained when the pointer reverses');
       flush();
       assert.equal(writes, 3, 'one layout application for the whole pointer burst');
-      assert.equal(workspace.style['--roll-fr'], `${seq.viewState().top}fr`);
+      assert.equal(workspace.style['--patch-fr'], `${seq.viewState().top}fr`);
+      assert.equal(workspace.style['--roll-fr'], `${seq.viewState().bottom - seq.viewState().top}fr`);
       send('pointerup', 360);
       flush();
       assert.equal(writes, 3, 'release does not repeat an already painted layout');
@@ -6272,7 +6287,7 @@ for (const notes of [
         send('pointermove', 360);
         send(end, 360);
         assert.equal(writes, 3, `${end} flushes the pending final layout before saving`);
-        assert.equal(workspace.style['--roll-fr'], '0.5fr');
+        assert.equal(workspace.style['--patch-fr'], '0.5fr');
         assert.equal(viewChanges, changes + 1);
         flush();
         assert.equal(writes, 3, `${end} leaves no stale layout work`);
@@ -6289,56 +6304,59 @@ for (const notes of [
   const changesBeforeStackDrag = viewChanges;
   drag(upper, 300, 310, 900, 310);
   assert.deepEqual(positions(), [0.4, 0.75], 'sideways motion cannot move either horizontal boundary');
-  assert.equal(seq.viewState().panelWidth, 880, 'upper divider also controls the controller width');
+  assert.equal(seq.viewState().panelWidth, 280, 'sideways motion on the upper divider does not resize the controller panel');
   drag(upper, 300, 310, 300, 360);
   near(seq.viewState().top, 0.5);
   assert.equal(seq.viewState().bottom, 0.75);
   assert.equal(viewChanges, changesBeforeStackDrag + 2, 'save once per drag');
 
-  // The field names (Clip:, Send to:, Input Grid:) on the upper divider drag it too; their fields do not.
+  // The field names (Clip:, Send to:, Input Grid:) on the lower divider drag it too; their fields do not.
   {
     const at = (target, type, y) => {
       const e = new Event(type, { cancelable: true });
       Object.assign(e, { button: 0, buttons: 1, pointerId: 1, clientX: 300, clientY: y });
       Object.defineProperty(e, 'target', { value: target });
-      upper.dispatchEvent(e);
+      lower.dispatchEvent(e);
       return e;
     };
     const fieldName = { closest: (s) => (s === '.seq-grab' || s.includes('label') ? fieldName : null) };
     const field = { closest: (s) => (s === '.seq-grab' ? null : field) };
-    const before = seq.viewState().top;
+    const before = seq.viewState().bottom;
     at(field, 'pointerdown', 360);
     at(field, 'pointermove', 410);
     at(field, 'pointerup', 410);
-    assert.equal(seq.viewState().top, before, 'the select / input does not drag');
+    assert.equal(seq.viewState().bottom, before, 'the select / input does not drag');
     at(fieldName, 'pointerdown', 360);
     at(fieldName, 'pointermove', 410);
     at(fieldName, 'pointerup', 410);
-    near(seq.viewState().top, before + 0.1);
+    near(seq.viewState().bottom, before + 0.1);
     assert.equal(at(fieldName, 'click', 410).defaultPrevented, true, 'the click does not focus / open the field');
     assert.equal(at(field, 'click', 410).defaultPrevented, false);
     seq.applyView({ top: 0.5, bottom: 0.75 });
   }
 
-  // Once the patcher is collapsed, either divider pushes the other, without crossing.
+  // Once the piano roll is collapsed, either divider pushes the other, without crossing.
   drag(upper, 300, 360, 300, 560);
   near(seq.viewState().top, 0.9);
   near(seq.viewState().bottom, 0.9);
-  assert.ok(workspace.classes.has('patcher-collapsed'));
+  assert.ok(workspace.classes.has('roll-collapsed'));
   drag(upper, 300, 560, 300, 900);
   assert.deepEqual(positions(), [1, 1], 'upper divider can push the lower one to the bottom edge');
   assert.ok(workspace.classes.has('arranger-collapsed'));
   drag(upper, 300, 610, 300, 510);
   near(seq.viewState().top, 0.8);
-  assert.equal(seq.viewState().bottom, 1, 'pulling back reopens only the patcher');
+  assert.equal(seq.viewState().bottom, 1, 'pulling back reopens only the piano roll');
   seq.applyView({ top: 0.4, bottom: 0.75 });
   drag(lower, 300, 510, 900, 260);
   assert.deepEqual(positions(), [0.25, 0.25], 'lower divider pushes the upper one upward');
   drag(lower, 300, 260, 300, -500);
   assert.deepEqual(positions(), [0, 0], 'lower divider can push the upper one to the top edge');
+  assert.ok(workspace.classes.has('patcher-collapsed'));
   assert.ok(workspace.classes.has('roll-collapsed'));
   drag(lower, 300, 136, 300, 336);
-  assert.deepEqual(positions(), [0, 0.4], 'collapsed patcher can be reopened');
+  assert.deepEqual(positions(), [0, 0.4], 'collapsed piano roll can be reopened');
+  assert.ok(!workspace.classes.has('roll-collapsed'));
+  assert.ok(workspace.classes.has('patcher-collapsed'));
 
   // Reversing a drag after a collision leaves the pushed divider in its new position.
   seq.applyView({ top: 0.4, bottom: 0.75 });
@@ -6349,7 +6367,7 @@ for (const notes of [
   near(seq.viewState().top, 0.25);
   near(seq.viewState().bottom, 0.55);
 
-  // Collapsing both sequencer panes by dragging is unaffected by S.
+  // Maximizing the middle editor by dragging is unaffected by S.
   seq.applyView({ top: 0.4, bottom: 0.75 });
   drag(upper, 300, 310, 300, -1000);
   drag(lower, 300, 510, 300, 1000);
@@ -6380,7 +6398,8 @@ for (const notes of [
   seq.applyView({ top: 0.4, bottom: 0.75 });
   drag(upper, 300, 310, 300, -1000);
   near(seq.viewState().top, 0);
-  assert.ok(workspace.classes.has('roll-collapsed'), 'the piano roll collapses completely');
+  assert.ok(workspace.classes.has('patcher-collapsed'), 'the patcher collapses completely');
+  assert.ok(!workspace.classes.has('roll-collapsed'), 'the middle piano roll remains visible');
   drag(lower, 300, 510, 300, -1000);
   assert.deepEqual(positions(), [0, 0], 'the lower divider can push it all the way to the top');
   key(upper, 'Home');
@@ -6437,23 +6456,23 @@ for (const notes of [
   seq.applyView({ top: 5, bottom: -1 });
   assert.deepEqual(positions(), [1, 1], 'loaded boundaries remain ordered and clamped');
 
-  // Either horizontal divider controls panel width while moving its own vertical boundary.
+  // Neither horizontal divider controls panel width on diagonal drags.
   seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
   drag(lower, 300, 510, 420, 560);
-  assert.equal(seq.viewState().panelWidth, 400);
+  assert.equal(seq.viewState().panelWidth, 280, 'diagonal motion on the lower divider does not resize the controller panel');
   near(seq.viewState().bottom, 0.85);
   assert.equal(seq.viewState().top, 0.4);
   drag(upper, 300, 310, 200, 360);
-  assert.equal(seq.viewState().panelWidth, 300);
+  assert.equal(seq.viewState().panelWidth, 280, 'diagonal motion on the upper divider does not resize the controller panel');
   near(seq.viewState().top, 0.5);
   near(seq.viewState().bottom, 0.85);
 
-  // The controller divider picks a boundary at grab time, relative to its centred grip.
+  // Every part of the controller divider changes only panel width, even on diagonal drags.
   const controllerY = (offset) => {
     const rect = controller.getBoundingClientRect();
     return rect.top + rect.height / 2 + offset;
   };
-  for (const [offset, expected] of [[-10, [0.5, 0.75]], [10, [0.4, 0.85]], [0, [0.5, 0.75]]]) {
+  for (const offset of [-10, 10, 0]) {
     seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
     const y = controllerY(offset);
     const before = viewChanges;
@@ -6461,61 +6480,39 @@ for (const notes of [
     assert.deepEqual(positions(), [0.4, 0.75], 'grabbing either half does not jump');
     point(controller, 'pointermove', 412, y + 50);
     assert.equal(seq.viewState().panelWidth, 400, 'both halves also resize controller width');
-    near(seq.viewState().top, expected[0]);
-    near(seq.viewState().bottom, expected[1]);
+    assert.deepEqual(positions(), [0.4, 0.75], 'diagonal motion leaves both horizontal dividers unchanged');
     point(controller, 'pointerup', 412, y + 50);
     assert.equal(viewChanges, before + 1, 'each controller drag saves once');
   }
-  seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
-  let y = controllerY(10);
-  point(controller, 'pointerdown', 292, y);
-  point(controller, 'pointermove', 292, y - 250);
-  assert.deepEqual(positions(), [0.25, 0.25], 'lower-half grab pushes the upper boundary on collision');
-  point(controller, 'pointermove', 292, y - 100);
-  near(seq.viewState().top, 0.25);
-  near(seq.viewState().bottom, 0.55);
-  point(controller, 'pointercancel', 292, y - 100);
-  point(controller, 'pointermove', 292, y + 100);
-  near(seq.viewState().bottom, 0.55, 'cancelled lower-half drag stops moving');
-  const savedLowerDrag = JSON.parse(JSON.stringify(seq.viewState()));
-  seq.applyView(null);
-  seq.applyView(savedLowerDrag);
-  near(seq.viewState().bottom, 0.55, 'lower-half resize survives saving/restoring');
-
-  seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
-  y = controllerY(10);
-  drag(controller, 292, y, 292, y + 500);
-  assert.deepEqual(positions(), [0.4, 1], 'lower half collapses the TimeLine without moving the upper divider');
-  y = controllerY(10);
-  drag(controller, 292, y, 292, y - 50);
-  near(seq.viewState().bottom, 0.9, 'lower half reopens the TimeLine');
-
-  // Upper-half grabs retain the existing behaviour and both grab offsets.
+  // Vertical motion is ignored; width, collapse and persistence keep working.
   seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
   assert.equal(seq.viewState().panelWidth, 280, 'legacy layouts keep the original panel width');
   const changesBefore = viewChanges;
-  drag(controller, 292, 200, 292, 250);
+  let y = controllerY(-10);
+  drag(controller, 292, y, 292, y + 50);
   assert.equal(seq.viewState().panelWidth, 280, 'vertical motion does not change panel width');
-  assert.deepEqual(positions(), [0.5, 0.75], 'controller divider moves the upper boundary vertically');
-  drag(controller, 292, 200, 412, 200);
+  assert.deepEqual(positions(), [0.4, 0.75], 'vertical motion leaves both horizontal dividers unchanged');
+  y = controllerY(-10);
+  drag(controller, 292, y, 412, y);
   assert.equal(seq.viewState().panelWidth, 400);
-  assert.deepEqual(positions(), [0.5, 0.75]);
+  assert.deepEqual(positions(), [0.4, 0.75]);
   assert.equal(viewChanges, changesBefore + 2);
-  drag(controller, 412, 200, 0, 200);
+  drag(controller, 412, y, 0, y);
   assert.equal(seq.viewState().panelWidth, 0);
   const collapsed = JSON.parse(JSON.stringify(seq.viewState()));
-  drag(controller, 12, 200, 292, 200);
+  drag(controller, 12, y, 292, y);
   assert.equal(seq.viewState().panelWidth, 280, 'the collapsed handle reopens the panel');
   seq.applyView(collapsed);
   assert.equal(seq.viewState().panelWidth, 0, 'collapse survives saving/restoring');
   seq.applyView({ panelWidth: 280 });
   const expanded = JSON.parse(JSON.stringify(seq.viewState()));
-  drag(controller, 292, 200, 1000, 200);
+  drag(controller, 292, y, 1000, y);
   assert.equal(seq.viewState().panelWidth, 976, 'controller handle remains on screen');
   drag(upper, 988, 310, 988, 310);
-  assert.deepEqual(positions(), [0.5, 0.75], 'grabbing a horizontal divider does not jump after controller resizing');
-  seq.applyView({ top: 0, bottom: 1, panelWidth: 280 });
-  drag(controller, 292, 200, 1000, 200);
+  assert.deepEqual(positions(), [0.4, 0.75], 'grabbing a horizontal divider does not jump after controller resizing');
+  seq.applyView({ top: 1, bottom: 1, panelWidth: 280 });
+  y = controllerY(-10);
+  drag(controller, 292, y, 1000, y);
   assert.equal(seq.viewState().panelWidth, 976, 'resizes with the sequencer hidden too');
   seq.applyView(expanded);
   assert.equal(seq.viewState().panelWidth, 280, 'expanded width survives saving/restoring');
@@ -6526,18 +6523,23 @@ for (const notes of [
   seq.applyView({ panelWidth: -10 });
   assert.equal(seq.viewState().panelWidth, 0);
   seq.applyView(expanded);
-  drag(controller, 292, 200, 350, 200, {}, 'pointercancel');
+  y = controllerY(-10);
+  drag(controller, 292, y, 350, y, {}, 'pointercancel');
   assert.equal(seq.viewState().panelWidth, 338);
   point(controller, 'pointermove', 600, 200);
   assert.equal(seq.viewState().panelWidth, 338, 'cancelled drag releases the handle');
   seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
-  drag(controller, 292, 200, 392, 450);
+  y = controllerY(-10);
+  drag(controller, 292, y, 392, y + 250);
   assert.equal(seq.viewState().panelWidth, 380);
-  assert.deepEqual(positions(), [0.9, 0.9], 'controller divider can push both horizontal dividers');
+  assert.deepEqual(positions(), [0.4, 0.75], 'large diagonal drags cannot push either horizontal divider');
   seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 2000 });
   drag(lower, 300, 510, 300, 560);
   assert.equal(seq.viewState().panelWidth, 2000, 'vertical motion preserves a saved width clamped by the viewport');
   drag(lower, 300, 560, 200, 560);
+  assert.equal(seq.viewState().panelWidth, 2000, 'sideways motion on the lower divider does not resize the controller panel');
+  y = controllerY(0);
+  drag(controller, 988, y, 888, y);
   assert.equal(seq.viewState().panelWidth, 876, 'horizontal drag starts from the rendered, clamped controller width');
   free.checked = true;
   free.dispatchEvent(new Event('change'));

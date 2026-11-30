@@ -67,7 +67,6 @@ import { wheelNotches } from '../params.js';
 import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars } from './timegrid.js';
 import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
-const CENTRAL = [61, 63, 66, 68, 70]; // black keys of octave 4
 const GRID_LOW = 22; // A#0 (American notation)
 const GRID_HIGH = 106; // A#7
 
@@ -94,7 +93,6 @@ const HEAD_STRETCH = 1.25; // noteheads are stretched along the time (y) axis
 const SIG_SIZE = 56; // px, time signature digits next to the stave
 const MEASURE_SIZE = 40;
 const SIG_SLANT = Math.PI / 18; // 10°, tilt of the time signature divider
-const GUTTER = 25; // divider between the piano roll and the velocity strip
 const VEL_MIN = 0; // the ruler drags the velocity strip between these widths; the grid scales
 const VEL_MAX_SHARE = 0.5; // of the roll width
 const BG = '#5d5e6a';
@@ -106,7 +104,7 @@ const STAVE_WIDTH_MULTIPLIER = 1.25; // Fine-tune all stave and ledger-line widt
 const isThree = (p) => [6, 8, 10].includes(p % 12);
 const dottedOctave = (p) => {
   const octave = Math.floor(p / 12) - 1;
-  return octave !== 4 && octave % 2 === 0;
+  return octave % 2 === 0;
 };
 const BEAT = STAVE;
 const BAR_LINE = STAVE;
@@ -157,6 +155,7 @@ export function createPianoRoll(host, ctx) {
   host.append(rulerWood, keyboardWood, keyboardRightWood);
   const s = createSurface(host, paint);
   const { cv } = s;
+  let gutter = 0;
   const layers = new Map();
   function drawLayer(g, id, key, bounds, paintLayer) {
     // Headless canvas hosts can draw directly; browser canvases reuse rasterized static layers.
@@ -183,7 +182,7 @@ export function createPianoRoll(host, ctx) {
     g.restore();
   }
   const velW = () => clamp(view.velW, VEL_MIN, Math.max(VEL_MIN, s.w * VEL_MAX_SHARE));
-  const gridX = () => velW() + GUTTER; // left edge of the note grid
+  const gridX = () => velW() + gutter; // left edge of the note grid
   const inRuler = (x, y) => x >= velW() && x < gridX() && y >= gridTop() && y < s.h;
   const rollRight = () => Math.max(gridX(), s.w - SB); // the note grid and keyboard end at the scrollbar
   const visW = () => Math.max(0, rollRight() - gridX());
@@ -608,6 +607,7 @@ export function createPianoRoll(host, ctx) {
 
   function paint(g, w, h) {
     if (!w || !h) return;
+    gutter = rulerWood.getBoundingClientRect().width;
     limitScroll();
     syncSelection();
     const clip = ctx.clip();
@@ -621,7 +621,7 @@ export function createPianoRoll(host, ctx) {
     const noteMargin = Math.max(32, 2 * headSize().height + 8);
     const visibleNotes = clip ? clip.notes.filter(n =>
       yOf(n.start) <= bottom + noteMargin && yOf(n.start + n.length) >= top - noteMargin) : [];
-    const geometryKey = JSON.stringify([s.w, s.h, s.dpr, view, keyboardH, FONT_SCALE]);
+    const geometryKey = JSON.stringify([s.w, s.h, s.dpr, view, gutter, keyboardH, FONT_SCALE]);
     g.fillStyle = BG;
     g.fillRect(0, 0, w, h);
     const fullW = w;
@@ -754,12 +754,12 @@ export function createPianoRoll(host, ctx) {
       g.lineCap = 'round';
       const thin = staveWidth();
       const staveTop = Math.min(bottom, Math.max(0, yOf(0)));
-      const stave = (dashed, three, dotted = false) => {
+      const stave = (three, dotted = false) => {
         g.strokeStyle = STAVE;
         g.lineWidth = (dotted ? dottedStaveWidth() : thin) * STAVE_WIDTH_MULTIPLIER;
         g.beginPath();
         for (let p = PIANO_LOW; p <= PIANO_HIGH; p++) {
-          if (!isBlack(p) || CENTRAL.includes(p) !== dashed || isThree(p) !== three) continue;
+          if (!isBlack(p) || isThree(p) !== three) continue;
           const dottedGroup = dottedOctave(p);
           if (dottedGroup !== dotted) continue;
           const x = xOf(p) + kw / 2;
@@ -767,16 +767,11 @@ export function createPianoRoll(host, ctx) {
         }
         g.stroke();
       };
-      stave(false, false);
-      stave(false, true);
+      stave(false);
+      stave(true);
       g.setLineDash([0, dottedStaveSpacing()]);
       g.lineDashOffset = Math.max(0, view.sy);
-      stave(false, false, true);
-      stave(false, true, true);
-      // Octave 4 is dashed; the dashes scroll with the notes.
-      g.setLineDash([9, 7]);
-      g.lineDashOffset = Math.max(0, view.sy);
-      stave(true, false);
+      stave(false, true);
       stave(true, true);
       g.setLineDash([]);
       g.lineDashOffset = 0;
@@ -898,10 +893,10 @@ export function createPianoRoll(host, ctx) {
     });
 
     // Reveal the CSS wood beams beneath the canvas without intercepting pointer input.
-    Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, width: `${GUTTER}px`, height: `${keysY + KEYS_H - top}px` });
+    Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, height: `${keysY + KEYS_H - top}px` });
     Object.assign(keyboardWood.style, { left: '0px', top: `${keysY}px`, width: `${velW()}px`, height: `${KEYS_H}px` });
     Object.assign(keyboardRightWood.style, { left: `${w}px`, top: `${keysY}px`, width: `${fullW - w}px`, height: `${KEYS_H}px` });
-    g.clearRect(velW(), top, GUTTER, bottom - top);
+    g.clearRect(velW(), top, gutter, bottom - top);
     g.clearRect(0, keysY, gridX(), KEYS_H);
     g.clearRect(w, keysY, fullW - w, KEYS_H);
     g.strokeStyle = '#34363e';

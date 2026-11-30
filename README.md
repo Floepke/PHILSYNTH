@@ -29,9 +29,12 @@ the left selects a category; OK saves all changes, while Cancel or Escape undoes
 live previews. Preferences are independent of projects.
 Each setting has its own labeled groupbox to clearly separate its controls.
 
-The upper divider shows the current clock time. The lower divider shows the
-TimeLine playhead in minutes and seconds, calculated from its musical position
-and the current BPM; it follows seeking and loop playback.
+The workspace runs from the patcher and controller panel at the top, through the
+piano roll in the middle, to the TimeLine at the bottom. The upper divider holds
+the patch path, transport controls, and TimeLine playhead time in minutes and
+seconds, calculated from its musical position and the current BPM; it follows
+seeking and loop playback. The lower divider holds the main menu, selected-clip
+and input-grid controls, and current clock time.
 
 Audio > Audio Latency offers Interactive (the default) and requested output
 latencies of 5, 10, 20, 40, 80, or 160 ms. Save with OK and accept the prompt
@@ -53,10 +56,13 @@ the app falls back to direct rendering. `engine.buffering` in developer tools
 reports queue delay and cumulative output underruns; no buffer can compensate
 for sustained rendering slower than real time.
 
-Interface > Controller Panel Divider Width sets only the divider between the
-controller panel and patcher, in CSS px (10–128; default 48). The 10 px minimum
-fits its 6 px grip with padding. App scaling still applies; the widget-bearing
-horizontal dividers keep their existing size.
+The controller-panel and velocity-strip dividers have the same fixed thickness:
+half the horizontal dividers (24 CSS px versus 48 CSS px). Their size is defined
+in code, not Preferences, and app scaling applies to both.
+Dragging the vertical controller-panel divider changes only the panel width;
+vertical pointer movement does not move either horizontal divider.
+Both horizontal dividers change only pane heights.
+Divider cursors show left/right or up/down movement accordingly.
 Interface > Global Font Scaling scales HTML and canvas text independently of
 Electron zoom. The default is 1; values above 1 enlarge text and values below 1
 shrink it (range 0.25–4). Changes preview immediately; OK saves and Cancel restores.

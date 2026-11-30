@@ -2135,7 +2135,7 @@ initKeyboard({
   onNoTarget: () => ($('status').textContent = 'No module to play: add a module that takes MIDI (e.g. OSC) to hear the Q..P keys.'),
 });
 
-// Wall clock on the upper divider, aligned to second boundaries.
+// Wall clock on the lower divider, aligned to second boundaries.
 (function startClock() {
   const el = $('clock');
   if (!el) return;
