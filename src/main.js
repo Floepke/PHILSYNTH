@@ -281,7 +281,7 @@ function fitAll() {
   setCam(fitBox(box, canvas.clientWidth, canvas.clientHeight));
 }
 
-// Wheel and pinch zoom around the pointer.
+// Mouse wheels and pinch zoom around the pointer; macOS two-finger scrolling pans.
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const r = canvas.getBoundingClientRect();

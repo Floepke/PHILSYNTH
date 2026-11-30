@@ -69,6 +69,20 @@ export function snapStep(list, v, notches) {
 const finite = (v) => (Number.isFinite(v) ? v : 0);
 export const wheelDelta = (e) => ({ dx: finite(e.deltaX), dy: finite(e.deltaY), mode: e.deltaMode });
 
+export function isTrackpadScroll(e) {
+  if (!/Mac/.test(globalThis.navigator?.platform ?? '') || e.deltaMode !== 0 || e.ctrlKey || e.metaKey) return false;
+  const { dx, dy } = wheelDelta(e);
+  if (!dx && !dy) return false;
+  // Chromium truncates legacy deltas to integers, including on Retina / zoomed views.
+  // Precise macOS scrolling has a -3 ratio before that truncation.
+  const horizontal = Math.abs(dx) > Math.abs(dy);
+  const legacy = horizontal ? e.wheelDeltaX : e.wheelDeltaY;
+  const delta = horizontal ? dx : dy;
+  if (Number.isFinite(legacy) && legacy !== 0) return Math.abs(legacy + 3 * delta) < 1;
+  // Other browsers omit legacy deltas; small pixel deltas are the best available signal.
+  return Math.max(Math.abs(dx), Math.abs(dy)) < 50;
+}
+
 // Wheel event -> notches (positive = scroll up). Mouse wheels give one big delta per click
 // (Chrome ±100/120 px, Firefox 3 lines or ~50 px); trackpads give many small pixel deltas.
 export function wheelNotches(deltaY, deltaMode) {

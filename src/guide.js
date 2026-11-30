@@ -115,7 +115,7 @@ export const GUIDE = [
         items: [
           'Drag a module (or any module of a selection) to move it or the whole selection. Near / past the edge of the patcher the view pans along (also while duplicating, Shift-wiring or drawing a selection rectangle).',
           '<b>Snap to Grid</b> (right-click menu, a checkbox): moved and duplicated modules snap with their left edge and top to an invisible 20 px grid (half a module high), the same step sideways. Remembered on this computer.',
-          `${k('Shift')} + move the pointer without clicking pans the canvas, including over modules; ${k('Shift')} + drag on empty canvas or ${k('Middle mouse')} + drag also pans. The mouse wheel or two-finger trackpad scrolling zooms around the pointer on every platform; pinch or ${k(CMD)} + wheel also zooms.`,
+          `${k('Shift')} + move the pointer without clicking pans the canvas, including over modules; ${k('Shift')} + drag on empty canvas or ${k('Middle mouse')} + drag also pans. The mouse wheel zooms around the pointer; macOS two-finger trackpad scrolling pans in both directions. Pinch or ${k(CMD)} + wheel zooms.`,
         ],
       },
       {
@@ -179,7 +179,8 @@ export const GUIDE = [
       [`${k(CMD, 'Z')} / ${k(CMD, 'Shift', 'Z')}`, 'undo / redo'],
       [`${k('Shift')} + move pointer / drag empty canvas / ${k('Middle mouse')} drag`, 'pan'],
       ['drag empty canvas / Forward button + drag', 'selection rectangle'],
-      ['Wheel / two-finger scroll / pinch', 'zoom around the pointer'],
+      ['Wheel / pinch', 'zoom around the pointer'],
+      ['macOS two-finger scroll', 'pan in both directions'],
       [`${k('Right-click')}`, 'menu: cut, copy, paste, delete, open, save / load module, rename, Snap to Grid'],
     ],
   },
@@ -375,7 +376,7 @@ export const GUIDE = [
           `${k('Alt')} + drag copies; ${k('Shift')} + drag makes <i>linked clones</i> (hatched in a lighter or darker shade of the clip colour, ⧉) that share their notes: editing one edits all. ${k(CMD, 'D')} clones the selection right after itself, ${k(CMD, 'Shift', 'D')} duplicates it.`,
           'The TimeLine starts at the first measure (time zero): scrolling, zooming and clip placement cannot go earlier. Clips saved before time zero in older projects are kept, but their negative-time portions are outside the view. Use idea storage above the lanes for source clips and unused ideas.',
           '<b>Idea storage</b>: scroll up above lane 1. Clips there sit wherever you drop them (no grid, no lanes, overlaps allowed) and are never played by the song; <kbd>/</kbd> loops an idea solo, without the lane clips around it. Drag an idea onto a lane to play it; it snaps like any clip.',
-          'Pan the TimeLine with the wheel (sideways), Shift + wheel (lanes), Shift + drag on empty space, middle-drag or the scrollbars below and right of it. The bottom scrollbar also zooms time when dragged vertically (up zooms in, down zooms out), simultaneously with horizontal scrolling. Electron locks the cursor during this gesture; web browsers use ordinary cursor dragging. Upward scrolling stops when the idea-storage message reaches the bottom of the view; the scrollbars bring you back to your clips.',
+          'Pan the TimeLine with the wheel (sideways), Shift + wheel (lanes), macOS two-finger trackpad scrolling (both directions), Shift + drag on empty space, middle-drag or the scrollbars below and right of it. The bottom scrollbar also zooms time when dragged vertically (up zooms in, down zooms out), simultaneously with horizontal scrolling. Electron locks the cursor during this gesture; web browsers use ordinary cursor dragging. Upward scrolling stops when the idea-storage message reaches the bottom of the view; the scrollbars bring you back to your clips.',
           'The <b>M</b> / <b>S</b> buttons left of a lane number mute / solo it; drag over a column of buttons to switch many lanes. Mute wins over solo; a silenced clip shows a big M in its editor.',
         ],
       },

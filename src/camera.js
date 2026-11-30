@@ -1,6 +1,6 @@
 // Canvas camera: screen = world × z + (x, y). Module positions are stored in world units,
 // so panning/zooming never changes the project, only the view.
-import { wheelNotches } from './params.js';
+import { isTrackpadScroll, wheelDelta, wheelNotches } from './params.js';
 
 export const ZOOM_MIN = 0.15;
 export const ZOOM_MAX = 3;
@@ -31,8 +31,12 @@ export function zoomAt(cam, sx, sy, factor) {
   return { x: sx - w.x * z, y: sy - w.y * z, z };
 }
 
-// Wheel and pinch zoom around the pointer on every platform.
+// Mouse wheels and pinch zoom; macOS two-finger scrolling pans in screen pixels.
 export function wheelCam(cam, e, sx, sy) {
+  if (isTrackpadScroll(e)) {
+    const { dx, dy } = wheelDelta(e);
+    return { x: cam.x - dx, y: cam.y - dy, z: cam.z };
+  }
   return zoomAt(cam, sx, sy, Math.pow(ZOOM_STEP, wheelNotches(e.deltaY, e.deltaMode)));
 }
 

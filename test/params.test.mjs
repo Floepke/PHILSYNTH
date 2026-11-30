@@ -1,6 +1,38 @@
 // Run: node test/params.test.mjs   (controller value math: wheel nudging)
 import assert from 'node:assert/strict';
-import { nudge, wheelNotches, toNorm, fromNorm, wheelAccumulator, wheelDelta, snapNearest, snapStep, controllerAt, controllerNumber, pctNum } from '../src/params.js';
+import { nudge, wheelNotches, toNorm, fromNorm, wheelAccumulator, wheelDelta, isTrackpadScroll, snapNearest, snapStep, controllerAt, controllerNumber, pctNum } from '../src/params.js';
+
+{
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform: 'MacIntel' } });
+    const scroll = { deltaX: 6, deltaY: 12, deltaMode: 0, wheelDeltaY: -36 };
+    assert.equal(isTrackpadScroll(scroll), true, 'precise macOS scrolling pans');
+    assert.equal(isTrackpadScroll({ ...scroll, deltaY: 100, wheelDeltaY: -300 }), true, 'fast trackpad scrolling still pans');
+    assert.equal(isTrackpadScroll({ ...scroll, deltaY: 0, wheelDeltaX: -18 }), true, 'horizontal-only gestures pan');
+    for (const [deltaY, wheelDeltaY] of [[0.8, -2], [2.4, -7], [5.6, -16], [-3.75, 11], [80.8, -242]]) {
+      assert.equal(isTrackpadScroll({ deltaX: 0, deltaY, deltaMode: 0, wheelDeltaY }), true,
+        'integer-truncated Chromium legacy deltas still identify precise scrolling');
+    }
+    assert.equal(isTrackpadScroll({ deltaX: 64, deltaY: 0.125, deltaMode: 0, wheelDeltaX: -192, wheelDeltaY: 0 }), true,
+      'a tiny vertical component does not mask horizontal trackpad scrolling');
+    assert.equal(isTrackpadScroll({ deltaX: 0, deltaY: 4, deltaMode: 0 }), true, 'small pixel deltas work without legacy fields');
+    for (const event of [
+      { ...scroll, wheelDeltaY: -120 },
+      { ...scroll, deltaX: 0, deltaY: 4, wheelDeltaY: -120 },
+      { ...scroll, deltaMode: 1 },
+      { ...scroll, ctrlKey: true },
+      { ...scroll, metaKey: true },
+      { deltaX: NaN, deltaY: Infinity, deltaMode: 0 },
+      { deltaX: 0, deltaY: 0, deltaMode: 0 },
+    ]) assert.equal(isTrackpadScroll(event), false, 'mouse wheels, pinch and invalid deltas are not trackpad scrolling');
+    globalThis.navigator.platform = 'Win32';
+    assert.equal(isTrackpadScroll(scroll), false, 'other platforms retain their wheel behavior');
+  } finally {
+    if (navigator) Object.defineProperty(globalThis, 'navigator', navigator);
+    else delete globalThis.navigator;
+  }
+}
 
 const numbered = [{ id: 'native' }, { id: 'mapped', number: 11 }, { id: 'second', number: 12 }];
 assert.deepEqual(numbered.map(controllerNumber), [0, 11, 12]);

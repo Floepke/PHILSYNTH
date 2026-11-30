@@ -60,6 +60,7 @@ import { CLIP_H, clipsOverlap, findClipPosition, clipResizeBounds } from './clip
 import { showMenu, shortcut } from './menu.js';
 import { registerShortcutMenu } from '../shortcuts.js';
 import { hexToRgb, rgbToHex, stockColor } from '../modcolor.js';
+import { isTrackpadScroll } from '../params.js';
 
 const SIG_H = CLIP_H; // time signature row on top of the ruler
 const RULER = 2 * CLIP_H; // signature row and bar numbers
@@ -133,7 +134,7 @@ export function createArranger(host, ctx) {
     },
   });
   const { cv } = s;
-  cv.title = 'Drag empty space to select; Shift + drag, middle-drag or scrollbars pan. Wheel scrolls sideways, Shift + wheel scrolls the lanes';
+  cv.title = 'Drag empty space to select; Shift + drag, middle-drag or scrollbars pan. Wheel scrolls sideways, Shift + wheel scrolls the lanes; macOS two-finger scrolling pans both axes';
   const xOf = (t) => x0 + t * view.ppq - view.sx;
   const yOf = (y) => RULER + y - view.sy;
   const timeAt = (x) => (x - x0 + view.sx) / view.ppq;
@@ -1476,10 +1477,11 @@ export function createArranger(host, ctx) {
       ctx.viewChanged?.();
       s.redraw();
     },
-    // the wheel scrolls along the time axis; Shift + wheel scrolls the lanes
+    // Mouse wheels scroll time (Shift: lanes); macOS trackpads keep both axes.
     scroll(dx, dy, e) {
       pointer = s.local(e);
-      if (e.shiftKey) view.sy += dx + dy;
+      if (isTrackpadScroll(e) && !e.shiftKey) { view.sx += dx; view.sy += dy; }
+      else if (e.shiftKey) view.sy += dx + dy;
       else view.sx += dx + dy;
       limitScroll();
       ctx.viewChanged?.();

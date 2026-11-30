@@ -277,7 +277,7 @@ export function createVelocityStrip(o) {
     g.textAlign = 'center';
     const p = drag?.point ?? (hover?.kind === 'point' ? group?.points[hover.i] : null);
     const v = drag?.note ? drag.note.vel : p ? p.v : hover?.kind === 'note' ? hover.note.vel : null;
-    const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? '↑ Velocity Strip ↑' : `VEL ${Math.round(v * 127)}`;
+    const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? '↑ Velocity Strip ↑' : `Velocity: ${v.toFixed(2)}`;
     g.fillText(label, W() / 2, labelTop + (h - labelTop) / 2);
     g.restore();
     g.strokeStyle = '#34363e';

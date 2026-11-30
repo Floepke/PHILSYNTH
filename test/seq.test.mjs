@@ -2496,10 +2496,10 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
   const cv = arranger.surface.cv;
   addClip(song, { start: 0, length: 4, y: 400 });
   arranger.setView({ sx: 0, sy: 0 }); flush();
-  fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: 40, deltaMode: 0 }); flush();
+  fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: 40, deltaMode: 0, wheelDeltaY: -1200 }); flush();
   assert.equal(arranger.getView().sx, 40, 'a plain wheel scrolls toward later time');
   assert.equal(arranger.getView().sy, 0, 'a plain wheel leaves the lanes alone');
-  fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: -20, deltaMode: 0 }); flush();
+  fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: -20, deltaMode: 0, wheelDeltaY: 120 }); flush();
   assert.equal(arranger.getView().sx, 20, 'wheeling back scrolls toward earlier time');
   fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: 30, deltaMode: 0, shiftKey: true }); flush();
   assert.equal(arranger.getView().sx, 20);
@@ -2508,8 +2508,53 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
   assert.equal(arranger.getView().sx, 40, 'middle-drag still pans');
 }
 
-// The wheel / trackpad scrolls the piano roll by its own pixel distance (no snap steps); sideways
-// deltas pan the keys when zoomed in on pitch.
+{
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform: 'MacIntel' } });
+    const { arranger } = setup();
+    const cv = arranger.surface.cv;
+    arranger.setView({ sx: 100, sy: 100 }); flush();
+    const ppq = arranger.getView().ppq;
+    for (const [dx, dy] of [[8, 12], [0, 6], [10, 0], [-4, -5], [60, 100],
+      [0, 0.8], [0, 2.4], [0.8, 5.6], [0, -3.75], [0, 80.8]]) {
+      const before = arranger.getView();
+      fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: dx, deltaY: dy, deltaMode: 0,
+        wheelDeltaX: Math.trunc(-3 * dx), wheelDeltaY: Math.trunc(-3 * dy) });
+      assert.equal(arranger.getView().sx, before.sx + dx, 'trackpad horizontal deltas pan time');
+      assert.equal(arranger.getView().sy, before.sy + dy, 'trackpad vertical deltas pan lanes');
+      assert.equal(arranger.getView().ppq, ppq, 'two-finger scrolling does not zoom');
+    }
+    let before = arranger.getView();
+    fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: 4, deltaMode: 0, wheelDeltaY: -120 });
+    assert.equal(arranger.getView().sx, before.sx + 4, 'slow macOS mouse wheels retain sideways scrolling');
+    assert.equal(arranger.getView().sy, before.sy);
+    before = arranger.getView();
+    fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: 4, deltaMode: 0, wheelDeltaY: -120, shiftKey: true });
+    assert.equal(arranger.getView().sx, before.sx);
+    assert.equal(arranger.getView().sy, before.sy + 4, 'Shift + mouse wheel still scrolls lanes');
+    fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: -8, deltaMode: 0, wheelDeltaY: 24, ctrlKey: true });
+    assert.ok(arranger.getView().ppq > ppq, 'pinch still zooms time');
+  } finally {
+    if (navigator) Object.defineProperty(globalThis, 'navigator', navigator);
+    else delete globalThis.navigator;
+  }
+}
+
+{
+  const { clip, roll } = setup();
+  const cv = roll.surface.cv;
+  for (const [value, expected] of [[0.123456, '0.12'], [0.99999, '1.00'], [0.5, '0.50']]) {
+    clip.notes = [note(60, 2, 1, value)];
+    cv.drawing.length = 0;
+    point(cv, 'pointermove', 84 * value, ny(2));
+    assert.ok(cv.drawing.some(([op, text]) => op === 'fillText' && text === `Velocity: ${expected}`),
+      'velocity labels show two decimal places without changing the note value');
+    assert.equal(clip.notes[0].vel, value);
+  }
+}
+
+// Scrolling hides the insertion preview until the pointer moves again.
 {
   const { roll } = setup();
   const cv = roll.surface.cv;

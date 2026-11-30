@@ -24,7 +24,8 @@ for (const topic of ['Double right-click', 'Send to', 'Controller', 'Double-clic
 const patcherKeys = GUIDE.find((t) => t.id === 'patcher').keys;
 assert.ok(patcherKeys.some(([keys, action]) => keys.includes('Shift</kbd> + move pointer / drag empty canvas') && action === 'pan'), 'patcher: Shift-move and Shift-drag pan');
 assert.ok(patcherKeys.some(([keys, action]) => keys.startsWith('drag empty canvas') && action === 'selection rectangle'), 'patcher: plain drag selects');
-assert.ok(text('patcher').includes('zooms around the pointer on every platform'), 'patcher: wheel zoom is documented');
+assert.ok(text('patcher').includes('mouse wheel zooms around the pointer'), 'patcher: wheel zoom is documented');
+assert.ok(text('patcher').includes('trackpad scrolling pans in both directions'), 'patcher: trackpad pan is documented');
 
 // Reading state survives panel rebuilds and a new app session.
 {

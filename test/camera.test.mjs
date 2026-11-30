@@ -38,7 +38,8 @@ assert.equal(zoomAt(cam, 0, 0, 100).z, ZOOM_MAX);
 assert.equal(zoomAt(cam, 0, 0, 0.0001).z, ZOOM_MIN);
 
 // Wheel zoom needs no modifier; all delta modes keep the pointer's world position fixed.
-const wheel = { deltaX: 0, deltaY: 12, deltaMode: 0, ctrlKey: false, metaKey: false, shiftKey: false };
+const wheel = { deltaX: 0, deltaY: 12, deltaMode: 0, wheelDeltaX: -120, wheelDeltaY: -120,
+  ctrlKey: false, metaKey: false, shiftKey: false };
 for (const event of [wheel, { ...wheel, shiftKey: true }, { ...wheel, ctrlKey: true },
   { ...wheel, metaKey: true }, { ...wheel, deltaMode: 1 }, { ...wheel, deltaMode: 2 },
   { ...wheel, deltaX: 120, deltaY: -200 }]) {
@@ -52,6 +53,38 @@ for (const deltaY of [0, NaN, Infinity]) {
   near(unchanged.x, cam.x);
   near(unchanged.y, cam.y);
   near(unchanged.z, cam.z);
+}
+
+{
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { platform: 'MacIntel' } });
+    for (const [dx, dy] of [[12, 8], [0, -6], [-20, 0], [60, 100]]) {
+      const event = { deltaX: dx, deltaY: dy, deltaMode: 0, wheelDeltaX: -3 * dx, wheelDeltaY: -3 * dy };
+      assert.deepEqual(wheelCam(cam, event, 300, 200), { x: cam.x - dx, y: cam.y - dy, z: cam.z },
+        'two-finger scrolling pans both axes without changing zoom');
+    }
+    for (const dy of [0.8, 2.4, 5.6, 80.8, -3.75]) {
+      const event = { deltaX: 0, deltaY: dy, deltaMode: 0, wheelDeltaY: Math.trunc(-3 * dy) };
+      assert.deepEqual(wheelCam(cam, event, 300, 200), { x: cam.x, y: cam.y - dy, z: cam.z },
+        'fractional trackpad deltas never turn into zoom');
+    }
+    for (const event of [
+      { ...wheel, deltaY: 4, wheelDeltaY: -120 },
+      { ...wheel, deltaY: 100, wheelDeltaY: -120 },
+      { ...wheel, deltaY: 8, wheelDeltaY: -24, ctrlKey: true },
+      { ...wheel, deltaY: 8, wheelDeltaY: -24, metaKey: true },
+      { ...wheel, deltaMode: 1 },
+    ]) {
+      const zoom = wheelCam(cam, event, 300, 200);
+      assert.ok(zoom.z < cam.z, 'macOS mouse wheels and pinch still zoom');
+      near(toWorld(zoom, 300, 200).x, w.x);
+      near(toWorld(zoom, 300, 200).y, w.y);
+    }
+  } finally {
+    if (navigator) Object.defineProperty(globalThis, 'navigator', navigator);
+    else delete globalThis.navigator;
+  }
 }
 
 // validation of persisted cameras
