@@ -4,6 +4,7 @@ import { BusKernel, NoneKernel } from './kernel.js';
 import OscKernel from '../modules/osc.dsp.js';
 import OperatorKernel from '../modules/operator.dsp.js';
 import FilterKernel from '../modules/filter.dsp.js';
+import FormantKernel from '../modules/formant.dsp.js';
 import ReverbKernel from '../modules/reverb.dsp.js';
 import AmpKernel from '../modules/amp.dsp.js';
 import FeedbackKernel from '../modules/feedback.dsp.js';
@@ -38,6 +39,7 @@ export const KERNELS = {
   osc: OscKernel,
   operator: OperatorKernel,
   filter: FilterKernel,
+  formant: FormantKernel,
   reverb: ReverbKernel,
   amp: AmpKernel,
   feedback: FeedbackKernel,

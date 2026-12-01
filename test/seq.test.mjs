@@ -6072,26 +6072,26 @@ for (const notes of [
     const auto = addAutoClip(song, { start: 6, length: 4 });
     song.selected = auto.id;
     seq.reload(); flush();
-    seq.applyView({ top: 0.37, bottom: 0.81 });
+    seq.applyView({ layoutVersion: 2, top: 0.37, bottom: 0.81 });
     const cv = elements.get('arranger').children[0];
     const clips = structuredClone(song.clips);
     const before = viewChanges;
     point(cv, 'dblclick', ax(1), ay(0));
     assert.equal(song.selected, midi.id, 'double-click selects the clicked clip without relying on pointerdown');
-    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [0, 1], 'dividers move to opposite edges to maximize the middle editor');
+    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1], 'both dividers move to the bottom to maximize the top editor');
     assert.equal(document.activeElement, editorCanvas(0), 'piano roll receives keyboard focus');
     assert.deepEqual(song.clips, clips, 'maximizing is view-only');
     assert.ok(viewChanges > before, 'layout change is persisted');
     const saved = JSON.parse(JSON.stringify(seq.viewState()));
     seq.applyView(null);
     seq.applyView(saved);
-    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [0, 1], 'maximized layout survives saving/loading');
-    seq.applyView({ top: 0.37, bottom: 0.81 });
+    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1], 'maximized layout survives saving/loading');
+    seq.applyView({ layoutVersion: 2, top: 0.37, bottom: 0.81 });
     point(cv, 'dblclick', ax(7), ay(0));
     assert.equal(song.selected, auto.id);
     assert.equal(document.activeElement, editorCanvas(1), 'automation clips focus the automation editor');
-    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [0, 1]);
-    seq.applyView({ top: 0.37, bottom: 0.81 });
+    assert.deepEqual([seq.viewState().top, seq.viewState().bottom], [1, 1]);
+    seq.applyView({ layoutVersion: 2, top: 0.37, bottom: 0.81 });
     const count = song.clips.length;
     point(cv, 'dblclick', ax(13), ay(0));
     assert.equal(song.clips.length, count + 1, 'double-clicking empty space still creates a clip');
@@ -6106,7 +6106,7 @@ for (const notes of [
     song.selected = midi.id;
     point(cv, 'dblclick', ax(25), ay(0));
     assert.equal(song.clips.find((c) => c.id === song.selected).target, 3, 'no module chosen: the selected clip\'s module');
-    seq.applyView({ top: 0.37, bottom: 0.81 });
+    seq.applyView({ layoutVersion: 2, top: 0.37, bottom: 0.81 });
     song.clips = [];
     song.selected = null;
     seq.reload(); flush();
@@ -6206,7 +6206,7 @@ for (const notes of [
     seq.reload(); flush();
   }
 
-  seq.applyView({ top: 0.37, bottom: 0.81 });
+  seq.applyView({ layoutVersion: 2, top: 0.37, bottom: 0.81 });
   assert.equal(press('S').defaultPrevented, false);
   assert.equal(press('s').defaultPrevented, false);
   assert.equal(seq.viewState().top, 0.37);
@@ -6217,22 +6217,32 @@ for (const notes of [
   }
   assert.equal(press('s', {}, new Element('input')).defaultPrevented, false);
 
-  // Older side-by-side layouts migrate to the same relative pane areas.
+  // Old stacked and side-by-side layouts retain pane areas, including collapsed panes.
+  for (const [top, bottom] of [[0.4, 0.75], [0, 0.75], [0.75, 0.75], [0, 1], [1, 1], [0, 0]]) {
+    seq.applyView({ top, bottom, restoreTop: 0.4, restoreBottom: 0.75 });
+    assert.ok(Math.abs(seq.viewState().top - (bottom - top)) < 1e-12, 'old editor height moves to the top');
+    assert.equal(seq.viewState().bottom, bottom, 'timeline boundary stays put');
+    assert.ok(Math.abs(seq.viewState().restoreTop - 0.35) < 1e-12);
+    const saved = seq.viewState();
+    assert.equal(saved.layoutVersion, 2);
+    seq.applyView(saved);
+    assert.deepEqual(seq.viewState(), saved, 'migration happens only once');
+  }
   seq.applyView({ width: 0.5, split: 0.6 });
-  assert.equal(seq.viewState().top, 0.5);
+  assert.ok(Math.abs(seq.viewState().top - 0.3) < 1e-9);
   assert.equal(seq.viewState().bottom, 0.8);
   assert.equal('width' in seq.viewState(), false);
   assert.equal('split' in seq.viewState(), false);
   seq.applyView({ open: false, width: 0.4, split: 0.5 });
-  assert.equal(seq.viewState().top, 1);
+  assert.equal(seq.viewState().top, 0);
   assert.equal(seq.viewState().bottom, 1);
-  assert.equal(seq.viewState().restoreTop, 0.6);
+  assert.ok(Math.abs(seq.viewState().restoreTop - 0.2) < 1e-9);
   assert.equal(seq.viewState().restoreBottom, 0.8);
   seq.applyView({ width: 0, restoreWidth: 0.8, split: 0.5 });
-  assert.ok(Math.abs(seq.viewState().restoreTop - 0.2) < 1e-9);
+  assert.ok(Math.abs(seq.viewState().restoreTop - 0.4) < 1e-9);
   assert.equal(seq.viewState().restoreBottom, 0.6);
   seq.applyView(null);
-  assert.equal(seq.viewState().top, 0.4, 'new projects reset the layout');
+  assert.equal(seq.viewState().top, 0.35, 'new projects reset the layout');
   assert.equal(seq.viewState().bottom, 0.75);
 
   window.innerWidth = 1000;
@@ -6244,13 +6254,14 @@ for (const notes of [
   const controller = elements.get('panel-split');
   controller.getBoundingClientRect = () => {
     const left = Math.min(seq.viewState().panelWidth, window.innerWidth - 24);
-    const { top } = seq.viewState();
-    return { left, right: left + 24, width: 24, top: 100, height: top * 500 };
+    const { top, bottom } = seq.viewState();
+    return { left, right: left + 24, width: 24, top: 124 + top * 500, height: (bottom - top) * 500 };
   };
   upper.getBoundingClientRect = () => ({ top: 100 + seq.viewState().top * 500, height: 24 });
   lower.getBoundingClientRect = () => ({ top: 124 + seq.viewState().bottom * 500, height: 24 });
   const positions = () => [seq.viewState().top, seq.viewState().bottom];
   const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ~= ${expected}`);
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   // High-rate pointer input updates the model immediately but lays out only once per frame.
   {
     flush();
@@ -6270,8 +6281,8 @@ for (const notes of [
       near(seq.viewState().bottom, 0.9, 'the pushed boundary is retained when the pointer reverses');
       flush();
       assert.equal(writes, 3, 'one layout application for the whole pointer burst');
-      assert.equal(workspace.style['--patch-fr'], `${seq.viewState().top}fr`);
-      assert.equal(workspace.style['--roll-fr'], `${seq.viewState().bottom - seq.viewState().top}fr`);
+      assert.equal(workspace.style['--roll-fr'], `${seq.viewState().top}fr`);
+      assert.equal(workspace.style['--patch-fr'], `${seq.viewState().bottom - seq.viewState().top}fr`);
       send('pointerup', 360);
       flush();
       assert.equal(writes, 3, 'release does not repeat an already painted layout');
@@ -6279,7 +6290,7 @@ for (const notes of [
       assert.equal(songChanges, songsBefore, 'divider dragging does not serialize the playback song/model');
 
       for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        seq.applyView({ top: 0.4, bottom: 0.75 });
+        seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
         flush();
         writes = 0;
         const changes = viewChanges;
@@ -6287,7 +6298,7 @@ for (const notes of [
         send('pointermove', 360);
         send(end, 360);
         assert.equal(writes, 3, `${end} flushes the pending final layout before saving`);
-        assert.equal(workspace.style['--patch-fr'], '0.5fr');
+        assert.equal(workspace.style['--roll-fr'], '0.5fr');
         assert.equal(viewChanges, changes + 1);
         flush();
         assert.equal(writes, 3, `${end} leaves no stale layout work`);
@@ -6297,7 +6308,7 @@ for (const notes of [
       }
     } finally {
       workspace.style.setProperty = setProperty;
-      seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
+      seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
       flush();
     }
   }
@@ -6332,21 +6343,21 @@ for (const notes of [
     near(seq.viewState().bottom, before + 0.1);
     assert.equal(at(fieldName, 'click', 410).defaultPrevented, true, 'the click does not focus / open the field');
     assert.equal(at(field, 'click', 410).defaultPrevented, false);
-    seq.applyView({ top: 0.5, bottom: 0.75 });
+    seq.applyView({ layoutVersion: 2, top: 0.5, bottom: 0.75 });
   }
 
-  // Once the piano roll is collapsed, either divider pushes the other, without crossing.
+  // Once the patcher is collapsed, either divider pushes the other, without crossing.
   drag(upper, 300, 360, 300, 560);
   near(seq.viewState().top, 0.9);
   near(seq.viewState().bottom, 0.9);
-  assert.ok(workspace.classes.has('roll-collapsed'));
+  assert.ok(workspace.classes.has('patcher-collapsed'));
   drag(upper, 300, 560, 300, 900);
   assert.deepEqual(positions(), [1, 1], 'upper divider can push the lower one to the bottom edge');
   assert.ok(workspace.classes.has('arranger-collapsed'));
   drag(upper, 300, 610, 300, 510);
   near(seq.viewState().top, 0.8);
-  assert.equal(seq.viewState().bottom, 1, 'pulling back reopens only the piano roll');
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  assert.equal(seq.viewState().bottom, 1, 'pulling back reopens only the patcher');
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   drag(lower, 300, 510, 900, 260);
   assert.deepEqual(positions(), [0.25, 0.25], 'lower divider pushes the upper one upward');
   drag(lower, 300, 260, 300, -500);
@@ -6354,12 +6365,12 @@ for (const notes of [
   assert.ok(workspace.classes.has('patcher-collapsed'));
   assert.ok(workspace.classes.has('roll-collapsed'));
   drag(lower, 300, 136, 300, 336);
-  assert.deepEqual(positions(), [0, 0.4], 'collapsed piano roll can be reopened');
-  assert.ok(!workspace.classes.has('roll-collapsed'));
-  assert.ok(workspace.classes.has('patcher-collapsed'));
+  assert.deepEqual(positions(), [0, 0.4], 'collapsed patcher can be reopened');
+  assert.ok(!workspace.classes.has('patcher-collapsed'));
+  assert.ok(workspace.classes.has('roll-collapsed'));
 
   // Reversing a drag after a collision leaves the pushed divider in its new position.
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   point(lower, 'pointerdown', 300, 510);
   point(lower, 'pointermove', 300, 260);
   point(lower, 'pointermove', 300, 410);
@@ -6367,17 +6378,17 @@ for (const notes of [
   near(seq.viewState().top, 0.25);
   near(seq.viewState().bottom, 0.55);
 
-  // Maximizing the middle editor by dragging is unaffected by S.
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  // Maximizing the middle patcher by dragging is unaffected by S.
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   drag(upper, 300, 310, 300, -1000);
   drag(lower, 300, 510, 300, 1000);
   assert.deepEqual(positions(), [0, 1]);
   press('s');
   assert.deepEqual(positions(), [0, 1]);
   for (const [top, bottom] of [[0, 0], [0, 1], [1, 1], [0.3, 0.3], [0.2, 0.9]]) {
-    seq.applyView({ top, bottom });
+    seq.applyView({ layoutVersion: 2, top, bottom });
     const saved = JSON.parse(JSON.stringify(seq.viewState()));
-    seq.applyView({ top: 0.4, bottom: 0.75 });
+    seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
     seq.applyView(saved);
     assert.deepEqual(positions(), [top, bottom], 'all collapsed and open states survive saving/restoring');
   }
@@ -6395,16 +6406,16 @@ for (const notes of [
   // The toolbar is on the divider: it does not reserve space in the piano-roll pane.
   const bar = elements.get('seq-bar');
   bar.getBoundingClientRect = () => ({ top: 100, height: 50 });
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   drag(upper, 300, 310, 300, -1000);
   near(seq.viewState().top, 0);
-  assert.ok(workspace.classes.has('patcher-collapsed'), 'the patcher collapses completely');
-  assert.ok(!workspace.classes.has('roll-collapsed'), 'the middle piano roll remains visible');
+  assert.ok(workspace.classes.has('roll-collapsed'), 'the top editor collapses completely');
+  assert.ok(!workspace.classes.has('patcher-collapsed'), 'the middle patcher remains visible');
   drag(lower, 300, 510, 300, -1000);
   assert.deepEqual(positions(), [0, 0], 'the lower divider can push it all the way to the top');
   key(upper, 'Home');
   near(seq.viewState().top, 0);
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   drag(upper, 300, 310, 300, -1000);
   drag(lower, 300, 510, 300, 1000);
   press('s');
@@ -6430,7 +6441,7 @@ for (const notes of [
     assert.equal(arrow.defaultPrevented, false, 'widget navigation never resizes the divider');
   }
 
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   key(lower, 'ArrowUp', { shiftKey: true });
   near(seq.viewState().bottom, 0.65);
   key(lower, 'Home');
@@ -6439,7 +6450,7 @@ for (const notes of [
   key(upper, 'End');
   assert.deepEqual(positions(), [1, 1]);
   assert.equal(lower.attributes.get('aria-valuenow'), '100');
-  seq.applyView({ top: 0.4, bottom: 0.75 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75 });
   key(upper, 'ArrowDown');
   near(seq.viewState().top, 0.42);
   const beforeCancel = viewChanges;
@@ -6449,15 +6460,15 @@ for (const notes of [
   near(seq.viewState().top, 0.52);
   assert.equal(viewChanges, beforeCancel + 1);
   for (const bad of [NaN, Infinity, 'invalid']) {
-    seq.applyView({ top: bad, bottom: bad, restoreTop: bad, restoreBottom: bad });
+    seq.applyView({ layoutVersion: 2, top: bad, bottom: bad, restoreTop: bad, restoreBottom: bad });
     near(seq.viewState().top, 0.52);
     assert.equal(seq.viewState().bottom, 0.75);
   }
-  seq.applyView({ top: 5, bottom: -1 });
+  seq.applyView({ layoutVersion: 2, top: 5, bottom: -1 });
   assert.deepEqual(positions(), [1, 1], 'loaded boundaries remain ordered and clamped');
 
   // Neither horizontal divider controls panel width on diagonal drags.
-  seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
   drag(lower, 300, 510, 420, 560);
   assert.equal(seq.viewState().panelWidth, 280, 'diagonal motion on the lower divider does not resize the controller panel');
   near(seq.viewState().bottom, 0.85);
@@ -6473,7 +6484,7 @@ for (const notes of [
     return rect.top + rect.height / 2 + offset;
   };
   for (const offset of [-10, 10, 0]) {
-    seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
+    seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
     const y = controllerY(offset);
     const before = viewChanges;
     point(controller, 'pointerdown', 292, y);
@@ -6485,7 +6496,7 @@ for (const notes of [
     assert.equal(viewChanges, before + 1, 'each controller drag saves once');
   }
   // Vertical motion is ignored; width, collapse and persistence keep working.
-  seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
   assert.equal(seq.viewState().panelWidth, 280, 'legacy layouts keep the original panel width');
   const changesBefore = viewChanges;
   let y = controllerY(-10);
@@ -6510,7 +6521,7 @@ for (const notes of [
   assert.equal(seq.viewState().panelWidth, 976, 'controller handle remains on screen');
   drag(upper, 988, 310, 988, 310);
   assert.deepEqual(positions(), [0.4, 0.75], 'grabbing a horizontal divider does not jump after controller resizing');
-  seq.applyView({ top: 1, bottom: 1, panelWidth: 280 });
+  seq.applyView({ layoutVersion: 2, top: 0, bottom: 1, panelWidth: 280 });
   y = controllerY(-10);
   drag(controller, 292, y, 1000, y);
   assert.equal(seq.viewState().panelWidth, 976, 'resizes with the sequencer hidden too');
@@ -6528,12 +6539,12 @@ for (const notes of [
   assert.equal(seq.viewState().panelWidth, 338);
   point(controller, 'pointermove', 600, 200);
   assert.equal(seq.viewState().panelWidth, 338, 'cancelled drag releases the handle');
-  seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 280 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
   y = controllerY(-10);
   drag(controller, 292, y, 392, y + 250);
   assert.equal(seq.viewState().panelWidth, 380);
   assert.deepEqual(positions(), [0.4, 0.75], 'large diagonal drags cannot push either horizontal divider');
-  seq.applyView({ top: 0.4, bottom: 0.75, panelWidth: 2000 });
+  seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 2000 });
   drag(lower, 300, 510, 300, 560);
   assert.equal(seq.viewState().panelWidth, 2000, 'vertical motion preserves a saved width clamped by the viewport');
   drag(lower, 300, 560, 200, 560);

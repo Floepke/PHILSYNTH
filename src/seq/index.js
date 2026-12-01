@@ -1,5 +1,5 @@
-// The piano roll sits between the patcher and TimeLine, with transport controls
-// on its upper divider and selected-clip / snap-grid controls on its lower divider.
+// The editors sit above the patcher and TimeLine. Transport controls live on the
+// upper divider; selected-clip / snap-grid controls remain on the lower divider.
 // An automation clip shows the automation lane editor in place of the piano roll.
 import { newNoteId } from '../modmidi.js';
 import { heldPitches, onHeldChange } from '../midi.js';
@@ -91,7 +91,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
       onChange();
     },
     focusEditor() {
-      layout.top = 0;
+      layout.top = 1;
       layout.bottom = 1;
       applyLayout();
       const editor = isAudio(clip()) ? audioEditor : isAuto(clip()) ? lane : roll;
@@ -613,7 +613,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
   }
 
   // Boundaries are fractions of the workspace height excluding the two divider handles.
-  const defaults = { top: 0.4, bottom: 0.75, panelWidth: 280, restoreTop: 0.4, restoreBottom: 0.75 };
+  const defaults = { top: 0.35, bottom: 0.75, panelWidth: 280, restoreTop: 0.35, restoreBottom: 0.75 };
   const layout = { ...defaults };
   const workspace = $('workspace');
   const controller = $('panel-split');
@@ -625,11 +625,11 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
   function applyLayout() {
     document.body.classList.toggle('panel-collapsed', layout.panelWidth === 0);
     document.body.style.setProperty('--panel-width', `${layout.panelWidth}px`);
-    workspace.style.setProperty('--patch-fr', `${layout.top}fr`);
-    workspace.style.setProperty('--roll-fr', `${layout.bottom - layout.top}fr`);
+    workspace.style.setProperty('--roll-fr', `${layout.top}fr`);
+    workspace.style.setProperty('--patch-fr', `${layout.bottom - layout.top}fr`);
     workspace.style.setProperty('--arr-fr', `${1 - layout.bottom}fr`);
-    workspace.classList.toggle('patcher-collapsed', layout.top <= 1e-6);
-    workspace.classList.toggle('roll-collapsed', layout.top === layout.bottom);
+    workspace.classList.toggle('roll-collapsed', layout.top <= 1e-6);
+    workspace.classList.toggle('patcher-collapsed', layout.top === layout.bottom);
     workspace.classList.toggle('arranger-collapsed', layout.bottom === 1);
     for (const [handle, value] of [[upper, layout.top], [lower, layout.bottom]]) {
       handle.setAttribute('aria-valuemin', '0');
@@ -639,13 +639,13 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
   }
   // S maximizes the patcher, then restores both surrounding panes to their saved positions.
   function toggleRoll() {
-    if (layout.top < 1) {
+    if (layout.top !== 0 || layout.bottom !== 1) {
       layout.restoreTop = layout.top;
       layout.restoreBottom = layout.bottom;
-      layout.top = 1;
+      layout.top = 0;
       layout.bottom = 1;
     } else {
-      const restorable = layout.restoreTop < 1;
+      const restorable = layout.restoreTop !== 0 || layout.restoreBottom !== 1;
       layout.top = restorable ? layout.restoreTop : defaults.top;
       layout.bottom = restorable ? layout.restoreBottom : defaults.bottom;
     }
@@ -658,7 +658,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
     else layout.top = Math.min(layout.top, layout.bottom);
   }
   function saveLayout(start) {
-    if (layout.top === 1 && start.top < 1) {
+    if (layout.top === 0 && layout.bottom === 1 && (start.top !== 0 || start.bottom !== 1)) {
       layout.restoreTop = start.top;
       layout.restoreBottom = start.bottom;
     }
@@ -753,7 +753,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
       watchLayer();
       sync();
     },
-    viewState: () => ({ ...layout, roll: roll.getView(), lane: lane.getView(), arranger: arranger.getView() }),
+    viewState: () => ({ ...layout, layoutVersion: 2, roll: roll.getView(), lane: lane.getView(), arranger: arranger.getView() }),
     applyView(v) {
       if (v) {
         if (!Number.isFinite(v.top) && !Number.isFinite(v.bottom)
@@ -762,10 +762,20 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
           const width = Number.isFinite(v.width) ? clamp(v.width, 0, 1) : 0.5;
           const split = Number.isFinite(v.split) ? clamp(v.split, 0, 1) : 0.62;
           const restore = Number.isFinite(v.restoreWidth) && v.restoreWidth > 0 ? clamp(v.restoreWidth, 0, 1) : width || 0.5;
-          layout.top = v.open === false ? 1 : 1 - width;
-          layout.bottom = v.open === false ? 1 : 1 - width * (1 - split);
-          layout.restoreTop = 1 - restore;
-          layout.restoreBottom = 1 - restore * (1 - split);
+          v = { ...v,
+            top: v.open === false ? 1 : 1 - width,
+            bottom: v.open === false ? 1 : 1 - width * (1 - split),
+            restoreTop: 1 - restore,
+            restoreBottom: 1 - restore * (1 - split),
+          };
+        }
+        if (v.layoutVersion !== 2 && (Number.isFinite(v.top) || Number.isFinite(v.bottom))) {
+          // Swap the old top two panes while preserving their heights and timeline boundary.
+          const top = Number.isFinite(v.top) ? clamp(v.top, 0, 1) : 0.4;
+          const bottom = Math.max(top, Number.isFinite(v.bottom) ? clamp(v.bottom, 0, 1) : 0.75);
+          const restoreTop = Number.isFinite(v.restoreTop) ? clamp(v.restoreTop, 0, 1) : 0.4;
+          const restoreBottom = Math.max(restoreTop, Number.isFinite(v.restoreBottom) ? clamp(v.restoreBottom, 0, 1) : 0.75);
+          v = { ...v, top: bottom - top, bottom, restoreTop: restoreBottom - restoreTop, restoreBottom };
         }
         if (Number.isFinite(v.top)) layout.top = clamp(v.top, 0, 1);
         if (Number.isFinite(v.bottom)) layout.bottom = clamp(v.bottom, 0, 1);

@@ -114,6 +114,10 @@ Module definitions under [`src/modules/`](src/modules/) declare `params` and
 their defaults. Patch creation initializes each value from the saved ID or the
 parameter default. Non-controller data uses a module's `defaultState` and
 `normalizeState`, and is saved as `state`. Nested patches serialize recursively.
+FORMANT stores its five vowel marker coordinates in
+`state.points: [[x, y], ...]`, in A/E/I/O/U order, normalized to the unit disk.
+Its playback X/Y and sound controls remain in `values`; the editor mode and
+selected marker are view-only and are not saved.
 For samples and images, module state stores IDs; [`samples.js`](src/samples.js)
 imports media into the pool before module state is restored.
 
@@ -144,6 +148,17 @@ idea storage.
 validates loaded data rather than copying all unknown fields. Consequently, a
 new saved song, clip, note, or signature field must also be handled by the
 corresponding normalization path, or it can disappear after load or undo.
+
+## Workspace view
+
+The workspace view in `view.seq` stores `layoutVersion: 2`: `top` is the
+editor's height fraction and `bottom` is the combined editor/patcher height
+fraction, excluding divider handles. The order is editors, patcher, TimeLine.
+Unversioned stacked layouts used patcher, editors, TimeLine; loading swaps
+their first two pane heights (`top = bottom - oldTop`), including the saved
+`restoreTop`/`restoreBottom` pair, while retaining the TimeLine boundary.
+Older side-by-side layouts are migrated through the same conversion. Saving
+the version marker prevents a second swap on the next load.
 
 ## Changing a field
 

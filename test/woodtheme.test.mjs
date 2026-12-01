@@ -1,4 +1,5 @@
 // Run on Linux: xvfb-run -a node_modules/.bin/electron test/woodtheme.test.mjs
+// Add --layout-only to check workspace order, dividers and toolbars without the dialog tests.
 import assert from 'node:assert/strict';
 import { app, BrowserWindow } from 'electron';
 import { readFileSync } from 'node:fs';
@@ -219,7 +220,7 @@ app.whenReady().then(async () => {
         const rect = element => { const r = element.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
         return { clockParent: clock.parentElement.id, timeParent: time.parentElement.id,
           cursors: ['#panel-split', '#seq-split', '#seq-hsplit', '.seq-grab', '#seq-play'].map(selector => getComputedStyle(document.querySelector(selector)).cursor),
-          areas: ['patcher', 'seq-split', 'seq', 'seq-hsplit', 'arranger'].map(id => ({ id, ...rect(document.getElementById(id)) })),
+          areas: ['seq', 'seq-split', 'patcher', 'seq-hsplit', 'arranger'].map(id => ({ id, ...rect(document.getElementById(id)) })),
           upper: Array.from(document.getElementById('seq-split').children, el => el.id),
           lower: Array.from(document.getElementById('seq-hsplit').children, el => el.id),
           clock: rect(clock), toolbar: rect(document.getElementById('seq-bar')),
@@ -230,6 +231,9 @@ app.whenReady().then(async () => {
       assert.deepEqual(positions.cursors, ['ew-resize', 'ns-resize', 'ns-resize', 'ns-resize', 'default'], 'divider cursors match their axes without overriding toolbar buttons');
       assert.deepEqual(positions.upper, ['crumbs', 'seq-transport', 'seq-time'], 'upper divider holds the patch path and transport');
       assert.deepEqual(positions.lower, ['brand', 'seq-bar', 'clock'], 'lower divider holds the menu and clip controls');
+      assert.deepEqual(await run("Array.from(document.getElementById('workspace').children, el => el.id)"),
+        ['seq', 'seq-split', 'patcher', 'seq-hsplit', 'arranger'], 'DOM and keyboard order follow the visible editor-first layout');
+      assert.equal(await run("document.getElementById('seq-hsplit').getAttribute('aria-controls')"), 'patcher arranger');
       for (let i = 1; i < positions.areas.length; i++) {
         assert.ok(Math.abs(positions.areas[i - 1].bottom - positions.areas[i].top) < 1, `${width}: ${positions.areas[i].id} follows the preceding area`);
       }
@@ -237,6 +241,11 @@ app.whenReady().then(async () => {
       assert.ok(positions.transport.right <= positions.time.left && positions.time.right <= positions.width, `${width}: playhead time fits beside transport`);
     }
     win.setSize(...initialSize);
+    if (process.argv.includes('--layout-only')) {
+      console.log('Workspace layout UI tests passed');
+      app.exit(0);
+      return;
+    }
     assert.equal(await tint(), defaultTint, 'existing default tint is preserved');
     await open();
     assert.equal(await run("document.activeElement.id"), 'preferences-categories', 'category list receives focus');

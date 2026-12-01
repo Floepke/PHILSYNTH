@@ -302,6 +302,28 @@ export const DOCS = {
     notes: [],
   },
 
+  FORMANT: {
+    summary: 'JavaScript prototype of a five-formant vowel effect. A circular XY map morphs one set of mouth resonances between five freely positioned vowels, with independent frequency, bandwidth and strength for each formant.',
+    params: {
+      x: 'Horizontal position of the white playback cursor, -100 to +100 %. X/Y pairs outside the circle are projected radially onto its border; the sliders keep their independent values.',
+      y: 'Vertical position of the white playback cursor, -100 to +100 %, positive upwards. Can be automated or driven independently of X.',
+      focus: 'How locally each vowel influences the cursor. Low values blend broadly; high values isolate nearby vowels. Coincident vowels always receive equal weights.',
+      character: 'Morphs the vowel recipes from a bass profile at 0 % to a soprano profile at 100 %, changing frequencies, bandwidths and relative levels. Not a pitch shift. Starting recipes: Csound Appendix D.',
+      shift: 'Moves all formant frequencies and their bandwidths by up to one octave either way without transposing the incoming notes.',
+      bandwidth: 'Multiplies each formant bandwidth. Below 1 gives narrow, ringing peaks; above 1 gives broader, softer vowels. Peak gain is normalized rather than increased with resonance.',
+      drive: 'Adds soft saturation before the resonators to supply extra harmonics, 0 to 24 dB. 0 dB is clean. This prototype does not oversample the saturation, so drive can introduce aliasing.',
+      glide: 'Time constant for smoothing the filter parameters, 0 to 1000 ms. 0 still applies 4 ms of anti-click smoothing; about 63 % of a parameter transition is reached in one time constant.',
+      mix: 'Balance between the original input and the five-formant filtered signal.',
+      level: 'Output gain after dry/wet mixing, -24 to +12 dB. The wet path has fixed makeup gain; no automatic loudness matching or output limiter is applied.',
+    },
+    notes: [
+      '<b>Try it:</b> OSC (Saw) &rarr; FORMANT &rarr; OUT. Remove any direct OSC &rarr; OUT cable so it does not dilute the vowel effect. Start with low notes and moderate output volume; a sine or a dull source has too few harmonics for strong vowels.',
+      '<b>Vowel circle:</b> A/E/I/O/U start equally spaced on the border. Play XY moves the white cursor. Edit vowels lets you drag markers anywhere inside the circle; select a letter button first to separate overlapping markers, or drag empty space to place the selected vowel. Reset vowels restores only the markers. Marker positions are saved with the project and edits support undo.',
+      'Overlapping markers blend equally, including exactly at their shared position. Frequencies and bandwidths morph logarithmically, levels in decibels: this is one intermediate vowel, not a crossfade between two complete filter banks. Influence is softened slightly near markers to avoid discontinuities.',
+      'The letter buttons show target blend weights and the readout shows target formant frequencies before sample-rate limiting, not a measured spectrum. Character and pronunciation are approximate; this is a vowel effect, not a speech synthesizer. Only JavaScript DSP is provided, including in otherwise Wasm-backed patches.',
+    ],
+  },
+
   EQ: {
     summary: '16-band equalizer: a smooth 30 Hz low shelf, 14 bell bands from 32 Hz to 12.5 kHz, and a smooth 16 kHz high shelf.',
     params: Object.fromEntries([

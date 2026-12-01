@@ -14,6 +14,21 @@ OK saves the tint locally for this browser or app (not in the project); Cancel
 or Escape restores the previous tint, and Reset to default previews the default.
 Extreme black/white channel values are softened to preserve visible grain.
 
+## FORMANT prototype
+
+Insert **Formant (vowel morph)** and connect **OSC (Saw) -> FORMANT -> OUT**.
+Remove the direct OSC-to-OUT cable and start at a moderate volume. Drag the white
+cursor in the circular vowel map, or drive its X/Y controllers. **Edit vowels**
+rearranges A/E/I/O/U; the letter buttons select markers even when they overlap.
+Markers start equally spaced on the border and can move anywhere inside.
+Overlapping vowels blend equally into one intermediate vowel.
+
+Focus controls how locally vowels influence the cursor; Character morphs bass
+and soprano recipes. Formant shift, Bandwidth, Drive, Glide, Dry/Wet and Output
+level shape the result. Marker positions are saved with the project. This first
+version is JavaScript-only and requires no Wasm rebuild. The panel's usage notes
+describe the controls and prototype limitations.
+
 ## GitHub Pages
 
 The Pages workflow runs tests, then `node build-pages.mjs "$GITHUB_SHA"` to
@@ -29,12 +44,17 @@ the left selects a category; OK saves all changes, while Cancel or Escape undoes
 live previews. Preferences are independent of projects.
 Each setting has its own labeled groupbox to clearly separate its controls.
 
-The workspace runs from the patcher and controller panel at the top, through the
-piano roll in the middle, to the TimeLine at the bottom. The upper divider holds
-the patch path, transport controls, and TimeLine playhead time in minutes and
-seconds, calculated from its musical position and the current BPM; it follows
+The workspace runs from the piano roll / automation / audio editor at the top,
+through the patcher and controller panel in the middle, to the TimeLine at the
+bottom. The upper divider holds the patch path, transport controls, and TimeLine
+playhead time in minutes and seconds, calculated from its musical position and
+the current BPM; it follows
 seeking and loop playback. The lower divider holds the main menu, selected-clip
 and input-grid controls, and current clock time.
+The upper divider resizes the editors and patcher; the lower divider resizes the
+patcher and TimeLine. Double-clicking a clip maximizes its editor by moving both
+dividers to the bottom. Saved layouts from the previous pane order are migrated
+to preserve each pane's height and the TimeLine boundary.
 
 Audio > Audio Latency offers Interactive (the default) and requested output
 latencies of 5, 10, 20, 40, 80, or 160 ms. Save with OK and accept the prompt

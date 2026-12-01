@@ -13,6 +13,7 @@ import trill from './trill.js';
 import tuning from './tuning.js';
 import ctl2note from './ctl2note.js';
 import filter from './filter.js';
+import formant from './formant.js';
 import amp from './amp.js';
 import feedback from './feedback.js';
 import dcblock from './dcblock.js';
@@ -37,7 +38,7 @@ import input from './input.js';
 import recorder from './recorder.js';
 import compressor from './compressor.js';
 
-const all = [out, osc, operator, sampler, spectra, wavetable, imagesampler, input, recorder, multimidi, strum, trill, tuning, ctl2note, filter, eq, waveshaper, distortion, amp, feedback, compressor, dcblock, delay, echo, vibrato, modulator, reverb, lfo, adsr, envelope, velocity2ctl, phase2ctl, pitch2ctl, sound2ctl, multictl, patch];
+const all = [out, osc, operator, sampler, spectra, wavetable, imagesampler, input, recorder, multimidi, strum, trill, tuning, ctl2note, filter, formant, eq, waveshaper, distortion, amp, feedback, compressor, dcblock, delay, echo, vibrato, modulator, reverb, lfo, adsr, envelope, velocity2ctl, phase2ctl, pitch2ctl, sound2ctl, multictl, patch];
 
 export const getModule = (type) => all.find((m) => m.type === type);
 // Modules offered in the insert dialog (system modules like OUT are excluded)

@@ -39,6 +39,22 @@
 <body>
   <input id="file" type="file" accept=".phproject,.mds,.json" hidden>
   <div id="workspace">
+    <section id="seq" aria-label="Piano roll / automation / audio editor">
+      <div id="roll" class="seq-view"></div>
+    </section>
+    <div id="seq-split" class="splitter horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Editors / patcher divider" aria-controls="seq patcher" title="Drag up/down to resize the editors and patcher; pushes the lower divider when they meet. Arrow keys resize; Home/End move to an edge.">
+      <nav id="crumbs" aria-label="Patch path"></nav>
+      <div id="seq-transport" role="toolbar" aria-label="TimeLine transport controls">
+        <button id="seq-record" class="seq-play" title="Arm MIDI recording (N); play for a one-bar count-in, / for looping overdubs" aria-label="Arm MIDI recording" aria-keyshortcuts="N" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg></button>
+        <button id="seq-metronome" class="seq-play" title="Toggle metronome (M): 440 Hz on barlines, 220 Hz on other beats" aria-label="Metronome" aria-keyshortcuts="M" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h6l3 12H2zm1.5 2L4.5 12h7l-2-8z"/><path d="m8 10 5-7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        <button id="seq-restart" class="seq-play" title="Play from beginning (,)" aria-label="Play from beginning" aria-keyshortcuts=","><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM5 3l9 5-9 5z"/></svg></button>
+        <button id="seq-play" class="seq-play" title="Play from current playhead position (.)" aria-label="Play from current playhead position" aria-keyshortcuts="."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3l9 5-9 5z"/></svg></button>
+        <button id="seq-loop" class="seq-play" title="Loop selected clip (/)" aria-label="Loop selected clip" aria-keyshortcuts="/"><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 3l9 5-9 5z"/><path d="M21 5a4 4 0 1 0 0 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button id="seq-stop" class="seq-play" title="Stop playback ('); press again for panic" aria-label="Stop playback" aria-keyshortcuts="'"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3z"/></svg></button>
+        <span id="seq-pos" class="seq-pos" title="Play position: bar.beat.hundredths">1.1.00</span>
+      </div>
+      <span id="seq-time" aria-label="Playhead time" title="Playhead position in minutes and seconds">00:00</span>
+    </div>
     <section id="patcher" aria-label="Patcher">
       <div id="panel-shell">
         <aside id="panel"><div id="panel-content"></div></aside>
@@ -53,23 +69,7 @@
         <canvas aria-label="Stereo spectrogram, logarithmic frequency in Hz, brightness indicates level."></canvas>
       </aside>
     </section>
-    <div id="seq-split" class="splitter horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Patcher / piano roll divider" aria-controls="patcher seq" title="Drag up/down to resize the patcher and piano roll; pushes the lower divider when they meet. Arrow keys resize; Home/End move to an edge.">
-      <nav id="crumbs" aria-label="Patch path"></nav>
-      <div id="seq-transport" role="toolbar" aria-label="TimeLine transport controls">
-        <button id="seq-record" class="seq-play" title="Arm MIDI recording (N); play for a one-bar count-in, / for looping overdubs" aria-label="Arm MIDI recording" aria-keyshortcuts="N" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg></button>
-        <button id="seq-metronome" class="seq-play" title="Toggle metronome (M): 440 Hz on barlines, 220 Hz on other beats" aria-label="Metronome" aria-keyshortcuts="M" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h6l3 12H2zm1.5 2L4.5 12h7l-2-8z"/><path d="m8 10 5-7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
-        <button id="seq-restart" class="seq-play" title="Play from beginning (,)" aria-label="Play from beginning" aria-keyshortcuts=","><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM5 3l9 5-9 5z"/></svg></button>
-        <button id="seq-play" class="seq-play" title="Play from current playhead position (.)" aria-label="Play from current playhead position" aria-keyshortcuts="."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3l9 5-9 5z"/></svg></button>
-        <button id="seq-loop" class="seq-play" title="Loop selected clip (/)" aria-label="Loop selected clip" aria-keyshortcuts="/"><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 3l9 5-9 5z"/><path d="M21 5a4 4 0 1 0 0 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-        <button id="seq-stop" class="seq-play" title="Stop playback ('); press again for panic" aria-label="Stop playback" aria-keyshortcuts="'"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3z"/></svg></button>
-        <span id="seq-pos" class="seq-pos" title="Play position: bar.beat.hundredths">1.1.00</span>
-      </div>
-      <span id="seq-time" aria-label="Playhead time" title="Playhead position in minutes and seconds">00:00</span>
-    </div>
-    <section id="seq" aria-label="Piano roll">
-      <div id="roll" class="seq-view"></div>
-    </section>
-    <div id="seq-hsplit" class="splitter horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Piano roll / TimeLine divider" aria-controls="seq arranger" title="Drag up/down to resize the piano roll and TimeLine; pushes the upper divider when they meet. Arrow keys resize; Home/End move to an edge.">
+    <div id="seq-hsplit" class="splitter horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Patcher / TimeLine divider" aria-controls="patcher arranger" title="Drag up/down to resize the patcher and TimeLine; pushes the upper divider when they meet. Arrow keys resize; Home/End move to an edge.">
       <button id="brand" class="brand" type="button" aria-haspopup="menu" aria-expanded="false" title="Main menu: New, Open, Save, Export Audio, MIDI Input, Preferences…"><span class="logo"></span>PHILSYNTH</button>
       <div id="seq-bar" role="toolbar" aria-label="Sequencer controls">
         <div id="seq-bar-content">

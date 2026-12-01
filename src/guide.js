@@ -59,7 +59,7 @@ export const GUIDE = [
       {
         title: 'Find your way',
         items: [
-          'The <b>patcher</b> at the top builds instruments, the <b>pianoroll</b> in the middle edits notes, and the <b>TimeLine</b> at the bottom arranges clips. Keyboard shortcuts act on the area you last clicked: for example, Delete removes selected notes in the pianoroll or selected modules in the patcher.',
+          'The <b>editors</b> at the top show the pianoroll, automation or audio editor for the selected clip, the <b>patcher</b> in the middle builds instruments, and the <b>TimeLine</b> at the bottom arranges clips. Keyboard shortcuts act on the area you last clicked: for example, Delete removes selected notes in the pianoroll or selected modules in the patcher.',
           'Select a module to replace this manual with its controllers, descriptions and usage notes. Your reading position and open / closed chapters are remembered on this device, including after reopening the app, separately from your project.',
           `Select text in this panel and press ${k(CMD, 'C')} to copy it, for example to quote the manual when asking a question.`,
           'Click <b>PHILSYNTH</b> for project commands and <b>Preferences…</b>; see <b>Workspace & files</b>.',
@@ -83,7 +83,7 @@ export const GUIDE = [
   {
     id: 'patcher',
     title: 'Patcher',
-    intro: 'The patcher (top pane) is where the instrument is built. Every box is a module with a number (<b>#</b>); cables carry sound, MIDI notes or modulation from one module to the next and finally into the <b>Output</b>.',
+    intro: 'The patcher (middle pane) is where the instrument is built. Every box is a module with a number (<b>#</b>); cables carry sound, MIDI notes or modulation from one module to the next and finally into the <b>Output</b>.',
     steps: [
       {
         title: 'Insert modules',
@@ -258,14 +258,14 @@ export const GUIDE = [
   {
     id: 'timeline',
     title: 'Pianoroll and Timeline',
-    intro: 'The <b>TimeLine</b> (bottom pane) arranges the song: time runs left to right, and clips sit on numbered lanes. Select a <b>note clip</b> to edit its notes in the <b>pianoroll</b> between the patcher and TimeLine, where time runs down. These are two views of the same clip: edit its notes above, then arrange it in the song below. Automation clips (marked ∿) use the same TimeLine but open a controller-curve editor instead; see the Automation chapter.',
+    intro: 'The <b>TimeLine</b> (bottom pane) arranges the song: time runs left to right, and clips sit on numbered lanes. Select a <b>note clip</b> to edit its notes in the <b>pianoroll</b> in the top pane, above the patcher, where time runs down. These are two views of the same clip: edit its notes above, then arrange it in the song below. Automation clips (marked ∿) use the same TimeLine but open a controller-curve editor instead; see the Automation chapter.',
     steps: [
       {
         title: 'Create a note clip',
         items: [
           `${k('Double-click')} empty TimeLine space: a one-bar clip appears on that lane, at the grid position under the pointer, and opens in the pianoroll.`,
           'A new clip plays the module selected in the patcher. When none is selected, or the selected one takes no notes (Filter, Output…), it plays the last selected module of this patch level that does.',
-          'Pick the module that plays it under <b>Send to</b> in the lower divider (the bar between the pianoroll and the TimeLine). With multiple MIDI clips selected in the TimeLine, this changes all their destinations in one undoable edit; selected automation clips are left unchanged. Linked clones still share their destination.',
+          'Pick the module that plays it under <b>Send to</b> in the lower divider (the bar between the patcher and the TimeLine). With multiple MIDI clips selected in the TimeLine, this changes all their destinations in one undoable edit; selected automation clips are left unchanged. Linked clones still share their destination.',
         ],
       },
       {
@@ -273,7 +273,7 @@ export const GUIDE = [
         items: [
           'Right-click the TimeLine and choose <b>Import Audio…</b> to place a WAV, AIFF, MP3, MP4/M4A, FLAC, Ogg or other supported audio file. Codec support depends on the browser. Audio is converted to 24-bit WAV in working storage; very long files are limited by the WAV size and available disk space.',
           'Select an audio clip and choose an audio-input module under <b>Send to</b> to route it through your own effects. Audio follows the clip’s musical length: changing tempo or stretching the clip changes its playback speed and pitch.',
-          'The middle editor shows the waveform vertically, with stereo channels side by side. The left ruler follows the TimeLine grid, measure numbers and time signatures; drag it up/down to zoom around the grabbed position, like the pianoroll. Right-click the editor to enable drawing, then drag to edit samples; drawing starts off. The audio-editor margin is adjustable in Preferences. Linked clones share their edits and the same stored WAV.',
+          'The top editor shows the waveform vertically, with stereo channels side by side. The left ruler follows the TimeLine grid, measure numbers and time signatures; drag it up/down to zoom around the grabbed position, like the pianoroll. Right-click the editor to enable drawing, then drag to edit samples; drawing starts off. The audio-editor margin is adjustable in Preferences. Linked clones share their edits and the same stored WAV.',
           'For recording, connect an INPUT or other audio source to a RECORDER, turn its Arm controller on and choose a Record lane and Mono or Stereo. Arm the TimeLine Record button and start song playback. Multiple armed recorders need different lanes. After the count-in, each records until stopped, until it reaches another clip on its lane, or until the tempo changes; the finished take becomes an audio clip.',
           'Recordings use origin-private working storage, which is subject to browser quota and eviction. Working files are not automatically removed after editing or deleting clips. Save the project to include its WAVs in the project archive. Browser download-only saves do not yet support projects with audio clips.',
         ],
@@ -370,7 +370,7 @@ export const GUIDE = [
       {
         title: 'Timeline: arrange clips',
         items: [
-          `Click a clip to select it (when stopped the playhead jumps to its start). Double-click a clip to focus its editor and maximize the pianoroll area by moving the upper divider to the top and the lower divider to the bottom; drag the dividers back to show the other panes. Drag on empty space or use the mouse <b>Forward</b> button + drag to draw a selection rectangle (${k(CMD)} + drag adds). Forward-drag can also start over a clip. ${k(CMD)} + click toggles a clip. One clip always stays selected (a new project starts with one empty bar, selected), so the pianoroll always shows a clip.`,
+          `Click a clip to select it (when stopped the playhead jumps to its start). Double-click a clip to focus its editor and maximize the top editor area by moving both dividers to the bottom; drag the dividers back to show the other panes. Drag on empty space or use the mouse <b>Forward</b> button + drag to draw a selection rectangle (${k(CMD)} + drag adds). Forward-drag can also start over a clip. ${k(CMD)} + click toggles a clip. One clip always stays selected (a new project starts with one empty bar, selected), so the pianoroll always shows a clip.`,
           `Drag a clip (or the selection) to move it in time and up / down over the lanes; drag its left / right edge to trim the start / set the length. ${k(CMD)} + drag an edge time-stretches the clip instead: the notes inside (with their velocity and bend curves, or the automation points) scale along, the other edge stays put; linked clones stretch together. ${k(CMD)} + click without dragging still toggles the selection. Every drag (clips, the selection rectangle, the restart marker, scrubbing, the M / S buttons) scrolls the TimeLine along near / past an edge of the view.`,
           'Clips never overlap: a moved, pasted or new clip snaps to the nearest free position, and resizing stops at neighbours. Use separate lanes for clips that play together.',
           `${k('Alt')} + drag copies; ${k('Shift')} + drag makes <i>linked clones</i> (hatched in a lighter or darker shade of the clip colour, ⧉) that share their notes: editing one edits all. ${k(CMD, 'D')} clones the selection right after itself, ${k(CMD, 'Shift', 'D')} duplicates it.`,
@@ -455,7 +455,7 @@ export const GUIDE = [
   {
     id: 'automation',
     title: 'Automation',
-    intro: '<b>Automation clips</b> (marked ∿ in the TimeLine) move one module controller over time. Selecting one replaces the pianoroll with the automation editor below the patcher. Use the TimeLine to arrange it alongside note clips; use the editor to draw its controller curve.',
+    intro: '<b>Automation clips</b> (marked ∿ in the TimeLine) move one module controller over time. Selecting one replaces the pianoroll with the automation editor above the patcher. Use the TimeLine to arrange it alongside note clips; use the editor to draw its controller curve.',
     steps: [
       {
         title: 'Create and target an automation clip',
@@ -537,7 +537,7 @@ export const GUIDE = [
       {
         title: 'Layout',
         items: [
-          'Patcher, pianoroll and TimeLine are stacked top to bottom. Drag a horizontal divider up / down to resize the panes (to an edge hides a pane). The vertical controller-panel divider only moves left / right; both horizontal dividers only move up / down. Their cursors show the available directions. The patcher keeps the same patch position centred as its viewport resizes; the TimeLine likewise keeps the same time and lane position centred, without changing zoom. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project.',
+          'The pianoroll / automation / audio editors, patcher and TimeLine are stacked top to bottom. The upper divider resizes the editors and patcher; the lower divider resizes the patcher and TimeLine. Drag a horizontal divider up / down to resize the panes (to an edge hides a pane). The vertical controller-panel divider only moves left / right; both horizontal dividers only move up / down. Their cursors show the available directions. The patcher keeps the same patch position centred as its viewport resizes; the TimeLine likewise keeps the same time and lane position centred, without changing zoom. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project; older layouts retain each pane\'s height in the new order.',
           'The upper divider shows the patch path on the left and the TimeLine transport buttons, play position and playhead time on the right. The lower divider holds the main menu, clip name, <i>Send to</i>, the Grid, Free timing and wall clock; the field names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) drag the divider too. When it is too narrow, move the pointer along it to reveal its controls.',
         ],
       },

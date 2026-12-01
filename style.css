@@ -334,6 +334,12 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 .curve-info { margin-top: 4px; min-height: 16px; color: var(--text-faint); font: var(--font-weight) calc(11px * var(--font-scale)) var(--mono); }
 .wave-view { margin-top: 10px; height: 96px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
 .wave-view canvas { display: block; width: 100%; height: 100%; }
+.formant-map { height: auto; aspect-ratio: 1; }
+.formant-map canvas { touch-action: none; cursor: crosshair; }
+.formant-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.formant-tools button { flex: 1; }
+.formant-tools button[aria-pressed="true"] { outline: 1px solid currentColor; background: var(--surface-2); }
+.formant-readout { font-variant-numeric: tabular-nums; }
 .spectra-editor { margin-top: 10px; }
 .spectra-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
 .spectra-tabs button { flex: 1; }
@@ -840,12 +846,12 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 }
 .module.midi-target.midi-locked > .midi-badge:hover { filter: brightness(1.1); }
 
-/* ---------- workspace: patcher, piano roll, TimeLine ---------- */
+/* ---------- workspace: editors, patcher, TimeLine ---------- */
 #workspace {
   --clip-color: #8a8a92;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, var(--patch-fr, 0.4fr)) var(--seq-divider) minmax(0, var(--roll-fr, 0.35fr)) var(--seq-divider) minmax(0, var(--arr-fr, 0.25fr));
+  grid-template-rows: minmax(0, var(--roll-fr, 0.35fr)) var(--seq-divider) minmax(0, var(--patch-fr, 0.4fr)) var(--seq-divider) minmax(0, var(--arr-fr, 0.25fr));
   min-width: 0;
   min-height: 0;
   overflow: hidden;
