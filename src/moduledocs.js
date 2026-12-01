@@ -303,7 +303,7 @@ export const DOCS = {
   },
 
   FORMANT: {
-    summary: 'JavaScript prototype of a five-formant vowel effect. A circular XY map morphs one set of mouth resonances between five freely positioned vowels, with independent frequency, bandwidth and strength for each formant.',
+    summary: 'Five-formant vowel effect. A circular XY map morphs one set of mouth resonances between five freely positioned vowels, with independent frequency, bandwidth and strength for each formant.',
     params: {
       x: 'Horizontal position of the white playback cursor, -100 to +100 %. X/Y pairs outside the circle are projected radially onto its border; the sliders keep their independent values.',
       y: 'Vertical position of the white playback cursor, -100 to +100 %, positive upwards. Can be automated or driven independently of X.',
@@ -320,7 +320,7 @@ export const DOCS = {
       '<b>Try it:</b> OSC (Saw) &rarr; FORMANT &rarr; OUT. Remove any direct OSC &rarr; OUT cable so it does not dilute the vowel effect. Start with low notes and moderate output volume; a sine or a dull source has too few harmonics for strong vowels.',
       '<b>Vowel circle:</b> A/E/I/O/U start equally spaced on the border. Play XY moves the white cursor. Edit vowels lets you drag markers anywhere inside the circle; select a letter button first to separate overlapping markers, or drag empty space to place the selected vowel. Reset vowels restores only the markers. Marker positions are saved with the project and edits support undo.',
       'Overlapping markers blend equally, including exactly at their shared position. Frequencies and bandwidths morph logarithmically, levels in decibels: this is one intermediate vowel, not a crossfade between two complete filter banks. Influence is softened slightly near markers to avoid discontinuities.',
-      'The letter buttons show target blend weights and the readout shows target formant frequencies before sample-rate limiting, not a measured spectrum. Character and pronunciation are approximate; this is a vowel effect, not a speech synthesizer. Only JavaScript DSP is provided, including in otherwise Wasm-backed patches.',
+      'The letter buttons show target blend weights and the readout shows target formant frequencies before sample-rate limiting, not a measured spectrum. Character and pronunciation are approximate; this is a vowel effect, not a speech synthesizer. C++/Wasm DSP is used when available, with JavaScript as the fallback.',
     ],
   },
 

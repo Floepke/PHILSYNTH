@@ -1,4 +1,4 @@
-// JavaScript prototype: five parallel, peak-normalized TPT band-pass resonators.
+// Five parallel, peak-normalized TPT band-pass resonators. Twin: cpp/formant.h.
 import { Kernel } from '../dsp/kernel.js';
 import { newSvf, tickSvf } from '../dsp/svf.js';
 import { defaultVowels, formantState, vowelWeights, vowelBands } from './formantmap.js';

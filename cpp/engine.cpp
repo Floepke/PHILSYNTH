@@ -5,6 +5,7 @@
 #include "delay.h"
 #include "eq.h"
 #include "filter.h"
+#include "formant.h"
 #include "kernel.h"
 #include "modulator.h"
 #include "osc.h"
@@ -27,10 +28,10 @@ void operator delete(void* p, __SIZE_TYPE__) noexcept { free(p); }
 
 using namespace ms;
 
-enum Kind { KIND_OSC = 1, KIND_FILTER = 2, KIND_REVERB = 3, KIND_WAVESHAPER = 4, KIND_BUS = 5, KIND_AMP = 6, KIND_OUT = 7, KIND_DCBLOCK = 8, KIND_EQ = 9, KIND_DELAY = 10, KIND_ECHO = 11, KIND_MODULATOR = 12, KIND_OPERATOR = 13, KIND_IMAGESAMPLER = 14, KIND_DISTORTION = 15, KIND_VIBRATO = 16, KIND_SAMPLER = 17, KIND_WAVETABLE = 18, KIND_FEEDBACK = 19, KIND_SPECTRA = 20 };
+enum Kind { KIND_OSC = 1, KIND_FILTER = 2, KIND_REVERB = 3, KIND_WAVESHAPER = 4, KIND_BUS = 5, KIND_AMP = 6, KIND_OUT = 7, KIND_DCBLOCK = 8, KIND_EQ = 9, KIND_DELAY = 10, KIND_ECHO = 11, KIND_MODULATOR = 12, KIND_OPERATOR = 13, KIND_IMAGESAMPLER = 14, KIND_DISTORTION = 15, KIND_VIBRATO = 16, KIND_SAMPLER = 17, KIND_WAVETABLE = 18, KIND_FEEDBACK = 19, KIND_SPECTRA = 20, KIND_FORMANT = 21 };
 
 // Bumped when the API changes; src/dsp/wasm.js refuses other versions.
-EXPORT(ms_version) int ms_version() { return 24; }
+EXPORT(ms_version) int ms_version() { return 25; }
 
 EXPORT(ms_param_count) int ms_param_count(int kind) {
   switch (kind) {
@@ -38,6 +39,7 @@ EXPORT(ms_param_count) int ms_param_count(int kind) {
     case KIND_OPERATOR: return Operator::PARAMS;
     case KIND_IMAGESAMPLER: return ImageSampler::PARAMS;
     case KIND_FILTER: return Filter::PARAMS;
+    case KIND_FORMANT: return Formant::PARAMS;
     case KIND_REVERB: return Reverb::PARAMS;
     case KIND_WAVESHAPER: return Waveshaper::PARAMS;
     case KIND_DISTORTION: return Distortion::PARAMS;
@@ -68,6 +70,7 @@ EXPORT(ms_create) Kernel* ms_create(int kind, double sampleRate, int salt, uint3
     case KIND_OPERATOR: return new Operator(sampleRate);
     case KIND_IMAGESAMPLER: return new ImageSampler(sampleRate);
     case KIND_FILTER: return new Filter(sampleRate, seed);
+    case KIND_FORMANT: return new Formant(sampleRate);
     case KIND_REVERB: return new Reverb(sampleRate, salt);
     case KIND_WAVESHAPER: return new Waveshaper(sampleRate);
     case KIND_DISTORTION: return new Distortion(sampleRate);
@@ -118,6 +121,7 @@ EXPORT(ms_image_create) ImagePyramid* ms_image_create(int w, int h, const uint8_
 }
 EXPORT(ms_image_free) void ms_image_free(ImagePyramid* image) { delete image; }
 EXPORT(ms_image_set) void ms_image_set(ImageSampler* k, ImagePyramid* image) { k->setImage(image); }
+EXPORT(ms_formant_point) void ms_formant_point(Formant* k, int i, double x, double y) { k->point(i, x, y); }
 EXPORT(ms_param) void ms_param(Kernel* k, int id, double v) { k->param(id, v); }
 EXPORT(ms_bpm) void ms_bpm(Kernel* k, double value) { k->tempo(value); }
 EXPORT(ms_note) void ms_note(Kernel* k, int type, double id, double pitch, double vel, double phase) { k->note(type, id, pitch, vel, phase); }

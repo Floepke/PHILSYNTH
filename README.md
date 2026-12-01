@@ -25,8 +25,8 @@ Overlapping vowels blend equally into one intermediate vowel.
 
 Focus controls how locally vowels influence the cursor; Character morphs bass
 and soprano recipes. Formant shift, Bandwidth, Drive, Glide, Dry/Wet and Output
-level shape the result. Marker positions are saved with the project. This first
-version is JavaScript-only and requires no Wasm rebuild. The panel's usage notes
+level shape the result. Marker positions are saved with the project. FORMANT uses
+C++/Wasm DSP when available and falls back to JavaScript. The panel's usage notes
 describe the controls and prototype limitations.
 
 ## GitHub Pages

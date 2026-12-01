@@ -13,8 +13,9 @@ import { Kernel } from './kernel.js';
 import { curveTable, defaultCurve } from '../curve.js';
 import { imageCache } from './imagecache.js';
 import { BLOCK_SIZES, DEFAULT_FRAME, builtinTable } from '../modules/wavetable.dsp.js';
+import { formantState } from '../modules/formantmap.js';
 
-export const WASM_VERSION = 24;
+export const WASM_VERSION = 25;
 
 // kind = Kind in cpp/engine.cpp; params in the order of the kernel's enum
 export const SPECS = {
@@ -23,6 +24,7 @@ export const SPECS = {
     kind: 2,
     params: ['type', 'slope', 'cutoff', 'resonance', 'gain', 'vowel', 'drive', 'lfoShape', 'lfoRate', 'lfoDepth', 'mix', 'level'],
   },
+  formant: { kind: 21, params: ['x', 'y', 'focus', 'character', 'shift', 'bandwidth', 'drive', 'glide', 'mix', 'level'] },
   reverb: {
     kind: 3,
     params: ['mix', 'size', 'decay', 'damp', 'seed', 'predelay', 'early', 'diffusion', 'mod', 'lowCut', 'highCut', 'width', 'freeze', 'level'],
@@ -223,6 +225,13 @@ export function wasmKernels(x, sr = globalThis.sampleRate) {
   const kernels = {};
   for (const [name, spec] of Object.entries(SPECS)) kernels[name] = kernelClass(name, spec, x, heap, sr);
   kernels.waveshaper = waveshaperClass(kernels.waveshaper, x, heap);
+  kernels.formant = class extends kernels.formant {
+    message(m) {
+      if (m.type !== 'vowels') return super.message(m);
+      const { points } = formantState(m.state);
+      points.forEach(([px, py], i) => x.ms_formant_point(this.ptr, i, px, py));
+    }
+  };
   sampleKernels(kernels, x, heap);
   const images = imageCache((width, height, rgb) => {
     const bytes = heap.alloc(rgb.length);

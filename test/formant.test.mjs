@@ -142,6 +142,47 @@ for (const sr of [22050, 44100, 48000, 96000]) {
 }
 globalThis.sampleRate = SR;
 
+// The Wasm twin follows marker edits, automation, mono/stereo input, tails and panic.
+for (const sr of [22050, 44100, 48000, 96000]) {
+  globalThis.sampleRate = sr;
+  const { kernels } = wasmKernels(instantiateDsp(readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))), sr);
+  const js = make();
+  const wa = new kernels.formant();
+  const send = (m) => { js.message(m); wa.message(m); };
+  const markers = defaultVowels();
+  markers.points[0] = markers.points[3] = [0.2, 0.3];
+  send({ type: 'vowels', state: markers });
+  assert.throws(() => wa.message({ type: 'vowels', state: { points: [[NaN, 0]] } }), /FORMANT/);
+  let worst = 0;
+  for (let b = 0; b < 360; b++) {
+    if (b < 100) {
+      for (const [id, value] of Object.entries({
+        x: Math.sin(b * 0.3), y: Math.cos(b * 0.7), shift: b % 2 ? 12 : -12,
+        character: b % 2, focus: b % 2 ? 1 : 8, bandwidth: b % 2 ? 0.4 : 3,
+        drive: b % 2 ? 24 : 0, glide: b % 2 ? 0 : 200, mix: b % 2 ? 0.3 : 1, level: b % 2 ? -6 : 3,
+      })) send({ type: 'param', id, value });
+    }
+    if (b === 50) send({ type: 'vowels', state: defaultVowels() });
+    if (b === 250) { js.panic(); wa.panic(); }
+    const n = b % 17 === 0 ? 1 : 128;
+    const left = Float32Array.from({ length: n }, (_, i) => 0.3 * Math.sin((b * 128 + i) * 0.17));
+    const right = Float32Array.from({ length: n }, (_, i) => 0.2 * Math.cos((b * 128 + i) * 0.11));
+    const inputs = b < 100 || b >= 260 ? [b % 2 ? [left] : [left, right]] : [[]];
+    const outJ = [[new Float32Array(n), new Float32Array(n)]];
+    const outW = [[new Float32Array(n), new Float32Array(n)]];
+    const liveJ = js.process(inputs, outJ) !== false;
+    const liveW = wa.process(inputs, outW) !== false;
+    assert.equal(liveW, liveJ, `same silence at ${sr} Hz, block ${b}`);
+    if (liveJ) for (let ch = 0; ch < 2; ch++) for (let i = 0; i < n; i++) {
+      assert.ok(Number.isFinite(outW[0][ch][i]), `finite Wasm output at ${sr} Hz`);
+      worst = Math.max(worst, Math.abs(outJ[0][ch][i] - outW[0][ch][i]));
+    }
+  }
+  assert.ok(worst < 1e-5, `FORMANT Wasm parity at ${sr} Hz: ${worst}`);
+  wa.destroy();
+}
+globalThis.sampleRate = SR;
+
 // Module state, copies, control cables and real mixed JS/Wasm rendering.
 for (const native of [false, true]) {
   const opts = native ? wasmKernels(instantiateDsp(readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))), SR) : undefined;
@@ -157,10 +198,11 @@ for (const native of [false, true]) {
   root.setState(f.id, custom);
   root.setParam(f.id, 'x', 0.2);
   root.setParam(f.id, 'y', 0.3);
-  assert.deepEqual(T.kernel(f.inst.node).points, f.state.points, 'state reaches audio kernel');
-  assert.ok(!T.kernel(f.inst.node).constructor.wasm, 'FORMANT stays JavaScript');
+  if (!native) assert.deepEqual(T.kernel(f.inst.node).points, f.state.points, 'state reaches audio kernel');
+  assert.equal(!!T.kernel(f.inst.node).constructor.wasm, native, 'FORMANT uses selected backend');
   osc.inst.node.send({ type: 'noteOn', id: 1, pitch: 48, velocity: 0.8 });
   const result = T.render(32);
+  if (native) assert.ok(T.graph.prog, 'FORMANT permits native graph rendering');
   assert.ok(result.L.some((v) => Math.abs(v) > 1e-5), `audible graph with native=${native}`);
   assert.ok(result.L.every(Number.isFinite));
   const saved = JSON.parse(JSON.stringify(root.toJSON()));

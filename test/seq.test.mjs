@@ -147,7 +147,8 @@ const holdRightClick = (cv, x, y) => {
 };
 const host = () => ({ clientWidth: 480, clientHeight: 400, append() {} });
 const ROLL_SB = 32; // the piano roll's vertical scrollbar, right of the keys
-const ROLL_LEFT = 84 + 24; // velocity strip + divider
+const VEL_WIDTH = 168;
+const ROLL_LEFT = VEL_WIDTH + 24; // velocity strip + divider
 const ROLL_WIDTH = ROLL_LEFT + 128 * 14 + ROLL_SB;
 const note = (pitch, start, length = 1, vel = 0.8) => ({ pitch, start, length, vel });
 
@@ -684,7 +685,7 @@ const assertNoOverlap = (song) => {
   drag(cv, nx(60), ny(2), nx(60), ny(2.73));
   assert.ok(Math.abs(clip.notes[0].length - 1.73) < 1e-6, 'body resize follows unsnapped pointer time');
   key(cv, 'a', { ctrlKey: true });
-  const vx = v => 7 + v * 70;
+  const vx = v => 7 + v * (VEL_WIDTH - 14);
   dbl(cv, vx(0.5), ny(2.17));
   assert.ok(Math.abs(clip.notes[0].vels[0].t - 1.17) < 1e-6, 'velocity point insertion is unsnapped');
   drag(cv, vx(0.5), ny(2.17), vx(0.6), ny(2.39));
@@ -1157,7 +1158,7 @@ for (const reverse of [false, true]) {
 {
   const { clip, song, roll, ctx } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 2, 0.3);
   const b = note(64, 4, 1, 0.7);
   clip.notes.push(a, b);
@@ -1198,7 +1199,7 @@ for (const [snapVelocity, value] of [[false, 0], [false, 1], [false, 0.53], [tru
   const { clip, roll, ctx } = setup({ snapVelocity });
   const cv = roll.surface.cv;
   clip.notes.push(note(60, 1, 2, 0.8));
-  drag(cv, 7 + 0.8 * 70, ny(1), 7 + value * 70, ny(1));
+  drag(cv, 7 + 0.8 * (VEL_WIDTH - 14), ny(1), 7 + value * (VEL_WIDTH - 14), ny(1));
   const expected = snapVelocity ? Math.round(value * 16) / 16 : clip.notes[0].vel;
   ctx.pianorollPreferences.snapVelocity = !snapVelocity;
   click(cv, nx(64), ny(4));
@@ -1210,7 +1211,7 @@ for (const [snapVelocity, value] of [[false, 0], [false, 1], [false, 0.53], [tru
 {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 2, 0.2);
   const b = note(64, 4, 2, 0.5);
   clip.notes.push(a, b);
@@ -1230,7 +1231,7 @@ for (const [snapVelocity, value] of [[false, 0], [false, 1], [false, 0.53], [tru
 for (const reverse of [false, true]) {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   clip.notes.push(note(60, 1, 1, 0.5), note(64, 3, 1, 0.5));
   const [from, to] = reverse ? [[0.8, 4], [0.2, 0]] : [[0.2, 0], [0.8, 4]];
   drag(cv, vx(from[0]), ny(from[1]), vx(to[0]), ny(to[1]), { shiftKey: true }, 'pointercancel');
@@ -1496,7 +1497,7 @@ for (const how of ['wheel', 'edge']) {
     {
       const { clip, roll } = setup();
       const cv = roll.surface.cv;
-      const vx = (v) => 7 + v * 70;
+      const vx = (v) => 7 + v * (VEL_WIDTH - 14);
       clip.length = 64;
       const n = note(60, 0, 64, 0.5);
       clip.notes.push(n);
@@ -2547,7 +2548,7 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
   for (const [value, expected] of [[0.123456, '0.123'], [0.99999, '1.000'], [0.5, '0.500']]) {
     clip.notes = [note(60, 2, 1, value)];
     cv.drawing.length = 0;
-    point(cv, 'pointermove', 84 * value, ny(2));
+    point(cv, 'pointermove', 7 + (VEL_WIDTH - 14) * value, ny(2));
     assert.ok(cv.drawing.some(([op, text]) => op === 'fillText' && text === `Velocity: ${expected}`),
       'velocity labels show three decimal places without changing the note value');
     assert.equal(clip.notes[0].vel, value);
@@ -3395,7 +3396,7 @@ for (const cancelled of [false, true]) {
 {
   const { clip, roll, changes, menus } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   clip.notes.push(note(60, 0, 1, 0.5), note(62, 2, 2, 0.5), note(64, 0, 1, 0.3));
   flush();
   // drag the first note's handle: it becomes the selection and its velocity follows
@@ -3445,7 +3446,7 @@ for (const cancelled of [false, true]) {
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 4, 0.4);
   const b = note(64, 1.5, 2, 0.3);
   const other = note(67, 10, 2, 0.9);
@@ -3486,7 +3487,7 @@ for (const cancelled of [false, true]) {
 {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 5, 0.4);
   const b = note(64, 2, 5, 0.3);
   a.vels = [{ t: 2, v: 0.6, r: 0.2 }];
@@ -3503,7 +3504,7 @@ for (const cancelled of [false, true]) {
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const notes = [note(60, 1, 3, 0.4), note(64, 1, 3, 0.5), note(67, 1, 3, 0.6)];
   notes.forEach((n, i) => { n.vels = [{ t: 1, v: [0.2, 0.5, 0.8][i], r: 0.3 }]; });
   clip.notes.push(...notes);
@@ -3532,7 +3533,7 @@ for (const cancelled of [false, true]) {
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 4, 0.4);
   const b = note(64, 6, 1, 0.3);
   clip.notes.push(a, b);
@@ -3557,7 +3558,7 @@ for (const cancelled of [false, true]) {
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 0, 1, 0.5);
   const b = note(62, 2, 2, 0.5);
   const c = note(64, 6, 1, 0.5);
@@ -3592,7 +3593,7 @@ for (const cancelled of [false, true]) {
 for (const multiple of [false, true]) {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 1, 0.3);
   const b = note(64, 3, 1, 0.5);
   clip.notes.push(a, b);
@@ -3612,7 +3613,7 @@ for (const multiple of [false, true]) {
 for (const modifier of ['ctrlKey', 'metaKey']) {
   const { clip, roll } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const n = note(60, 1, 3, 0.5);
   n.vels = [{ t: 1, v: 0.7, r: 0.2 }];
   clip.notes.push(n);
@@ -3683,7 +3684,7 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
   const before = curve();
   assert.ok(before.length < 2500, 'velocity paths omit offscreen vertices');
   assert.ok(before.every(([, y]) => y >= -11.001 && y <= 387.001));
-  assert.ok(cv.drawing.filter(([op, x]) => op === 'arc' && x < 84).length < 200,
+  assert.ok(cv.drawing.filter(([op, x]) => op === 'arc' && x < VEL_WIDTH).length < 200,
     'offscreen selected velocity handles are not submitted');
   n.vels[4800].v += 0.1;
   const after = curve();
@@ -3826,7 +3827,7 @@ for (const free of [false, true]) {
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 0, 1, 0.5);
   const b = note(62, 2, 2, 0.3);
   const c = note(64, 4, 1, 0.9);
@@ -3854,7 +3855,7 @@ for (const free of [false, true]) {
 for (const [fromPoint, modifier] of [[false, 'ctrlKey'], [true, 'ctrlKey'], [false, 'metaKey'], [true, 'metaKey']]) {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 0, 4, 0.3);
   const b = note(64, 5, 3, 0.5);
   const other = note(67, 9, 2, 0.7);
@@ -3899,7 +3900,7 @@ for (const [fromPoint, modifier] of [[false, 'ctrlKey'], [true, 'ctrlKey'], [fal
 {
   const { clip, roll } = setup({ snapVelocity: true });
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 0, 3, 0.3);
   const b = note(64, 4, 2, 0.45);
   a.vels = [{ t: 1, v: 0.6, r: 0.2 }];
@@ -3913,7 +3914,7 @@ for (const [fromPoint, modifier] of [[false, 'ctrlKey'], [true, 'ctrlKey'], [fal
 {
   const { clip, roll, changes } = setup({ snapVelocity: true });
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 3, 0.2);
   const b = note(64, 6, 2, 0.8);
   a.vels = [{ t: 1, v: 1, r: 0.5 }];
@@ -3943,7 +3944,7 @@ for (const [fromPoint, modifier] of [[false, 'ctrlKey'], [true, 'ctrlKey'], [fal
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 3, 0.5);
   const b = note(64, 1, 3, 0.5);
   for (const n of [a, b]) n.vels = [{ t: 1, v: 0.8, r: 0.5 }, { t: 2, v: 0.6, r: 0.2 }];
@@ -3965,13 +3966,13 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
   const { clip, roll } = setup({ snapVelocity: true });
   const cv = roll.surface.cv;
   clip.notes.push(note(60, 1, 3, 0.5));
-  drag(cv, 7 + 0.5 * 70, ny(1), 7 + value * 70, ny(1));
+  drag(cv, 7 + 0.5 * (VEL_WIDTH - 14), ny(1), 7 + value * (VEL_WIDTH - 14), ny(1));
   assert.equal(clip.notes[0].vel, Math.round(Math.max(0, Math.min(1, value)) * 16) / 16);
 }
 {
   const { clip, roll, menus, changes, initialSnap, song, ctx } = setup({ snapVelocity: true });
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   assert.equal(initialSnap, true, 'new piano rolls enable snapping by default');
   clip.notes.push(note(60, 1, 3, 0.53));
   const before = structuredClone(clip.notes);
@@ -4003,11 +4004,11 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
   assert.equal(menus.length, 0, 'no velocity menu without a selected clip');
   cv.drawing.length = 0;
   roll.redraw(); flush();
-  for (const x of [7.5, 42.5, 77.5]) {
+  for (const x of [7.5, VEL_WIDTH / 2 + 0.5, VEL_WIDTH - 6.5]) {
     assert.equal(cv.drawing.some(([op, px, py]) => op === 'lineTo' && px === x && py === 376), false, 'no velocity grid lines');
   }
   // The velocity guide stays visible independently of snapping.
-  const bands = () => cv.drawing.filter(([op, x, y, w, , fill]) => op === 'fillRect' && fill === 'rgba(0, 0, 0, 0.10)' && y === 0 && x < 84 && w < 10);
+  const bands = () => cv.drawing.filter(([op, x, y, w, , fill]) => op === 'fillRect' && fill === 'rgba(0, 0, 0, 0.10)' && y === 0 && x < VEL_WIDTH && w <= 10);
   const off = bands();
   assert.equal(off.length, 8, 'snapping off: every other 1/16 step is darkened');
   ctx.pianorollPreferences.snapVelocity = true;
@@ -4016,12 +4017,12 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
   const on = bands();
   assert.deepEqual(on, off, 'velocity guide is unchanged when snapping is enabled');
   assert.equal(on.length, 8, 'snapping on: every other 1/16 step is darkened');
-  assert.deepEqual(on.map(([, x]) => x), [1, 3, 5, 7, 9, 11, 13, 15].map((k) => Math.round(7 + (k / 16) * 70)));
+  assert.deepEqual(on.map(([, x]) => x), [1, 3, 5, 7, 9, 11, 13, 15].map((k) => Math.round(7 + (k / 16) * (VEL_WIDTH - 14))));
 }
 {
   const { clip, roll, menus } = setup({ snapVelocity: true });
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   clip.notes.push(note(60, 1, 3, 0.5), note(64, 1, 3, 0.5));
   key(cv, 'a', { ctrlKey: true });
   dbl(cv, vx(0.71), ny(2));
@@ -4051,7 +4052,7 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
 {
   const { clip, roll, changes, menus } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const a = note(60, 1, 4, 0.8);
   const b = note(64, 2, 3, 0.7);
   const c = note(67, 3, 2, 0.3);
@@ -4095,7 +4096,7 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
 {
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
-  const vx = (v) => 7 + v * 70;
+  const vx = (v) => 7 + v * (VEL_WIDTH - 14);
   const n = note(60, 0, 6, 0.8);
   n.vels = [{ t: 1, v: 0.2, r: 0 }, { t: 2, v: 0.3, r: 0 }, { t: 5, v: 0.7, r: 0 }];
   clip.notes.push(n);
@@ -4116,12 +4117,13 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
   const { clip, roll, changes } = setup();
   const cv = roll.surface.cv;
   clip.notes.push(note(60, 1, 1, 0.4), note(64, 8, 1, 0.4));
-  point(cv, 'pointerdown', 20, ny(0.5), { button: 2, buttons: 2 });
-  point(cv, 'pointermove', 45, ny(2), { button: 2, buttons: 2 });
+  const left = 7 + 0.2 * (VEL_WIDTH - 14), right = 7 + 0.6 * (VEL_WIDTH - 14);
+  point(cv, 'pointerdown', left, ny(0.5), { button: 2, buttons: 2 });
+  point(cv, 'pointermove', right, ny(2), { button: 2, buttons: 2 });
   const before = roll.getView().sy;
-  point(cv, 'wheel', 45, ny(2), { deltaY: 300, deltaX: 0 });
+  point(cv, 'wheel', right, ny(2), { deltaY: 300, deltaX: 0 });
   assert.ok(roll.getView().sy > before, 'wheel scrolling extends a velocity selection rectangle');
-  point(cv, 'pointerup', 45, ny(2), { button: 2 });
+  point(cv, 'pointerup', right, ny(2), { button: 2 });
   key(cv, 'Delete');
   assert.equal(clip.notes.length, 0, 'the scrolled rectangle selects starts across the clip');
   assert.equal(changes(), 1, 'only deleting the selected notes changes the clip');
@@ -4134,11 +4136,12 @@ for (const value of [-0.1, ...Array.from({ length: 17 }, (_, i) => (i + 0.2) / 1
     const cv = roll.surface.cv;
     clip.length = 64;
     clip.notes.push(note(60, 1, 1, 0.4), note(64, 20, 1, 0.4));
-    point(cv, 'pointerdown', 20, ny(0.5), { button: 2, buttons: 2 });
-    point(cv, 'pointermove', 45, 1000, { button: 2, buttons: 2 });
+    const left = 7 + 0.2 * (VEL_WIDTH - 14), right = 7 + 0.6 * (VEL_WIDTH - 14);
+    point(cv, 'pointerdown', left, ny(0.5), { button: 2, buttons: 2 });
+    point(cv, 'pointermove', right, 1000, { button: 2, buttons: 2 });
     mock.timers.tick(3000); flush();
     assert.ok(roll.getView().sy > 500, 'velocity rectangle autoscrolls beyond the bottom edge');
-    point(cv, 'pointerup', 45, 1000, { button: 2 });
+    point(cv, 'pointerup', right, 1000, { button: 2 });
     key(cv, 'Delete');
     assert.equal(clip.notes.length, 0, 'edge scrolling extends selection to offscreen note starts');
     assert.equal(changes(), 1);
@@ -4306,10 +4309,10 @@ for (const free of [false, true]) {
   const { clip, roll, menus } = setup();
   const rc = roll.surface.cv;
   clip.notes.push(note(60, 1, 3, 0.5));
-  click(rc, 7 + 0.5 * 70, ny(1));
-  dbl(rc, 7 + 0.9 * 70, ny(2));
+  click(rc, 7 + 0.5 * (VEL_WIDTH - 14), ny(1));
+  dbl(rc, 7 + 0.9 * (VEL_WIDTH - 14), ny(2));
   assert.equal(clip.notes[0].vels.length, 1);
-  click(rc, 7 + 0.9 * 70, ny(2), { button: 2 });
+  click(rc, 7 + 0.9 * (VEL_WIDTH - 14), ny(2), { button: 2 });
   assert.equal(menus.length, 0, 'a normal right-click opens no velocity menu');
   assert.equal('vels' in clip.notes[0], false, 'right-click deletes the point');
 }
@@ -4908,13 +4911,13 @@ for (const free of [false, true]) {
   const { clip, roll, rollHost } = setup();
   const cv = roll.surface.cv;
   const gutter = 31.5;
-  rollHost.children[0].getBoundingClientRect = () => ({ left: 84, top: 0, width: gutter });
+  rollHost.children[0].getBoundingClientRect = () => ({ left: VEL_WIDTH, top: 0, width: gutter });
   cv.drawing.length = 0;
   roll.redraw();
   flush();
-  assert.ok(cv.drawing.some(([op, x, y, width]) => op === 'clearRect' && x === 84 && y === 0 && width === gutter),
+  assert.ok(cv.drawing.some(([op, x, y, width]) => op === 'clearRect' && x === VEL_WIDTH && y === 0 && width === gutter),
     'the exposed divider follows its CSS width, including fractional widths');
-  const left = 84 + gutter;
+  const left = VEL_WIDTH + gutter;
   const keyWidth = (ROLL_WIDTH - ROLL_SB - left) / 128;
   click(cv, left + 60.5 * keyWidth, ny(1));
   assert.equal(clip.notes[0].pitch, 60, 'note hit testing uses the same divider width');
@@ -5074,17 +5077,18 @@ for (const width of [240, 480, 1000, 1912, 3000]) {
   cv.drawing.length = 0;
   roll.setView({ sx: 4676, kw: 40 });
   flush();
-  const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
-  const left = ROLL_LEFT + 22.5 * kw;
-  const right = ROLL_LEFT + 106.5 * kw;
-  const bands = cv.drawing.filter(([op, x, , , , color]) => op === 'fillRect' && color === 'rgba(0, 0, 0, 0.10)' && x >= ROLL_LEFT);
+  const gridX = Math.min(VEL_WIDTH, width / 2) + 24;
+  const kw = (width - ROLL_SB - gridX) / 128;
+  const left = gridX + 22.5 * kw;
+  const right = gridX + 106.5 * kw;
+  const bands = cv.drawing.filter(([op, x, , , , color]) => op === 'fillRect' && color === 'rgba(0, 0, 0, 0.10)' && x >= gridX);
   assert.ok(bands.length > 0);
   assert.ok(bands.every((b) => b[1] === left && b[3] === right - left));
   const lines = cv.drawing.flatMap(([op, color], i) => {
     const from = cv.drawing[i - 2];
     const to = cv.drawing[i - 1];
     if (op !== 'stroke' || color !== '#111216'
-      || from?.[0] !== 'moveTo' || to?.[0] !== 'lineTo' || from[2] !== to[2] || to[1] === ROLL_LEFT) return [];
+      || from?.[0] !== 'moveTo' || to?.[0] !== 'lineTo' || from[2] !== to[2] || to[1] === gridX) return [];
     return [[from, to]];
   });
   assert.ok(lines.length > 0);
@@ -5101,8 +5105,9 @@ for (const width of [300, 480, 900, 1912]) {
   rollHost.clientWidth = width;
   rollHost.resize();
   flush();
-  const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
-  const center = (pitch) => ROLL_LEFT + (pitch + 0.5) * kw;
+  const gridX = Math.min(VEL_WIDTH, width / 2) + 24;
+  const kw = (width - ROLL_SB - gridX) / 128;
+  const center = (pitch) => gridX + (pitch + 0.5) * kw;
   for (let pitch = 0; pitch < 128; pitch++) {
     cv.drawing.length = 0;
     click(cv, center(pitch), ny(1));
@@ -5111,7 +5116,7 @@ for (const width of [300, 480, 900, 1912]) {
   assert.ok(clip.notes.every((n) => n.start === 1));
   const keys = cv.drawing.filter(([op, , y, , h]) => (op === 'fillRect' && y === 376 && h === 24) || (op === 'roundRect' && y === 376 && h === 16)).slice(-128);
   assert.equal(keys.length, 128);
-  assert.ok(keys[0][1] >= ROLL_LEFT - kw / 14 && keys.at(-1)[1] + keys.at(-1)[3] <= width + 1e-9, 'whole keyboard fits');
+  assert.ok(keys[0][1] >= gridX - kw / 14 && keys.at(-1)[1] + keys.at(-1)[3] <= width + 1e-9, 'whole keyboard fits');
   const fronts = cv.drawing.filter(([op, , y, , h]) => op === 'fillRect' && y === 376 && h === 24).slice(-75); // 75 white keys
   assert.equal(fronts.length, 75);
   assert.ok(fronts.every(([, , , w]) => Math.abs(w - fronts[0][3]) < 1e-9), 'white key fronts are equally wide, like a real piano');
@@ -5171,7 +5176,7 @@ for (const width of [300, 480, 900, 1912]) {
   assert.equal(three.baseline, 'middle', 'number is vertically centered on its barline');
   assert.equal(three.y, 0.5);
   assert.equal(four.y, 3 * 48 + 0.5, 'number follows its barline');
-  assert.ok(!labels.some((label) => /^\d+$/.test(label.text) && label.x >= 84 && label.x < ROLL_LEFT),
+  assert.ok(!labels.some((label) => /^\d+$/.test(label.text) && label.x >= VEL_WIDTH && label.x < ROLL_LEFT),
     'velocity divider has no bar numbering');
   clip.notes.push(note(110, 0, 2));
   cv.context.fillText = (...args) => cv.drawing.push(['fillText', ...args]);
@@ -5450,10 +5455,10 @@ for (const width of [300, 480, 900, 1912]) {
     roll.redraw(); flush();
     return cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376).map(([, x, , w]) => x + w / 2);
   };
-  assert.equal(roll.getView().velW, 84, 'default width');
+  assert.equal(roll.getView().velW, VEL_WIDTH, 'default width');
   assertWoodJoin();
-  drag(cv, 100, 50, 200, 50);
-  assert.equal(roll.getView().velW, 184, 'dragged 100 px wider');
+  drag(cv, VEL_WIDTH + 16, 50, VEL_WIDTH + 116, 50);
+  assert.equal(roll.getView().velW, VEL_WIDTH + 100, 'dragged 100 px wider');
   assertWoodJoin();
   const left = ROLL_LEFT + 100;
   const kw = (ROLL_WIDTH - ROLL_SB - left) / 128;
@@ -5461,53 +5466,53 @@ for (const width of [300, 480, 900, 1912]) {
   assert.equal(viewChanges, 1, 'saved as a view change');
   assert.equal(changes(), 0, 'no undo step');
   assert.deepEqual(clip.notes, before, 'notes untouched');
-  drag(cv, 200, 50, 99999, 50);
+  drag(cv, VEL_WIDTH + 116, 50, 99999, 50);
   assert.equal(roll.getView().velW, ROLL_WIDTH * 0.5, 'at most 50 % of the roll');
   drag(cv, ROLL_WIDTH * 0.5 + 10, 50, -500, 50);
   assert.equal(roll.getView().velW, 0, 'velocity strip can collapse fully');
   assertWoodJoin();
   point(cv, 'pointerdown', 10, 50, { buttons: 1, detail: 2 });
   point(cv, 'pointerup', 10, 50);
-  assert.equal(roll.getView().velW, 84, 'double-click resets');
+  assert.equal(roll.getView().velW, VEL_WIDTH, 'double-click resets');
   roll.setView({ ...roll.getView(), velW: 150 });
   assert.equal(roll.getView().velW, 150, 'restored from the project view');
   roll.setView(undefined);
-  assert.equal(roll.getView().velW, 84, 'new project: default');
+  assert.equal(roll.getView().velW, VEL_WIDTH, 'new project: default');
   roll.setView({ sy: 0, ppq: 48 });
-  assert.equal(roll.getView().velW, 84, 'older projects: default');
+  assert.equal(roll.getView().velW, VEL_WIDTH, 'older projects: default');
   clip.length = 16;
   roll.setView({ ...roll.getView(), sy: 100 });
   viewChanges = 0;
   const anchored = (150 + 100) / 48;
-  point(cv, 'pointerdown', 100, 150, { buttons: 1 });
-  point(cv, 'pointermove', 101, 110, { buttons: 1 });
+  point(cv, 'pointerdown', VEL_WIDTH + 16, 150, { buttons: 1 });
+  point(cv, 'pointermove', VEL_WIDTH + 17, 110, { buttons: 1 });
   assert.ok(roll.getView().ppq > 48, 'upward ruler drag zooms time in immediately');
   assert.ok(Math.abs((150 + roll.getView().sy) / roll.getView().ppq - anchored) < 1e-9, 'zoom preserves time at the grab position');
-  point(cv, 'pointermove', 160, 90, { buttons: 1 });
-  point(cv, 'pointerup', 160, 90);
+  point(cv, 'pointermove', VEL_WIDTH + 76, 90, { buttons: 1 });
+  point(cv, 'pointerup', VEL_WIDTH + 76, 90);
   assert.ok(Math.abs(roll.getView().ppq - 48 * Math.pow(1.15, 60 / 48)) < 1e-9);
-  assert.equal(roll.getView().velW, 144, 'diagonal ruler drag resizes while zooming');
+  assert.equal(roll.getView().velW, VEL_WIDTH + 60, 'diagonal ruler drag resizes while zooming');
   assert.equal(viewChanges, 1);
   const zoomBefore = roll.getView().ppq;
-  point(cv, 'pointerdown', 160, 150, { buttons: 1 });
-  point(cv, 'pointermove', 190, 151, { buttons: 1 });
-  point(cv, 'pointermove', 200, 200, { buttons: 1 });
-  point(cv, 'pointerup', 200, 200);
-  assert.equal(roll.getView().velW, 184);
+  point(cv, 'pointerdown', VEL_WIDTH + 76, 150, { buttons: 1 });
+  point(cv, 'pointermove', VEL_WIDTH + 106, 151, { buttons: 1 });
+  point(cv, 'pointermove', VEL_WIDTH + 116, 200, { buttons: 1 });
+  point(cv, 'pointerup', VEL_WIDTH + 116, 200);
+  assert.equal(roll.getView().velW, VEL_WIDTH + 100);
   assert.ok(roll.getView().ppq < zoomBefore, 'both axes remain active throughout the drag');
   const saved = roll.getView();
-  point(cv, 'pointerdown', 200, 150, { buttons: 1 });
-  point(cv, 'pointermove', 220, 200, { buttons: 1 });
-  point(cv, 'pointercancel', 220, 200);
+  point(cv, 'pointerdown', VEL_WIDTH + 116, 150, { buttons: 1 });
+  point(cv, 'pointermove', VEL_WIDTH + 136, 200, { buttons: 1 });
+  point(cv, 'pointercancel', VEL_WIDTH + 136, 200);
   assert.deepEqual(roll.getView(), saved, 'cancel restores ruler zoom and resize');
-  point(cv, 'pointerdown', 200, 150, { buttons: 1 });
-  point(cv, 'pointermove', 240, 170, { buttons: 1 });
+  point(cv, 'pointerdown', VEL_WIDTH + 116, 150, { buttons: 1 });
+  point(cv, 'pointermove', VEL_WIDTH + 156, 170, { buttons: 1 });
   key(cv, 'Escape');
-  point(cv, 'pointerup', 240, 170);
+  point(cv, 'pointerup', VEL_WIDTH + 156, 170);
   assert.deepEqual(roll.getView(), saved, 'Escape restores ruler resize');
-  drag(cv, 200, 150, 200, -10000);
+  drag(cv, VEL_WIDTH + 116, 150, VEL_WIDTH + 116, -10000);
   assert.equal(roll.getView().ppq, 600, 'ruler zoom uses the existing maximum');
-  drag(cv, 200, 150, 200, 10000);
+  drag(cv, VEL_WIDTH + 116, 150, VEL_WIDTH + 116, 10000);
   assert.equal(roll.getView().ppq, 6, 'ruler zoom uses the existing minimum');
   assert.deepEqual(clip.notes, before);
 }
@@ -5525,8 +5530,9 @@ for (const width of [300, 480, 900, 1912]) {
     flush();
     // middles of the note bodies (a white key's head may sit off its column's middle)
     const centers = cv.drawing.filter(([op, , y]) => op === 'roundRect' && y < 376).map(([, x, , w]) => x + w / 2);
-    const kw = (width - ROLL_SB - ROLL_LEFT) / 128;
-    assert.deepEqual(centers, [ROLL_LEFT + kw / 2, ROLL_LEFT + 127.5 * kw]);
+    const left = Math.min(VEL_WIDTH, width / 2) + 24;
+    const kw = (width - ROLL_SB - left) / 128;
+    assert.deepEqual(centers, [left + kw / 2, left + 127.5 * kw]);
     roll.setView({ sx: 4000, kw: 40, sy: 0, ppq: 48 });
     flush();
     fire(cv, 'wheel', { clientX: 200, clientY: 150, deltaX: 100, deltaY: 0, deltaMode: 0 });
@@ -5598,7 +5604,7 @@ for (const notes of [
   clip.notes.push(note(60, 0, 1, 0.5));
   cv.drawing.length = 0;
   roll.redraw(); flush();
-  assert.ok(cv.drawing.some(([op, x, y]) => op === 'arc' && x === 42 && y === 128), 'velocity handle aligns with beat zero');
+  assert.ok(cv.drawing.some(([op, x, y]) => op === 'arc' && x === VEL_WIDTH / 2 && y === 128), 'velocity handle aligns with beat zero');
   assert.ok(cv.drawing.some(([op, x, y, , h]) => op === 'roundRect' && x === nx(60) - 7.5 && y > 128 && Math.abs(y + h - 176) < 1e-9), 'note body stays below the margin and ends on time');
   drag(cv, nx(59), 8, nx(61), 156, { shiftKey: true });
   key(cv, 'Delete');
