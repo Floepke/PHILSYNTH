@@ -25,7 +25,7 @@ import { capture, clamp } from './surface.js';
 import { registerShortcutMenu } from '../shortcuts.js';
 import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
-export const VEL_W = 84; // default width; the piano roll's ruler drags it wider (o.width())
+export const VEL_W = 84*2; // default width; the piano roll's ruler drags it wider (o.width())
 const PAD = 7;
 const HIT = POINT_HIT;
 const SELECT = '#607c69';
