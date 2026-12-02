@@ -1986,17 +1986,10 @@ engine.dsp.onPlayback = (state) => {
 };
 // live notes (computer keyboard, on-screen piano keys) go to the red MIDI module
 const firstLive = (rt) => [...rt.modules.values()].find((e) => takesLiveMidi(e.def)) ?? null;
-// A live module inside a Patch with Instances > 1 is played through that Patch's round robin
-// (like clip notes), so a held key keeps its instance and clip notes go to the others.
+// Only playing a Patch module itself uses its round robin. Playing modules inside it
+// auditions the visible instance directly, without entering any parent Patch's allocator.
 function viaInstances(e) {
   if (!e || modulePreview?.target === e) return e;
-  const level = path.findIndex((l) => l.patch.modules.get(e.id) === e);
-  if (level < 0) return e;
-  for (let j = 1; j <= level; j++) {
-    const owner = path[j - 1].patch.modules.get(path[j].id);
-    const inst = owner?.inst.liveTarget?.([...path.slice(j + 1, level + 1).map((l) => l.id), e.id]);
-    if (inst) return { def: e.def, inst };
-  }
   const inst = e.inst.liveTarget?.([]); // a Patch module played itself
   return inst ? { def: e.def, inst } : e;
 }

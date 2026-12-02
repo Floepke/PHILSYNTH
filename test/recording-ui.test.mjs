@@ -27,7 +27,7 @@ app.whenReady().then(async () => {
         const path = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
         if (path !== root && !path.startsWith(root + sep)) throw new Error('Invalid path');
         let body = path === root ? index : await readFile(path);
-        if (path === resolve(root, 'src/main.js')) body += '\nwindow.recordingTest = { engine, transport, seq, undoHistory };\n';
+        if (path === resolve(root, 'src/main.js')) body += '\nwindow.recordingTest = { engine, transport, seq, undoHistory, select, openPatch, goUpPatch };\n';
         const type = /\.(m?js)$/.test(path) ? 'text/javascript' : path.endsWith('.css') ? 'text/css'
           : path.endsWith('.wasm') ? 'application/wasm' : 'text/html';
         res.writeHead(200, { 'Content-Type': type });
@@ -173,6 +173,66 @@ app.whenReady().then(async () => {
     assert.ok(finalNote.length > 0);
     assert.ok(finalNote.start + finalNote.length > 1, 'held note continues past the original clip end');
     assert.ok(await run('window.recordingClip().length > 1'), 'recording extends the clip to contain the held note');
+    const routing = await run(`(async () => {
+      const { engine, select, openPatch, goUpPatch } = window.recordingTest;
+      const box = await engine.root.addModule('PATCH');
+      const inner = box.inst.patch;
+      const input = await inner.addModule('OSC');
+      const audition = await inner.addModule('OSC');
+      engine.root.setParam(box.id, 'inputModule', input.id);
+      engine.root.setParam(box.id, 'instances', 3);
+      await box.inst.sync();
+      const events = [];
+      [inner, ...box.inst.clones].forEach((rt, index) => {
+        for (const entry of [input, audition]) {
+          const inst = rt.modules.get(entry.id).inst;
+          const on = inst.noteOn.bind(inst), off = inst.noteOff.bind(inst);
+          const pitches = new Map();
+          inst.noteOn = (id, pitch, ...args) => {
+            pitches.set(id, pitch);
+            events.push(['on', index, entry.id, pitch]);
+            on(id, pitch, ...args);
+          };
+          inst.noteOff = (id) => {
+            events.push(['off', index, entry.id, pitches.get(id)]);
+            off(id);
+          };
+        }
+      });
+      select({ kind: 'module', entry: box });
+      window.testMidi(0x90, 48, 100);
+      window.testMidi(0x90, 50, 100);
+      const outside = events.splice(0);
+      openPatch(box);
+      select({ kind: 'module', entry: audition });
+      const badge = audition.el.classList.contains('midi-target');
+      window.testMidi(0x90, 64, 100);
+      window.testMidi(0x90, 65, 100);
+      for (const code of ['KeyQ', 'KeyW']) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }));
+        window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+      }
+      const inside = events.splice(0);
+      goUpPatch();
+      for (const pitch of [64, 65, 48, 50]) window.testMidi(0x80, pitch);
+      const releases = events.splice(0);
+      window.testMidi(0x90, 72, 100);
+      window.testMidi(0x80, 72);
+      return { input: input.id, audition: audition.id, badge, outside, inside, releases, returned: events };
+    })()`);
+    const { input, audition } = routing;
+    assert.equal(routing.badge, true);
+    assert.deepEqual(routing.outside, [['on', 0, input, 48], ['on', 1, input, 50]], 'outside notes use PATCH instances');
+    assert.deepEqual(routing.inside, [
+      ['on', 0, audition, 64], ['on', 0, audition, 65],
+      ['on', 0, audition, 60], ['off', 0, audition, 60],
+      ['on', 0, audition, 62], ['off', 0, audition, 62],
+    ], 'MIDI and computer keyboard play only the badged module in the visible instance');
+    assert.deepEqual(routing.releases, [
+      ['off', 0, audition, 64], ['off', 0, audition, 65],
+      ['off', 0, input, 48], ['off', 1, input, 50],
+    ], 'held notes release their original targets after navigating');
+    assert.deepEqual(routing.returned, [['on', 2, input, 72], ['off', 2, input, 72]], 'returning outside resumes the PATCH round robin');
     await run('window.recordingTest.engine.ctx.close()');
     console.log('MIDI recording UI tests passed (real AudioWorklet, mock MIDI controller)');
   } finally {
