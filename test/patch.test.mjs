@@ -1427,7 +1427,7 @@ const set = (e, x) => { hold(e, x); render(1); };
             { id: 0, type: 'OUTPUT', x: 0, y: 0, values: {} },
             { id: 1, type: 'LFO', x: 0, y: 0, values: { unit: MIDI_UNIT, freq: 3 } },
             { id: 2, type: 'DISTORTION', x: 0, y: 0, values: { frequency: 8000 } },
-            { id: 3, type: 'MULTIMIDI', x: 0, y: 0, values: { driftFreq: 4, velDriftFreq: 5 } },
+            { id: 3, type: 'MULTIMIDI', x: 0, y: 0, values: { drift: 0.25, driftFreq: 4, velDriftFreq: 5 } },
             { id: 4, type: 'ECHO', x: 0, y: 0, values: { cutoff: 2000 } },
             { id: 5, type: 'VIBRATO', x: 0, y: 0, values: { unit: 2 } },
         ],
@@ -1436,10 +1436,10 @@ const set = (e, x) => { hold(e, x); render(1); };
     const loaded = await PatchRuntime.create(engine, dsp.destination);
     await loaded.load(old);
     const val = (id, pid) => loaded.modules.get(id).values[pid];
-    assert.deepEqual([val(1, 'unit'), val(1, 'freq'), val(2, 'frequency'), val(3, 'driftFreq'), val(3, 'velDriftFreq'), val(4, 'cutoff'), val(5, 'unit')], [MIDI_UNIT, 3, 8000, 4, 5, 2000, 2]);
+    assert.deepEqual([val(1, 'unit'), val(1, 'freq'), val(2, 'frequency'), val(3, 'drift'), val(3, 'driftFreq'), val(3, 'velDriftFreq'), val(4, 'cutoff'), val(5, 'unit')], [MIDI_UNIT, 3, 8000, 0.25, 4, 5, 2000, 2]);
     const label = (id, pid) => loaded.modules.get(id).def.params.find((p) => p.id === pid).label;
-    assert.deepEqual([label(1, 'unit'), label(2, 'frequency'), label(3, 'driftFreq'), label(4, 'cutoff'), label(5, 'unit')],
-        ['Frequency Unit', 'Frequency', 'Drift Frequency', 'Filter Frequency', 'Frequency Unit']);
+    assert.deepEqual([label(1, 'unit'), label(2, 'frequency'), label(3, 'drift'), label(3, 'driftFreq'), label(4, 'cutoff'), label(5, 'unit')],
+        ['Frequency Unit', 'Frequency', 'Pitch Drift', 'Pitch Drift Frequency', 'Filter Frequency', 'Frequency Unit']);
     loaded.destroy();
     r.destroy();
 }
