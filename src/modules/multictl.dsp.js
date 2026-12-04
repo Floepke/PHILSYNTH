@@ -4,15 +4,15 @@
 import { Kernel } from '../dsp/kernel.js';
 
 export default class MultiCtlKernel extends Kernel {
-  static modulator = true;
-  static depthIds = /^r\d+(Min|Max)$/;
+    static modulator = true;
+    static depthIds = /^r\d+(Min|Max)$/;
 
-  constructor() {
-    super();
-    this.value = 0.5;
-  }
+    constructor() {
+        super();
+        this.value = 0.5;
+    }
 
-  param(id, v) {
-    if (id === 'value') this.value = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
-  }
+    param(id, v) {
+        if (id === 'value') this.value = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
+    }
 }

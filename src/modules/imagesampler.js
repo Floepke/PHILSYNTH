@@ -23,66 +23,66 @@ const amountText = (v) => (Math.abs(v) < 0.005 ? 'Off' : `${v > 0 ? '+' : '−'}
 // how much of each colour each speaker plays (+ as it is, − inverted); default red left, green
 // on both, blue right
 const colorParams = () => [
-  { id: 'redLeft', label: 'Red ± Left', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
-  { id: 'greenLeft', label: 'Green ± Left', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
-  { id: 'blueLeft', label: 'Blue ± Left', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
-  { id: 'redRight', label: 'Red ± Right', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
-  { id: 'greenRight', label: 'Green ± Right', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
-  { id: 'blueRight', label: 'Blue ± Right', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
+    { id: 'redLeft', label: 'Red ± Left', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
+    { id: 'greenLeft', label: 'Green ± Left', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
+    { id: 'blueLeft', label: 'Blue ± Left', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
+    { id: 'redRight', label: 'Red ± Right', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
+    { id: 'greenRight', label: 'Green ± Right', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
+    { id: 'blueRight', label: 'Blue ± Right', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
 ];
 
 export const imageState = (s) => ({ imageId: typeof s?.imageId === 'string' ? s.imageId : null, name: String(s?.name ?? '') });
 
 export default {
-  type: 'IMAGESAMPLER',
-  color: '#46c9c9',
-  label: 'Image Sampler (poly synth)',
-  acceptsMidi: true,
-  hasInput: false,
-  hasOutput: true,
-  params: [
-    { id: 'polyphony', label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
-    { id: 'scanType', label: 'Scanner Type', min: 0, max: SCAN_TYPES.length - 1, default: 0, step: 1, options: SCAN_TYPES },
-    { id: 'x', label: 'X', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
-    { id: 'y', label: 'Y', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
-    { id: 'length', label: 'Length', min: 0, max: 100, default: 100, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) <= SCAN.PROPELLOR },
-    // per scanner type (below the shared ones)
-    { id: 'rotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => (v.scanType | 0) === SCAN.LINE },
-    { id: 'speed', label: 'Propellor Speed', min: -20, max: 20, default: 0.5, step: 0.01, format: (v) => `${v > 0 ? '+' : ''}${+v.toFixed(2)} turns/s`, visible: (v) => (v.scanType | 0) === SCAN.PROPELLOR },
-    // Oval and Rectangle
-    { id: 'ovalWidth', label: 'Width', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
-    { id: 'ovalHeight', label: 'Height', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
-    { id: 'ovalRotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => sized(v.scanType | 0) },
-    // Triangle corners
-    ...TRI.map((id, i) => ({ id, label: `${i % 2 ? 'Y' : 'X'}${(i >> 1) + 1}`, min: 0, max: 100, default: TRI_DEFAULT[i], step: 0.01, format: percent, visible: (v) => (v.scanType | 0) === SCAN.TRIANGLE })),
-    // points read along the scanner per cycle (the waveform is the lines between them)
-    { id: 'resolution', label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
-    ...colorParams(),
-    { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.01, step: 0.001 },
-    { id: 'decay', label: 'Decay (s)', min: 0.001, max: 10, default: 0.2, step: 0.001 },
-    { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 1, step: 0.01 },
-    { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.3, step: 0.001 },
-    ...curveParams(),
-    { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
-  ],
-  linked: linkDecayRelease,
-  defaultState: () => imageState(null),
-  normalizeState: imageState,
-  view: (entry, api) => createImageView(entry, api),
-  create(_ctx, _def, host) {
-    const node = host.dsp.create('imagesampler'); // DSP: imagesampler.dsp.js
-    const send = (m) => node.send(m);
-    const feed = host.dsp.controlOnly ? null : sampleFeeder((s) => send(s?.kind === 'image'
-      ? { type: 'image', width: s.width, height: s.height, rgb: s.rgb }
-      : { type: 'image', width: 0, height: 0, rgb: null }));
-    const midi = noteMessages(send, host.dsp);
-    return {
-      node,
-      input: null,
-      setParam: (id, value) => send({ type: 'param', id, value }),
-      setState: (st) => feed?.set(st?.imageId ?? stockImageId()),
-      ...midi,
-      destroy: () => { midi.destroyNotes(); feed?.destroy(); node.destroy(); },
-    };
-  },
+    type: 'IMAGESAMPLER',
+    color: '#46c9c9',
+    label: 'Image Sampler (poly synth)',
+    acceptsMidi: true,
+    hasInput: false,
+    hasOutput: true,
+    params: [
+        { id: 'polyphony', label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
+        { id: 'scanType', label: 'Scanner Type', min: 0, max: SCAN_TYPES.length - 1, default: 0, step: 1, options: SCAN_TYPES },
+        { id: 'x', label: 'X', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
+        { id: 'y', label: 'Y', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
+        { id: 'length', label: 'Length', min: 0, max: 100, default: 100, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) <= SCAN.PROPELLOR },
+        // per scanner type (below the shared ones)
+        { id: 'rotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => (v.scanType | 0) === SCAN.LINE },
+        { id: 'speed', label: 'Propellor Speed', min: -20, max: 20, default: 0.5, step: 0.01, format: (v) => `${v > 0 ? '+' : ''}${+v.toFixed(2)} turns/s`, visible: (v) => (v.scanType | 0) === SCAN.PROPELLOR },
+        // Oval and Rectangle
+        { id: 'ovalWidth', label: 'Width', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
+        { id: 'ovalHeight', label: 'Height', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
+        { id: 'ovalRotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => sized(v.scanType | 0) },
+        // Triangle corners
+        ...TRI.map((id, i) => ({ id, label: `${i % 2 ? 'Y' : 'X'}${(i >> 1) + 1}`, min: 0, max: 100, default: TRI_DEFAULT[i], step: 0.01, format: percent, visible: (v) => (v.scanType | 0) === SCAN.TRIANGLE })),
+        // points read along the scanner per cycle (the waveform is the lines between them)
+        { id: 'resolution', label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
+        ...colorParams(),
+        { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.01, step: 0.001 },
+        { id: 'decay', label: 'Decay (s)', min: 0.001, max: 10, default: 0.2, step: 0.001 },
+        { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 1, step: 0.01 },
+        { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.3, step: 0.001 },
+        ...curveParams(),
+        { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+    ],
+    linked: linkDecayRelease,
+    defaultState: () => imageState(null),
+    normalizeState: imageState,
+    view: (entry, api) => createImageView(entry, api),
+    create(_ctx, _def, host) {
+        const node = host.dsp.create('imagesampler'); // DSP: imagesampler.dsp.js
+        const send = (m) => node.send(m);
+        const feed = host.dsp.controlOnly ? null : sampleFeeder((s) => send(s?.kind === 'image'
+            ? { type: 'image', width: s.width, height: s.height, rgb: s.rgb }
+            : { type: 'image', width: 0, height: 0, rgb: null }));
+        const midi = noteMessages(send, host.dsp);
+        return {
+            node,
+            input: null,
+            setParam: (id, value) => send({ type: 'param', id, value }),
+            setState: (st) => feed?.set(st?.imageId ?? stockImageId()),
+            ...midi,
+            destroy: () => { midi.destroyNotes(); feed?.destroy(); node.destroy(); },
+        };
+    },
 };

@@ -17,9 +17,9 @@ await mkdir(resolve(assets, 'node_modules'), { recursive: true });
 await cp(resolve(root, 'node_modules/wasm-media-encoders'), resolve(assets, 'node_modules/wasm-media-encoders'), { recursive: true });
 await cp(resolve(root, 'node_modules/mediabunny'), resolve(assets, 'node_modules/mediabunny'), { recursive: true });
 const html = (await readFile(resolve(root, 'index.html'), 'utf8'))
-  .replaceAll('href="src/', `href="${prefix}src/`)
-  .replace('href="style.css"', `href="${prefix}style.css"`)
-  .replace('src="src/main.js"', `src="${prefix}src/main.js"`);
+    .replaceAll('href="src/', `href="${prefix}src/`)
+    .replace('href="style.css"', `href="${prefix}style.css"`)
+    .replace('src="src/main.js"', `src="${prefix}src/main.js"`);
 await writeFile(resolve(destination, 'index.html'), html);
 // at the site root so its scope covers index.html (cross-origin isolation for the PATCH workers)
 await cp(resolve(root, 'coi-sw.js'), resolve(destination, 'coi-sw.js'));

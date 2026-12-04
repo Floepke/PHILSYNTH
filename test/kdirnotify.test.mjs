@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { kdirNotifyArgs, notifyFolderChanged } from '../electron/kdirnotify.mjs';
 
 assert.deepEqual(kdirNotifyArgs('/home/me/My Music'),
-  ['--session', '--type=signal', '/', 'org.kde.KDirNotify.FilesAdded', 'string:file:///home/me/My%20Music']);
+    ['--session', '--type=signal', '/', 'org.kde.KDirNotify.FilesAdded', 'string:file:///home/me/My%20Music']);
 
 const calls = [];
 const run = (cmd, args, opts, cb) => { calls.push([cmd, args.at(-1)]); cb(null); };

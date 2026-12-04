@@ -4,11 +4,11 @@ import { createHistory } from '../src/history.js';
 let state = { clips: [], modules: [] };
 const restored = [];
 const history = createHistory({
-  capture: () => structuredClone(state),
-  restore: async (snapshot) => {
-    state = snapshot;
-    restored.push(structuredClone(snapshot));
-  },
+    capture: () => structuredClone(state),
+    restore: async (snapshot) => {
+        state = snapshot;
+        restored.push(structuredClone(snapshot));
+    },
 });
 
 history.reset();
@@ -32,8 +32,8 @@ history.flush();
 assert.equal(await history.travel(1), false, 'a new edit clears the redo branch');
 
 await history.suspend(async () => {
-  state.modules.push('loaded module');
-  history.record();
+    state.modules.push('loaded module');
+    history.record();
 });
 assert.equal(await history.travel(-1), true);
 assert.deepEqual(state.modules, []);
@@ -55,9 +55,9 @@ assert.equal(await history.travel(-1), false);
 // only a change in the key makes a step: a modulated value moving between edits does not
 let song = { notes: [], lfo: 0 };
 const keyed = createHistory({
-  capture: () => structuredClone(song),
-  restore: async (snapshot) => { song = snapshot; },
-  key: ({ notes }) => JSON.stringify(notes),
+    capture: () => structuredClone(song),
+    restore: async (snapshot) => { song = snapshot; },
+    key: ({ notes }) => JSON.stringify(notes),
 });
 keyed.reset();
 song.notes.push('note');

@@ -11,10 +11,10 @@ const { emptySong, addClip, addAutoClip, normalizeSong, setRestart, setSig } = a
 const { paramsOf, fromNorm } = await import('../src/params.js');
 
 const engine = {
-  ctx: { currentTime: 0 },
-  dsp,
-  song: emptySong(),
-  createPatch(sink) { return PatchRuntime.create(this, sink); },
+    ctx: { currentTime: 0 },
+    dsp,
+    song: emptySong(),
+    createPatch(sink) { return PatchRuntime.create(this, sink); },
 };
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
@@ -76,14 +76,14 @@ mainOsc.inst.noteOff = () => {};
 let now = 0;
 let scope = [];
 const t = new Transport({
-  getScope: () => scope,
-  getSong: (ids) => (ids.length ? inner.song : engine.song),
-  getBpm: (ids) => (ids.length ? inner.bpm : root.bpm),
-  getTarget: () => null,
-  getLayers: (ids) => songLayers(root, engine.song, ids, { nested: false }),
-  pitchOffset: (ids) => (ids.length ? inner : root).pitchOffset,
-  now: () => now,
-  ticker: () => ({ start() {}, stop() {} }),
+    getScope: () => scope,
+    getSong: (ids) => (ids.length ? inner.song : engine.song),
+    getBpm: (ids) => (ids.length ? inner.bpm : root.bpm),
+    getTarget: () => null,
+    getLayers: (ids) => songLayers(root, engine.song, ids, { nested: false }),
+    pitchOffset: (ids) => (ids.length ? inner : root).pitchOffset,
+    now: () => now,
+    ticker: () => ({ start() {}, stop() {} }),
 });
 // main-level play: the inner TimeLine is a sketch inside the Patch, not part of the main song
 assert.equal(t.play(), false, 'main song empty: nothing to play (inner clips do not count)');

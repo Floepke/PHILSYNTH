@@ -29,7 +29,7 @@ export const useAudioNoteIds = () => { lastId = Math.min(0, lastId); noteIdStep 
 let midiTrace = null;
 export const captureMidiTrace = () => midiTrace;
 export function withMidiTrace(trace, send) {
-  const previous = midiTrace;
-  midiTrace = trace;
-  try { return send(); } finally { midiTrace = previous; }
+    const previous = midiTrace;
+    midiTrace = trace;
+    try { return send(); } finally { midiTrace = previous; }
 }

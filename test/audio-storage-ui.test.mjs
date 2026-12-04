@@ -238,110 +238,110 @@ const worker = `
 `;
 
 app.whenReady().then(async () => {
-  let server, win;
-  try {
-    server = http.createServer(async (req, res) => {
-      try {
-        const path = new URL(req.url, 'http://localhost').pathname;
-        const source = resolve(root, `.${path}`);
-        const allowed = source.startsWith(resolve(root, 'src') + sep) ||
-          ['/style.css', '/node_modules/mediabunny/dist/bundles/mediabunny.mjs', '/node_modules/wasm-media-encoders/dist/esnext/index.mjs'].includes(path);
-        let body = path === '/' ? '<!doctype html><title>Recording storage test</title>'
-          : path === '/app' ? await readFile(resolve(root, 'index.html'))
-          : path === '/worker.js' ? worker
-          : allowed ? await readFile(source) : null;
-        if (body === null) { res.writeHead(404); res.end(); return; }
-        if (path === '/src/main.js') body = `${body}\nwindow.audioTest = { engine, transport, seq };\n`;
-        const type = path === '/' || path === '/app' ? 'text/html' : path.endsWith('.css') ? 'text/css'
-          : path.endsWith('.wasm') ? 'application/wasm' : path.endsWith('.png') ? 'image/png' : 'text/javascript';
-        res.writeHead(200, {
-          'Content-Type': type,
-          'Cross-Origin-Opener-Policy': 'same-origin',
-          'Cross-Origin-Embedder-Policy': 'require-corp',
+    let server, win;
+    try {
+        server = http.createServer(async (req, res) => {
+            try {
+                const path = new URL(req.url, 'http://localhost').pathname;
+                const source = resolve(root, `.${path}`);
+                const allowed = source.startsWith(resolve(root, 'src') + sep) ||
+                    ['/style.css', '/node_modules/mediabunny/dist/bundles/mediabunny.mjs', '/node_modules/wasm-media-encoders/dist/esnext/index.mjs'].includes(path);
+                let body = path === '/' ? '<!doctype html><title>Recording storage test</title>'
+                    : path === '/app' ? await readFile(resolve(root, 'index.html'))
+                    : path === '/worker.js' ? worker
+                    : allowed ? await readFile(source) : null;
+                if (body === null) { res.writeHead(404); res.end(); return; }
+                if (path === '/src/main.js') body = `${body}\nwindow.audioTest = { engine, transport, seq };\n`;
+                const type = path === '/' || path === '/app' ? 'text/html' : path.endsWith('.css') ? 'text/css'
+                    : path.endsWith('.wasm') ? 'application/wasm' : path.endsWith('.png') ? 'image/png' : 'text/javascript';
+                res.writeHead(200, {
+                    'Content-Type': type,
+                    'Cross-Origin-Opener-Policy': 'same-origin',
+                    'Cross-Origin-Embedder-Policy': 'require-corp',
+                });
+                res.end(body);
+            } catch (error) {
+                res.writeHead(500);
+                res.end(error.message);
+            }
         });
-        res.end(body);
-      } catch (error) {
-        res.writeHead(500);
-        res.end(error.message);
-      }
-    });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    win = new BrowserWindow({ show: false, webPreferences: { partition: 'audio-storage-test' } });
-    await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
-    const result = await win.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+        await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+        win = new BrowserWindow({ show: false, webPreferences: { partition: 'audio-storage-test' } });
+        await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
+        const result = await win.webContents.executeJavaScript(`new Promise((resolve, reject) => {
       const worker = new Worker('/worker.js', { type: 'module' });
       const timer = setTimeout(() => { worker.terminate(); reject(new Error('Storage worker timed out')); }, 10000);
       worker.onmessage = ({ data }) => { clearTimeout(timer); worker.terminate(); resolve(data); };
       worker.onerror = (error) => { clearTimeout(timer); worker.terminate(); reject(new Error(error.message)); };
       worker.postMessage(null);
     })`);
-    assert.ok(!result.error, result.error);
-    assert.deepEqual(result.recovered, { sampleRate: 48000, channels: 2, frames: 3 });
-    assert.deepEqual({ sampleRate: result.imported.sampleRate, channels: result.imported.channels, frames: result.imported.frames }, result.recovered);
-    assert.deepEqual(result.importedBytes, result.originalBytes);
-    assert.deepEqual(result.wavImportBytes, result.originalBytes, '24-bit WAV imports preserve samples exactly');
-    assert.ok(Math.abs(result.pcm16Peaks[0][0] + 1) < 2e-7);
-    assert.ok(Math.abs(result.pcm16Peaks[1][0] - 32767 / 32768) < 2e-7);
-    assert.match(result.truncatedError, /Truncated WAV/);
-    assert.deepEqual({ sampleRate: result.aiffImport.sampleRate, channels: result.aiffImport.channels, frames: result.aiffImport.frames }, { sampleRate: 44100, channels: 1, frames: 3 });
-    assert.ok(Math.abs(result.aiffPeaks[0] + 1) < 2e-7);
-    assert.ok(Math.abs(result.aiffPeaks[2] - 0.5) < 2e-7);
-    assert.equal(result.aiffBytes.length, 54);
-    assert.equal(result.aiffBytes[53], 0);
-    assert.equal(result.aiffEdited.frames, 3);
-    assert.equal(result.aiffRecovered.frames, 3);
-    assert.ok(Math.abs(result.cached[0] + 1) < 2e-7);
-    assert.ok(Math.abs(result.cached[1] - 0.5) < 2e-7);
-    assert.equal(result.cached[2], result.cached[0], 'mono playback is duplicated to stereo');
-    assert.ok(result.missingPageError, 'missing recordings fail explicitly');
-    assert.equal(result.compressed.sampleRate, 48000);
-    assert.equal(result.compressed.channels, 2);
-    assert.ok(result.compressed.frames >= 48000);
-    assert.ok(result.compressedPeaks[0] < -0.3 && result.compressedPeaks[1] > 0.3);
-    assert.match(result.importError, /Corrupt project archive entry/);
-    assert.match(result.formatError, /Invalid recording WAV header/);
-    assert.deepEqual(result.afterImport, result.beforeImport, 'failed imports remove partial files');
-    assert.equal(result.projectRoundTrip.version, 3);
-    assert.equal(result.projectRoundTrip.count, 1, 'linked clips save one recording');
-    assert.equal(result.projectRoundTrip.ids[0], result.projectRoundTrip.ids[1]);
-    assert.deepEqual(result.projectRoundTrip.bytes, result.originalBytes);
-    assert.deepEqual(result.moduleRoundTrip.paths, ['module.json', 'media/audioFiles/1.wav']);
-    assert.equal(result.moduleRoundTrip.count, 1);
-    assert.equal(result.moduleRoundTrip.ids[0], result.moduleRoundTrip.ids[1]);
-    assert.deepEqual(result.moduleRoundTrip.bytes, result.originalBytes);
-    assert.match(result.moduleError, /does not match/);
-    assert.deepEqual(result.afterBrokenModule, result.beforeBrokenModule, 'failed module loads discard imported recordings');
-    assert.match(result.mismatchError, /does not match/);
-    assert.deepEqual(result.afterBrokenProject, result.beforeBrokenProject, 'failed project loads discard imported recordings');
-    assert.equal(result.nativeClosed, true);
-    assert.deepEqual(result.archiveManifest.audioFiles, { [result.id]: { path: 'media/audioFiles/1.wav' } });
-    assert.equal('recordings' in result.archiveManifest, false);
-    assert.deepEqual(result.stagedPaths, ['project.json', 'media/audioFiles/1.wav']);
-    assert.equal(result.fsaResult.version, 3);
-    assert.equal(result.fsaResult.ids[0], result.fsaResult.ids[1]);
-    assert.equal(result.size, 62);
-    assert.equal(Buffer.from(result.wav).subarray(0, 4).toString(), 'RIFF');
-    assert.equal(Buffer.from(result.wav).subarray(8, 12).toString(), 'WAVE');
-    assert.equal(result.listed, true);
-    for (const [actual, expected] of [
-      [result.peaks[0], [-1, -1, 0.5, 0.5, 0.25, 0.25]],
-      [result.peaks[1], [1, 1, -0.5, -0.5, -0.25, -0.25]],
-    ]) expected.forEach((value, i) => assert.ok(Math.abs(actual[i] - value) < 2e-7));
-    assert.notEqual(result.edited.id, result.id);
-    assert.deepEqual(result.originalPeaks, result.peaks, 'editing leaves the original asset unchanged');
-    assert.deepEqual(result.editedPeaks[0], result.peaks[0], 'editing one channel preserves the other');
-    for (const [i, value] of [0, 0, -1, -1, 1, 1].entries()) {
-      assert.ok(Math.abs(result.editedPeaks[1][i] - value) < 2e-7);
-    }
-    assert.equal(result.result.type, 'complete', result.result.message);
-    assert.equal(result.result.frames, 128);
-    assert.ok(Math.abs(result.recorded[0][0] - 0.5) < 2e-7);
-    assert.ok(Math.abs(result.recorded[1][0] + 0.5) < 2e-7);
-    assert.equal(result.overrun.type, 'error');
-    assert.match(result.overrun.message, /could not keep up/);
-    assert.equal(result.overrun.frames, 3);
-    assert.equal(result.partialSize, 44 + 3 * 3 + 1);
-    const client = await win.webContents.executeJavaScript(`(async () => {
+        assert.ok(!result.error, result.error);
+        assert.deepEqual(result.recovered, { sampleRate: 48000, channels: 2, frames: 3 });
+        assert.deepEqual({ sampleRate: result.imported.sampleRate, channels: result.imported.channels, frames: result.imported.frames }, result.recovered);
+        assert.deepEqual(result.importedBytes, result.originalBytes);
+        assert.deepEqual(result.wavImportBytes, result.originalBytes, '24-bit WAV imports preserve samples exactly');
+        assert.ok(Math.abs(result.pcm16Peaks[0][0] + 1) < 2e-7);
+        assert.ok(Math.abs(result.pcm16Peaks[1][0] - 32767 / 32768) < 2e-7);
+        assert.match(result.truncatedError, /Truncated WAV/);
+        assert.deepEqual({ sampleRate: result.aiffImport.sampleRate, channels: result.aiffImport.channels, frames: result.aiffImport.frames }, { sampleRate: 44100, channels: 1, frames: 3 });
+        assert.ok(Math.abs(result.aiffPeaks[0] + 1) < 2e-7);
+        assert.ok(Math.abs(result.aiffPeaks[2] - 0.5) < 2e-7);
+        assert.equal(result.aiffBytes.length, 54);
+        assert.equal(result.aiffBytes[53], 0);
+        assert.equal(result.aiffEdited.frames, 3);
+        assert.equal(result.aiffRecovered.frames, 3);
+        assert.ok(Math.abs(result.cached[0] + 1) < 2e-7);
+        assert.ok(Math.abs(result.cached[1] - 0.5) < 2e-7);
+        assert.equal(result.cached[2], result.cached[0], 'mono playback is duplicated to stereo');
+        assert.ok(result.missingPageError, 'missing recordings fail explicitly');
+        assert.equal(result.compressed.sampleRate, 48000);
+        assert.equal(result.compressed.channels, 2);
+        assert.ok(result.compressed.frames >= 48000);
+        assert.ok(result.compressedPeaks[0] < -0.3 && result.compressedPeaks[1] > 0.3);
+        assert.match(result.importError, /Corrupt project archive entry/);
+        assert.match(result.formatError, /Invalid recording WAV header/);
+        assert.deepEqual(result.afterImport, result.beforeImport, 'failed imports remove partial files');
+        assert.equal(result.projectRoundTrip.version, 3);
+        assert.equal(result.projectRoundTrip.count, 1, 'linked clips save one recording');
+        assert.equal(result.projectRoundTrip.ids[0], result.projectRoundTrip.ids[1]);
+        assert.deepEqual(result.projectRoundTrip.bytes, result.originalBytes);
+        assert.deepEqual(result.moduleRoundTrip.paths, ['module.json', 'media/audioFiles/1.wav']);
+        assert.equal(result.moduleRoundTrip.count, 1);
+        assert.equal(result.moduleRoundTrip.ids[0], result.moduleRoundTrip.ids[1]);
+        assert.deepEqual(result.moduleRoundTrip.bytes, result.originalBytes);
+        assert.match(result.moduleError, /does not match/);
+        assert.deepEqual(result.afterBrokenModule, result.beforeBrokenModule, 'failed module loads discard imported recordings');
+        assert.match(result.mismatchError, /does not match/);
+        assert.deepEqual(result.afterBrokenProject, result.beforeBrokenProject, 'failed project loads discard imported recordings');
+        assert.equal(result.nativeClosed, true);
+        assert.deepEqual(result.archiveManifest.audioFiles, { [result.id]: { path: 'media/audioFiles/1.wav' } });
+        assert.equal('recordings' in result.archiveManifest, false);
+        assert.deepEqual(result.stagedPaths, ['project.json', 'media/audioFiles/1.wav']);
+        assert.equal(result.fsaResult.version, 3);
+        assert.equal(result.fsaResult.ids[0], result.fsaResult.ids[1]);
+        assert.equal(result.size, 62);
+        assert.equal(Buffer.from(result.wav).subarray(0, 4).toString(), 'RIFF');
+        assert.equal(Buffer.from(result.wav).subarray(8, 12).toString(), 'WAVE');
+        assert.equal(result.listed, true);
+        for (const [actual, expected] of [
+            [result.peaks[0], [-1, -1, 0.5, 0.5, 0.25, 0.25]],
+            [result.peaks[1], [1, 1, -0.5, -0.5, -0.25, -0.25]],
+        ]) expected.forEach((value, i) => assert.ok(Math.abs(actual[i] - value) < 2e-7));
+        assert.notEqual(result.edited.id, result.id);
+        assert.deepEqual(result.originalPeaks, result.peaks, 'editing leaves the original asset unchanged');
+        assert.deepEqual(result.editedPeaks[0], result.peaks[0], 'editing one channel preserves the other');
+        for (const [i, value] of [0, 0, -1, -1, 1, 1].entries()) {
+            assert.ok(Math.abs(result.editedPeaks[1][i] - value) < 2e-7);
+        }
+        assert.equal(result.result.type, 'complete', result.result.message);
+        assert.equal(result.result.frames, 128);
+        assert.ok(Math.abs(result.recorded[0][0] - 0.5) < 2e-7);
+        assert.ok(Math.abs(result.recorded[1][0] + 0.5) < 2e-7);
+        assert.equal(result.overrun.type, 'error');
+        assert.match(result.overrun.message, /could not keep up/);
+        assert.equal(result.overrun.frames, 3);
+        assert.equal(result.partialSize, 44 + 3 * 3 + 1);
+        const client = await win.webContents.executeJavaScript(`(async () => {
       const { AudioAssets } = await import('/src/audioeditor/assets.js');
       const errors = [];
       const assets = new AudioAssets({ onError: error => errors.push(error.message) });
@@ -354,12 +354,12 @@ app.whenReady().then(async () => {
         return { peaks: Array.from(peaks[0]), size: file.size, imported, invalid, errors };
       } finally { assets.close(); }
     })()`);
-    assert.deepEqual(client.peaks, result.peaks[0]);
-    assert.equal(client.size, result.size);
-    assert.equal(client.imported.frames, 3);
-    assert.match(client.invalid, /Invalid recording ID/);
-    assert.deepEqual(client.errors, []);
-    const zoomVisibility = await win.webContents.executeJavaScript(`(async () => {
+        assert.deepEqual(client.peaks, result.peaks[0]);
+        assert.equal(client.size, result.size);
+        assert.equal(client.imported.frames, 3);
+        assert.match(client.invalid, /Invalid recording ID/);
+        assert.deepEqual(client.errors, []);
+        const zoomVisibility = await win.webContents.executeJavaScript(`(async () => {
       const { createAudioEditor } = await import('/src/audioeditor/editor.js');
       const { emptySong } = await import('/src/song.js');
       const host = document.createElement('div');
@@ -390,11 +390,11 @@ app.whenReady().then(async () => {
         return { levels, errors };
       } finally { host.remove(); }
     })()`);
-    assert.deepEqual(zoomVisibility.errors, []);
-    for (const { spacing, bright } of zoomVisibility.levels) {
-      assert.ok(bright > 0, `real canvas retains visible audio at ${spacing} pixels per sample`);
-    }
-    const live = await win.webContents.executeJavaScript(`(async () => {
+        assert.deepEqual(zoomVisibility.errors, []);
+        for (const { spacing, bright } of zoomVisibility.levels) {
+            assert.ok(bright > 0, `real canvas retains visible audio at ${spacing} pixels per sample`);
+        }
+        const live = await win.webContents.executeJavaScript(`(async () => {
       const { Engine } = await import('/src/engine.js');
       const { AudioTransport } = await import('/src/audiotransport.js');
       const { addAudioClip } = await import('/src/song.js');
@@ -465,27 +465,27 @@ app.whenReady().then(async () => {
         return { peak, errors, exportPeak: rendered.peak, takes: takes.map(clip => ({ y: clip.y, audio: clip.audio })), takePeak, rate: engine.ctx.sampleRate };
       } finally { engine.root?.destroy(); await engine.ctx?.close(); }
     })()`);
-    assert.deepEqual(live.errors, []);
-    assert.ok(live.peak > 0.1, 'disk-backed clip plays through the actual audio worklet');
-    assert.ok(live.exportPeak > 0.1, 'offline export includes the disk-backed clip');
-    assert.equal(live.takes.length, 2, 'two recorders create independent takes');
-    assert.deepEqual(live.takes.map(take => take.y).sort((a, b) => a - b), [34, 68]);
-    const firstTake = live.takes.find(take => take.y === 34);
-    const secondTake = live.takes.find(take => take.y === 68);
-    assert.ok(Math.abs(firstTake.audio.frames - live.rate / 8) <= 2, 'recording stops exactly at the clip boundary');
-    assert.ok(secondTake.audio.frames > firstTake.audio.frames, 'other lanes keep recording');
-    assert.ok(live.takePeak.some(value => Math.abs(value) > 0.001), 'the fake microphone reaches the recorded file');
-    await win.loadURL(`http://127.0.0.1:${server.address().port}/app?dsp=js`);
-    const run = code => win.webContents.executeJavaScript(code);
-    const waitFor = async (condition, label) => {
-      const deadline = Date.now() + 10000;
-      while (!(await run(condition))) {
-        if (Date.now() > deadline) throw new Error(`Timed out: ${label}`);
-        await new Promise(resolve => setTimeout(resolve, 10));
-      }
-    };
-    await waitFor('!!window.audioTest', 'application initialized');
-    await run(`(async () => {
+        assert.deepEqual(live.errors, []);
+        assert.ok(live.peak > 0.1, 'disk-backed clip plays through the actual audio worklet');
+        assert.ok(live.exportPeak > 0.1, 'offline export includes the disk-backed clip');
+        assert.equal(live.takes.length, 2, 'two recorders create independent takes');
+        assert.deepEqual(live.takes.map(take => take.y).sort((a, b) => a - b), [34, 68]);
+        const firstTake = live.takes.find(take => take.y === 34);
+        const secondTake = live.takes.find(take => take.y === 68);
+        assert.ok(Math.abs(firstTake.audio.frames - live.rate / 8) <= 2, 'recording stops exactly at the clip boundary');
+        assert.ok(secondTake.audio.frames > firstTake.audio.frames, 'other lanes keep recording');
+        assert.ok(live.takePeak.some(value => Math.abs(value) > 0.001), 'the fake microphone reaches the recorded file');
+        await win.loadURL(`http://127.0.0.1:${server.address().port}/app?dsp=js`);
+        const run = code => win.webContents.executeJavaScript(code);
+        const waitFor = async (condition, label) => {
+            const deadline = Date.now() + 10000;
+            while (!(await run(condition))) {
+                if (Date.now() > deadline) throw new Error(`Timed out: ${label}`);
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+        };
+        await waitFor('!!window.audioTest', 'application initialized');
+        await run(`(async () => {
       const { engine, seq } = window.audioTest;
       const { emptySong } = await import('/src/song.js');
       engine.song = emptySong();
@@ -498,24 +498,24 @@ app.whenReady().then(async () => {
       seq.reload();
       await engine.ctx.resume();
     })()`);
-    await waitFor(`window.audioTest.engine.mics.status === 'ok'`, 'microphone connected');
-    await run(`document.getElementById('seq-record').click()`);
-    assert.equal(await run(`document.getElementById('seq-record').getAttribute('aria-pressed')`), 'true');
-    await run(`document.getElementById('seq-play').click()`);
-    await waitFor('window.audioTest.transport.playing && window.audioTest.transport.elapsed > 0.2', 'audio recording started');
-    await run(`document.getElementById('seq-stop').click()`);
-    await waitFor(`window.audioTest.engine.song.clips.some(c => c.kind === 'audio')`, 'recorded clip committed');
-    const uiTake = await run(`window.audioTest.engine.song.clips.find(c => c.kind === 'audio')`);
-    assert.equal(uiTake.y, 34, 'the record button commits to the configured lane');
-    assert.ok(uiTake.audio.frames > 0);
-    assert.equal(await run('window.audioTest.seq.recordArmed()'), false, 'stop disarms audio recording');
-    console.log('Audio storage worker test passed');
-  } catch (error) {
-    console.error(error);
-    process.exitCode = 1;
-  } finally {
-    win?.destroy();
-    server?.close();
-    app.exit(process.exitCode || 0);
-  }
+        await waitFor(`window.audioTest.engine.mics.status === 'ok'`, 'microphone connected');
+        await run(`document.getElementById('seq-record').click()`);
+        assert.equal(await run(`document.getElementById('seq-record').getAttribute('aria-pressed')`), 'true');
+        await run(`document.getElementById('seq-play').click()`);
+        await waitFor('window.audioTest.transport.playing && window.audioTest.transport.elapsed > 0.2', 'audio recording started');
+        await run(`document.getElementById('seq-stop').click()`);
+        await waitFor(`window.audioTest.engine.song.clips.some(c => c.kind === 'audio')`, 'recorded clip committed');
+        const uiTake = await run(`window.audioTest.engine.song.clips.find(c => c.kind === 'audio')`);
+        assert.equal(uiTake.y, 34, 'the record button commits to the configured lane');
+        assert.ok(uiTake.audio.frames > 0);
+        assert.equal(await run('window.audioTest.seq.recordArmed()'), false, 'stop disarms audio recording');
+        console.log('Audio storage worker test passed');
+    } catch (error) {
+        console.error(error);
+        process.exitCode = 1;
+    } finally {
+        win?.destroy();
+        server?.close();
+        app.exit(process.exitCode || 0);
+    }
 });

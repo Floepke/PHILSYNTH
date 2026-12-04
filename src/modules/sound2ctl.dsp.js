@@ -11,44 +11,44 @@ export const RATE_MAX = 48000;
 const BLOCK = 128;
 
 export default class Sound2CtlKernel extends Kernel {
-  static modulator = true;
-  static audioInput = true;
+    static modulator = true;
+    static audioInput = true;
 
-  constructor() {
-    super();
-    this.value = 0.5;
-    this.rate = RATE_MAX;
-    this.smooth = 0;
-    this.phase = 1; // the first sample takes a target right away
-    this.target = 0.5;
-    this.step = 0; // glide per block towards target
-    this.left = 0; // blocks until the glide arrives (0 = there)
-  }
-
-  param(id, v) {
-    if (id === 'rate') this.rate = Math.max(1e-3, +v || 0);
-    else if (id === 'smooth') this.smooth = Math.min(100, Math.max(0, +v || 0));
-  }
-
-  process(inputs) {
-    const [left, right = left] = inputs[0];
-    const inc = this.rate / sampleRate;
-    let at = -1; // index of the last tick in this block
-    let phase = this.phase;
-    for (let i = 0; i < BLOCK; i++) {
-      if (phase >= 1) { phase -= Math.floor(phase); at = i; }
-      phase += inc;
+    constructor() {
+        super();
+        this.value = 0.5;
+        this.rate = RATE_MAX;
+        this.smooth = 0;
+        this.phase = 1; // the first sample takes a target right away
+        this.target = 0.5;
+        this.step = 0; // glide per block towards target
+        this.left = 0; // blocks until the glide arrives (0 = there)
     }
-    this.phase = phase;
-    if (at >= 0) {
-      const voltage = left?.length ? 0.5 * (left[at] + right[at]) : 0;
-      this.target = (Math.max(-1, Math.min(1, voltage)) + 1) * 0.5;
-      const blocks = (this.smooth / 100) * (sampleRate / this.rate) / BLOCK; // glide length in blocks
-      if (blocks > 1) { this.step = (this.target - this.value) / blocks; this.left = Math.ceil(blocks); }
-      else this.left = 0;
+
+    param(id, v) {
+        if (id === 'rate') this.rate = Math.max(1e-3, +v || 0);
+        else if (id === 'smooth') this.smooth = Math.min(100, Math.max(0, +v || 0));
     }
-    if (this.left > 0) this.value = --this.left === 0 ? this.target : this.value + this.step;
-    else this.value = this.target;
-    return false; // control output only; never pass sound to the destination
-  }
+
+    process(inputs) {
+        const [left, right = left] = inputs[0];
+        const inc = this.rate / sampleRate;
+        let at = -1; // index of the last tick in this block
+        let phase = this.phase;
+        for (let i = 0; i < BLOCK; i++) {
+            if (phase >= 1) { phase -= Math.floor(phase); at = i; }
+            phase += inc;
+        }
+        this.phase = phase;
+        if (at >= 0) {
+            const voltage = left?.length ? 0.5 * (left[at] + right[at]) : 0;
+            this.target = (Math.max(-1, Math.min(1, voltage)) + 1) * 0.5;
+            const blocks = (this.smooth / 100) * (sampleRate / this.rate) / BLOCK; // glide length in blocks
+            if (blocks > 1) { this.step = (this.target - this.value) / blocks; this.left = Math.ceil(blocks); }
+            else this.left = 0;
+        }
+        if (this.left > 0) this.value = --this.left === 0 ? this.target : this.value + this.step;
+        else this.value = this.target;
+        return false; // control output only; never pass sound to the destination
+    }
 }

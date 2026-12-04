@@ -5,23 +5,23 @@
 export const FEEDBACK_MIN_IN_LOOP = 2;
 
 export default {
-  type: 'FEEDBACK',
-  color: '#b0532f',
-  label: 'Feedback loop gain',
-  acceptsMidi: false,
-  hasInput: true,
-  hasOutput: true,
-  feedback: true, // counts toward the FEEDBACK modules a sound loop needs
-  params: [
-    { id: 'feedback', label: 'Feedback', min: 0, max: 1, default: 0, step: 0.001, format: (v) => `${v.toFixed(3)} ×` },
-  ],
-  create(_ctx, _def, host) {
-    const node = host.dsp.create('feedback');
-    return {
-      node,
-      input: node,
-      setParam: (id, v) => node.param(id, v),
-      destroy: () => node.destroy(),
-    };
-  },
+    type: 'FEEDBACK',
+    color: '#b0532f',
+    label: 'Feedback loop gain',
+    acceptsMidi: false,
+    hasInput: true,
+    hasOutput: true,
+    feedback: true, // counts toward the FEEDBACK modules a sound loop needs
+    params: [
+        { id: 'feedback', label: 'Feedback', min: 0, max: 1, default: 0, step: 0.001, format: (v) => `${v.toFixed(3)} ×` },
+    ],
+    create(_ctx, _def, host) {
+        const node = host.dsp.create('feedback');
+        return {
+            node,
+            input: node,
+            setParam: (id, v) => node.param(id, v),
+            destroy: () => node.destroy(),
+        };
+    },
 };

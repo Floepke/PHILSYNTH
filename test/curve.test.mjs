@@ -10,8 +10,8 @@ assert.equal(NEW_POINT_ROUND, 1);
 
 // identity in both ranges
 for (const sym of [true, false]) {
-  const t = curveTable(defaultCurve(), sym, 1025);
-  for (let i = 0; i < t.length; i += 64) close(t[i], -1 + (2 * i) / 1024, 1e-6, `identity (symmetric ${sym})`);
+    const t = curveTable(defaultCurve(), sym, 1025);
+    for (let i = 0; i < t.length; i += 64) close(t[i], -1 + (2 * i) / 1024, 1e-6, `identity (symmetric ${sym})`);
 }
 
 // straight segments without rounding

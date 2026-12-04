@@ -47,65 +47,65 @@ import { WAVE_NAMES, isNoise } from './oscshape.js';
 import { linkDecayRelease } from './envlink.js';
 
 export default {
-  type: 'OSC',
-  color: '#db7c3d', // type colour (box, panel, cables). The 12 module colours are
-  // 30° apart in OKLCH hue (rainbow, signal-flow order) with neighbours alternating light/dark, so
-  // every pair stays clearly distinct on the dark boxes; keep that in mind when adding a module
-  // (MULTICTL's light gold sits apart from all of them by lightness)
-  label: 'Oscillator (poly synth)',
-  acceptsMidi: true,
-  hasInput: false,
-  hasOutput: true,
-  params: [
-    { id: 'polyphony', label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
-    { id: 'wave', label: 'Waveform', min: 0, max: WAVE_NAMES.length - 1, default: 2, step: 1, options: WAVE_NAMES },
-    // shapes every waveform (see oscshape.js shape()); half sine uses duty as its bow length;
-    // the noise colours are unpitched and have no duty cycle
-    { id: 'duty', label: 'Duty Cycle', min: 0, max: 100, default: 50, step: 0.01, format: (v) => `${pctNum(v)} %`, visible: (v) => !isNoise(v.wave) },
-    { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
-    { id: 'decay', label: 'Decay (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
-    { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 1, step: 0.01 },
-    { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
-    // envelope stage shapes (adsrcurve.js): 0 = linear, +100 = analog RC, negative = mirrored
-    ...curveParams(100),
-    { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
-  ],
-  linked: linkDecayRelease, // Sustain at 0: Decay and Release move together
-  // waveform preview + ADSR editor (drags the Attack/Decay/Sustain/Release and Curve controllers)
-  view(entry, api) {
-    const wave = createWaveView({ color: api.color, values: entry.values });
-    const adsr = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
-    const el = document.createElement('div');
-    el.append(wave.el, adsr.el);
-    return { el, refresh(v) { wave.refresh?.(v); adsr.refresh(v); } };
-  },
-  create(_ctx, _def, host) {
-    const node = host.dsp.create('osc'); // DSP: osc.dsp.js
-    const send = (m) => node.send(m);
-    // noteMod updates of one tick (e.g. all drifting notes of a MULTIMIDI) go in one message
-    let mods = null;
-    const flushMods = () => {
-      if (!mods) return; // already sent (before a noteOn/noteOff, to keep the order) or dropped
-      send({ type: 'noteMod', notes: [...mods.values()] });
-      mods = null;
-    };
-    const stopClock = host.dsp.clockBatch ? host.dsp.onClock(flushMods) : null;
-    return {
-      node,
-      input: null,
-      setParam: (id, value) => send({ type: 'param', id, value }),
-      // MODMIDI (src/modmidi.js): float pitch, float velocity, start phase 0..1, per-note id
-      noteOn: (id, pitch, velocity, phase = 0) => { flushMods(); send({ type: 'noteOn', id, pitch, velocity, phase }); },
-      noteMod(id, pitch, velocity) {
-        if (!mods) {
-          mods = new Map();
-          if (!stopClock) queueMicrotask(flushMods);
-        }
-        mods.set(id, [id, pitch, velocity]);
-      },
-      noteOff: (id) => { flushMods(); send({ type: 'noteOff', id }); },
-      allOff: () => { mods = null; send({ type: 'allOff' }); },
-      destroy() { stopClock?.(); mods = null; node.destroy(); },
-    };
-  },
+    type: 'OSC',
+    color: '#db7c3d', // type colour (box, panel, cables). The 12 module colours are
+    // 30° apart in OKLCH hue (rainbow, signal-flow order) with neighbours alternating light/dark, so
+    // every pair stays clearly distinct on the dark boxes; keep that in mind when adding a module
+    // (MULTICTL's light gold sits apart from all of them by lightness)
+    label: 'Oscillator (poly synth)',
+    acceptsMidi: true,
+    hasInput: false,
+    hasOutput: true,
+    params: [
+        { id: 'polyphony', label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
+        { id: 'wave', label: 'Waveform', min: 0, max: WAVE_NAMES.length - 1, default: 2, step: 1, options: WAVE_NAMES },
+        // shapes every waveform (see oscshape.js shape()); half sine uses duty as its bow length;
+        // the noise colours are unpitched and have no duty cycle
+        { id: 'duty', label: 'Duty Cycle', min: 0, max: 100, default: 50, step: 0.01, format: (v) => `${pctNum(v)} %`, visible: (v) => !isNoise(v.wave) },
+        { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
+        { id: 'decay', label: 'Decay (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
+        { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 1, step: 0.01 },
+        { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
+        // envelope stage shapes (adsrcurve.js): 0 = linear, +100 = analog RC, negative = mirrored
+        ...curveParams(100),
+        { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+    ],
+    linked: linkDecayRelease, // Sustain at 0: Decay and Release move together
+    // waveform preview + ADSR editor (drags the Attack/Decay/Sustain/Release and Curve controllers)
+    view(entry, api) {
+        const wave = createWaveView({ color: api.color, values: entry.values });
+        const adsr = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
+        const el = document.createElement('div');
+        el.append(wave.el, adsr.el);
+        return { el, refresh(v) { wave.refresh?.(v); adsr.refresh(v); } };
+    },
+    create(_ctx, _def, host) {
+        const node = host.dsp.create('osc'); // DSP: osc.dsp.js
+        const send = (m) => node.send(m);
+        // noteMod updates of one tick (e.g. all drifting notes of a MULTIMIDI) go in one message
+        let mods = null;
+        const flushMods = () => {
+            if (!mods) return; // already sent (before a noteOn/noteOff, to keep the order) or dropped
+            send({ type: 'noteMod', notes: [...mods.values()] });
+            mods = null;
+        };
+        const stopClock = host.dsp.clockBatch ? host.dsp.onClock(flushMods) : null;
+        return {
+            node,
+            input: null,
+            setParam: (id, value) => send({ type: 'param', id, value }),
+            // MODMIDI (src/modmidi.js): float pitch, float velocity, start phase 0..1, per-note id
+            noteOn: (id, pitch, velocity, phase = 0) => { flushMods(); send({ type: 'noteOn', id, pitch, velocity, phase }); },
+            noteMod(id, pitch, velocity) {
+                if (!mods) {
+                    mods = new Map();
+                    if (!stopClock) queueMicrotask(flushMods);
+                }
+                mods.set(id, [id, pitch, velocity]);
+            },
+            noteOff: (id) => { flushMods(); send({ type: 'noteOff', id }); },
+            allOff: () => { mods = null; send({ type: 'allOff' }); },
+            destroy() { stopClock?.(); mods = null; node.destroy(); },
+        };
+    },
 };

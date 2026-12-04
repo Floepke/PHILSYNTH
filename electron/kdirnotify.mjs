@@ -7,17 +7,17 @@ import { execFile } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export function kdirNotifyArgs(dir) {
-  return ['--session', '--type=signal', '/', 'org.kde.KDirNotify.FilesAdded', `string:${pathToFileURL(dir).href}`];
+    return ['--session', '--type=signal', '/', 'org.kde.KDirNotify.FilesAdded', `string:${pathToFileURL(dir).href}`];
 }
 
 // resolves when the signal is on the bus (or failed: no dbus-send, no session bus, not Linux)
 export function notifyFolderChanged(dir, { platform = process.platform, run = execFile } = {}) {
-  if (platform !== 'linux' || !dir) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    try {
-      run('dbus-send', kdirNotifyArgs(dir), { timeout: 1000 }, (err) => resolve(!err));
-    } catch {
-      resolve(false);
-    }
-  });
+    if (platform !== 'linux' || !dir) return Promise.resolve(false);
+    return new Promise((resolve) => {
+        try {
+            run('dbus-send', kdirNotifyArgs(dir), { timeout: 1000 }, (err) => resolve(!err));
+        } catch {
+            resolve(false);
+        }
+    });
 }

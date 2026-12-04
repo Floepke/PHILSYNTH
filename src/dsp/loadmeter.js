@@ -7,20 +7,20 @@
 // (Chrome) or one per evenly paced device callback (Safari).
 
 export class LoadMeter {
-  constructor(budgetMs, periodMs = 1000) {
-    this.budget = budgetMs;
-    this.period = periodMs;
-    this.busy = 0;
-    this.quanta = 0;
-  }
+    constructor(budgetMs, periodMs = 1000) {
+        this.budget = budgetMs;
+        this.period = periodMs;
+        this.busy = 0;
+        this.quanta = 0;
+    }
 
-  // Feed the Date.now() before and after one render quantum; returns { load } once per period of audio.
-  add(t0, t1) {
-    this.busy += Math.max(0, t1 - t0);
-    if (++this.quanta * this.budget < this.period) return null;
-    const load = Math.min(1, this.busy / (this.quanta * this.budget));
-    this.busy = 0;
-    this.quanta = 0;
-    return { load };
-  }
+    // Feed the Date.now() before and after one render quantum; returns { load } once per period of audio.
+    add(t0, t1) {
+        this.busy += Math.max(0, t1 - t0);
+        if (++this.quanta * this.budget < this.period) return null;
+        const load = Math.min(1, this.busy / (this.quanta * this.budget));
+        this.busy = 0;
+        this.quanta = 0;
+        return { load };
+    }
 }

@@ -20,8 +20,8 @@ const arch = arg('arch') || process.arch;
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
 if (process.platform !== 'darwin') {
-  console.error('build:mac runs on macOS (it signs the app with codesign).');
-  process.exit(1);
+    console.error('build:mac runs on macOS (it signs the app with codesign).');
+    process.exit(1);
 }
 if (!existsSync(join(ROOT, 'src', 'dsp', 'modsynth.wasm'))) console.warn('warning: src/dsp/modsynth.wasm is missing (npm run build:wasm); the app falls back to the JS DSP.');
 await buildIcon();
@@ -32,29 +32,29 @@ for (const a of ['arm64', 'x64']) ensureKoffi('darwin', a);
 const KEEP = /^\/(package\.json|index\.html|style\.css|server\.mjs|src(\/.*)?|electron(\/.*)?|node_modules\/(wasm-media-encoders|mediabunny|koffi|@koromix\/koffi-darwin-(arm64|x64))(\/.*)?|node_modules\/@koromix)$/;
 
 const [appDir] = await packager({
-  dir: ROOT,
-  out: OUT,
-  name: 'PHILSYNTH',
-  executableName: 'PHILSYNTH',
-  appBundleId: 'com.floepke.modsynth',
-  appCategoryType: 'public.app-category.music',
-  appVersion: pkg.version,
-  appCopyright: `© ${new Date().getFullYear()} Philip Bergwerf`,
-  platform: 'darwin',
-  arch,
-  icon: existsSync(ICON) ? ICON : undefined,
-  overwrite: true,
-  prune: true,
-  asar: { unpack: '**/*.node' }, // native binaries (koffi) can't load from inside the archive
-  osxUniversal: {
-    // Koffi selects its prebuilt binary at runtime; keep both instead of merging them.
-    x64ArchFiles: 'Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-{arm64,x64}/darwin_{arm64,x64}/koffi.node',
-  },
-  ignore: (path) => path !== '' && !KEEP.test(path) && !/^\/(src|electron|node_modules)$/.test(path),
-  extendInfo: {
-    NSHighResolutionCapable: true,
-    NSMicrophoneUsageDescription: 'PHILSYNTH uses the microphone for its INPUT module.',
-  },
+    dir: ROOT,
+    out: OUT,
+    name: 'PHILSYNTH',
+    executableName: 'PHILSYNTH',
+    appBundleId: 'com.floepke.modsynth',
+    appCategoryType: 'public.app-category.music',
+    appVersion: pkg.version,
+    appCopyright: `© ${new Date().getFullYear()} Philip Bergwerf`,
+    platform: 'darwin',
+    arch,
+    icon: existsSync(ICON) ? ICON : undefined,
+    overwrite: true,
+    prune: true,
+    asar: { unpack: '**/*.node' }, // native binaries (koffi) can't load from inside the archive
+    osxUniversal: {
+        // Koffi selects its prebuilt binary at runtime; keep both instead of merging them.
+        x64ArchFiles: 'Contents/Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-{arm64,x64}/darwin_{arm64,x64}/koffi.node',
+    },
+    ignore: (path) => path !== '' && !KEEP.test(path) && !/^\/(src|electron|node_modules)$/.test(path),
+    extendInfo: {
+        NSHighResolutionCapable: true,
+        NSMicrophoneUsageDescription: 'PHILSYNTH uses the microphone for its INPUT module.',
+    },
 });
 const appPath = join(appDir, 'PHILSYNTH.app');
 
@@ -64,10 +64,10 @@ execFileSync('codesign', ['--verify', '--deep', '--strict', appPath], { stdio: '
 console.log(`\nBuilt ${appPath}`);
 
 if (process.argv.includes('--zip')) {
-  mkdirSync(OUT, { recursive: true });
-  const zip = join(OUT, `PHILSYNTH-${pkg.version}-${arch}.zip`);
-  rmSync(zip, { force: true });
-  // ditto keeps the bundle's symlinks and signature intact (plain zip breaks them)
-  execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, zip], { stdio: 'inherit' });
-  console.log(`Zipped ${zip}`);
+    mkdirSync(OUT, { recursive: true });
+    const zip = join(OUT, `PHILSYNTH-${pkg.version}-${arch}.zip`);
+    rmSync(zip, { force: true });
+    // ditto keeps the bundle's symlinks and signature intact (plain zip breaks them)
+    execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, zip], { stdio: 'inherit' });
+    console.log(`Zipped ${zip}`);
 }

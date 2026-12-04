@@ -8,16 +8,16 @@ const render = new RenderQueue(settings);
 const input = [new Float32Array(128), new Float32Array(128)];
 const output = [new Float32Array(128), new Float32Array(128)];
 for (let block = 1; block <= 150; block++) {
-  input[0].fill(block);
-  input[1].fill(-block);
-  capture.capture(block, [input]);
-  assert.ok(render.readInput(block));
-  assert.deepEqual(render.inputs[0], input, 'capture preserves both input channels');
-  render.publish(block, render.inputs[0]);
-  const ready = capture.consume(block, output);
-  assert.equal(ready, block > settings.delay);
-  assert.ok(output[0].every(sample => sample === Math.max(0, block - settings.delay)));
-  assert.ok(output[1].every(sample => sample === -Math.max(0, block - settings.delay)));
+    input[0].fill(block);
+    input[1].fill(-block);
+    capture.capture(block, [input]);
+    assert.ok(render.readInput(block));
+    assert.deepEqual(render.inputs[0], input, 'capture preserves both input channels');
+    render.publish(block, render.inputs[0]);
+    const ready = capture.consume(block, output);
+    assert.equal(ready, block > settings.delay);
+    assert.ok(output[0].every(sample => sample === Math.max(0, block - settings.delay)));
+    assert.ok(output[1].every(sample => sample === -Math.max(0, block - settings.delay)));
 }
 assert.equal(capture.ctrl[1], 0, 'startup silence is not an underrun');
 capture.capture(151, []);

@@ -6,38 +6,38 @@ import { readFile } from 'node:fs/promises';
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.whenReady().then(async () => {
-  const server = http.createServer(async (req, res) => {
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-    if (req.url === '/') {
-      res.setHeader('Content-Type', 'text/html');
-      res.end('<!doctype html><title>Audio-thread playback regression</title>');
-      return;
-    }
-    if (!/^\/src\/[a-z0-9/.-]+\.(js|wasm)$/.test(req.url)) {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
+    const server = http.createServer(async (req, res) => {
+        res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+        if (req.url === '/') {
+            res.setHeader('Content-Type', 'text/html');
+            res.end('<!doctype html><title>Audio-thread playback regression</title>');
+            return;
+        }
+        if (!/^\/src\/[a-z0-9/.-]+\.(js|wasm)$/.test(req.url)) {
+            res.writeHead(404);
+            res.end();
+            return;
+        }
+        try {
+            const body = await readFile(new URL('..' + req.url, import.meta.url));
+            res.setHeader('Content-Type', req.url.endsWith('.wasm') ? 'application/wasm' : 'text/javascript');
+            res.end(body);
+        } catch (error) {
+            console.error(error);
+            res.writeHead(500);
+            res.end(String(error));
+        }
+    });
+    const win = new BrowserWindow({ show: true, webPreferences: { backgroundThrottling: false } });
+    win.webContents.on('console-message', (event) => {
+        if (event.level === 'error') console.error(event.message);
+    });
     try {
-      const body = await readFile(new URL('..' + req.url, import.meta.url));
-      res.setHeader('Content-Type', req.url.endsWith('.wasm') ? 'application/wasm' : 'text/javascript');
-      res.end(body);
-    } catch (error) {
-      console.error(error);
-      res.writeHead(500);
-      res.end(String(error));
-    }
-  });
-  const win = new BrowserWindow({ show: true, webPreferences: { backgroundThrottling: false } });
-  win.webContents.on('console-message', (event) => {
-    if (event.level === 'error') console.error(event.message);
-  });
-  try {
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    for (const [backend, buffered] of [['js', false], ['wasm', false], ['js', true], ['wasm', true]]) {
-      await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
-      const result = await win.webContents.executeJavaScript(`(async () => {
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+        for (const [backend, buffered] of [['js', false], ['wasm', false], ['js', true], ['wasm', true]]) {
+            await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
+            const result = await win.webContents.executeJavaScript(`(async () => {
         localStorage.setItem('modsynth.dsp', '${backend}');
         const { Engine } = await import('/src/engine.js');
         const { AudioTransport } = await import('/src/audiotransport.js');
@@ -124,22 +124,22 @@ app.whenReady().then(async () => {
           };
         } finally { await engine.ctx.close(); }
       })()`);
-      assert.deepEqual(result.errors, [], `${backend}: worklet has no errors`);
-      assert.equal(result.backend, backend, 'test uses the requested DSP backend');
-      assert.equal(result.buffered, buffered, 'test uses the requested rendering path');
-      assert.ok(result.before >= 0.03 && result.before < 0.1, 'UI stalls before the note starts');
-      assert.ok(result.after > result.before + 0.4, 'audio playhead advances during the 200 ms UI stall');
-      assert.ok(result.sounding.some(s => s.peak > 0.001), 'note onset sounds while the UI is blocked');
-      assert.ok(result.released.length >= 2 && result.released.every(s => s.peak < 1e-8),
-        'note release completes on the audio thread, before the blocked UI returns');
-      assert.equal(result.playing, false);
-      assert.equal(result.failedSafely, true, 'worklet synchronization errors are reported and stop playback');
-      assert.equal(result.recovered, true, 'a valid model restores playback after a synchronization error');
-      console.log(`${backend} ${buffered ? 'buffered' : 'direct'}: 32,001-note project, onset/release verified during a 200 ms UI stall`);
-    }
-    app.exit(0);
-  } catch (error) {
-    console.error(error);
-    app.exit(1);
-  } finally { server.close(); }
+            assert.deepEqual(result.errors, [], `${backend}: worklet has no errors`);
+            assert.equal(result.backend, backend, 'test uses the requested DSP backend');
+            assert.equal(result.buffered, buffered, 'test uses the requested rendering path');
+            assert.ok(result.before >= 0.03 && result.before < 0.1, 'UI stalls before the note starts');
+            assert.ok(result.after > result.before + 0.4, 'audio playhead advances during the 200 ms UI stall');
+            assert.ok(result.sounding.some(s => s.peak > 0.001), 'note onset sounds while the UI is blocked');
+            assert.ok(result.released.length >= 2 && result.released.every(s => s.peak < 1e-8),
+                'note release completes on the audio thread, before the blocked UI returns');
+            assert.equal(result.playing, false);
+            assert.equal(result.failedSafely, true, 'worklet synchronization errors are reported and stop playback');
+            assert.equal(result.recovered, true, 'a valid model restores playback after a synchronization error');
+            console.log(`${backend} ${buffered ? 'buffered' : 'direct'}: 32,001-note project, onset/release verified during a 200 ms UI stall`);
+        }
+        app.exit(0);
+    } catch (error) {
+        console.error(error);
+        app.exit(1);
+    } finally { server.close(); }
 });

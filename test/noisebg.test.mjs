@@ -11,14 +11,14 @@ assert.equal(a.origin[0] - b.origin[0], 40);
 // blackish: the brightest spot stays dark
 assert.ok(Math.max(...NOISE.base) + NOISE.depth < 0.08);
 {
-  const { perlin, noiseAt } = await import('../src/noisebg.js');
-  assert.ok(Math.abs(perlin(3, 7)) < 1e-12, 'Perlin noise is 0 on the lattice');
-  let lo = 1, hi = 0;
-  const t = performance.now();
-  for (let i = 0; i < 100000; i++) { const v = noiseAt(i * 3.7, i * 1.3, 4); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  assert.ok(lo >= 0 && hi <= 1 && hi - lo > 0.4, `varied but bounded (${lo}..${hi})`);
-  console.log(`  CPU fallback: 100k samples in ${Math.round(performance.now() - t)} ms`);
-  // continuity: neighbouring pixels differ only a little (no hard edges)
-  assert.ok(Math.abs(noiseAt(1000, 500, 1) - noiseAt(1001, 500, 1)) < 0.05);
+    const { perlin, noiseAt } = await import('../src/noisebg.js');
+    assert.ok(Math.abs(perlin(3, 7)) < 1e-12, 'Perlin noise is 0 on the lattice');
+    let lo = 1, hi = 0;
+    const t = performance.now();
+    for (let i = 0; i < 100000; i++) { const v = noiseAt(i * 3.7, i * 1.3, 4); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    assert.ok(lo >= 0 && hi <= 1 && hi - lo > 0.4, `varied but bounded (${lo}..${hi})`);
+    console.log(`  CPU fallback: 100k samples in ${Math.round(performance.now() - t)} ms`);
+    // continuity: neighbouring pixels differ only a little (no hard edges)
+    assert.ok(Math.abs(noiseAt(1000, 500, 1) - noiseAt(1001, 500, 1)) < 0.05);
 }
 console.log('noisebg tests passed');

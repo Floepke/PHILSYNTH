@@ -12,61 +12,61 @@ import { createCurveEditor } from '../curveeditor.js';
 const db = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
 
 export default {
-  type: 'WAVESHAPER',
-  color: '#9ba022',
-  label: 'Waveshaper (curve)',
-  acceptsMidi: false,
-  hasInput: true,
-  hasOutput: true,
-  params: [
-    { id: 'range', label: 'Range', min: 0, max: 1, default: 0, step: 1, options: ['Symmetric', 'Full −/+'] },
-    { id: 'drive', label: 'Drive', min: -12, max: 36, default: 0, step: 0.1, format: db },
-    { id: 'oversample', label: 'Oversample', min: 0, max: 2, default: 1, step: 1, options: ['Off', '2×', '4×'] },
-    { id: 'mix', label: 'Dry/Wet', min: 0, max: 100, default: 100, step: 0.01, format: (v) => `${pctNum(v)} % wet` },
-    { id: 'level', label: 'Output level', min: 0, max: 2, default: 1, step: 0.01, format: (v) => `${v.toFixed(2)} ×` },
-  ],
-  defaultState: defaultCurve,
-  normalizeState: normalizeCurve,
-  // panel editor (src/main.js): api.setState(curve) stores the curve; refresh() follows controllers
-  editor(entry, api) {
-    let range = entry.values.range;
-    const voltage = (v) => `${v > 0 ? '+' : ''}${v.toFixed(3)}`;
-    const valueAt = (v) => range >= 0.5 ? v * 2 - 1 : v;
-    const labels = () => {
-      const ticks = range >= 0.5 ? ['−1', '−0.5', '0', '+0.5', '+1'] : ['0', '0.25', '0.5', '0.75', '1'];
-      return { x0: '', x1: 'Input →', y1: 'Output ↑', xTicks: ticks, yTicks: ticks };
-    };
-    const ed = createCurveEditor({
-      curve: entry.state, color: api.color, labels: labels(), mapping: true,
-      formatX: (x) => `in ${voltage(valueAt(x))}`, formatY: (y) => `out ${voltage(valueAt(y))}`,
-      onChange: (c) => api.setState(c), beginEdit: api.beginEdit, endEdit: api.endEdit,
-    });
-    const hint = document.createElement('p');
-    hint.className = 'hint';
-    const explain = () => {
-      hint.textContent = `Input → horizontally; output ↑ vertically. Normalized audio voltage (1 = max, not physical volts). Hover to trace the mapping after Drive, before DC filtering, Dry/Wet and Output level. ${
-        range >= 0.5
-          ? 'Full −/+: both axes span −1…+1; zero is at the center. Each half is independent.'
-          : 'Symmetric: both axes span 0…1. Negative input uses the same curve with negative output: +0.5 → +0.8 also means −0.5 → −0.8.'
-      }`;
-    };
-    explain();
-    ed.el.append(hint);
-    return {
-      el: ed.el,
-      refresh(values) {
-        if (values.range !== range) { range = values.range; ed.setLabels(labels()); explain(); }
-      },
-    };
-  },
-  create(_ctx, _def, host) {
-    const node = host.dsp.create('waveshaper'); // DSP: waveshaper.dsp.js
-    return {
-      node,
-      input: node,
-      setParam: (id, v) => node.param(id, v),
-      setState: (curve) => node.send({ type: 'curve', curve }),
-      destroy: () => node.destroy(),
-    };
-  },
+    type: 'WAVESHAPER',
+    color: '#9ba022',
+    label: 'Waveshaper (curve)',
+    acceptsMidi: false,
+    hasInput: true,
+    hasOutput: true,
+    params: [
+        { id: 'range', label: 'Range', min: 0, max: 1, default: 0, step: 1, options: ['Symmetric', 'Full −/+'] },
+        { id: 'drive', label: 'Drive', min: -12, max: 36, default: 0, step: 0.1, format: db },
+        { id: 'oversample', label: 'Oversample', min: 0, max: 2, default: 1, step: 1, options: ['Off', '2×', '4×'] },
+        { id: 'mix', label: 'Dry/Wet', min: 0, max: 100, default: 100, step: 0.01, format: (v) => `${pctNum(v)} % wet` },
+        { id: 'level', label: 'Output level', min: 0, max: 2, default: 1, step: 0.01, format: (v) => `${v.toFixed(2)} ×` },
+    ],
+    defaultState: defaultCurve,
+    normalizeState: normalizeCurve,
+    // panel editor (src/main.js): api.setState(curve) stores the curve; refresh() follows controllers
+    editor(entry, api) {
+        let range = entry.values.range;
+        const voltage = (v) => `${v > 0 ? '+' : ''}${v.toFixed(3)}`;
+        const valueAt = (v) => range >= 0.5 ? v * 2 - 1 : v;
+        const labels = () => {
+            const ticks = range >= 0.5 ? ['−1', '−0.5', '0', '+0.5', '+1'] : ['0', '0.25', '0.5', '0.75', '1'];
+            return { x0: '', x1: 'Input →', y1: 'Output ↑', xTicks: ticks, yTicks: ticks };
+        };
+        const ed = createCurveEditor({
+            curve: entry.state, color: api.color, labels: labels(), mapping: true,
+            formatX: (x) => `in ${voltage(valueAt(x))}`, formatY: (y) => `out ${voltage(valueAt(y))}`,
+            onChange: (c) => api.setState(c), beginEdit: api.beginEdit, endEdit: api.endEdit,
+        });
+        const hint = document.createElement('p');
+        hint.className = 'hint';
+        const explain = () => {
+            hint.textContent = `Input → horizontally; output ↑ vertically. Normalized audio voltage (1 = max, not physical volts). Hover to trace the mapping after Drive, before DC filtering, Dry/Wet and Output level. ${
+                range >= 0.5
+                    ? 'Full −/+: both axes span −1…+1; zero is at the center. Each half is independent.'
+                    : 'Symmetric: both axes span 0…1. Negative input uses the same curve with negative output: +0.5 → +0.8 also means −0.5 → −0.8.'
+            }`;
+        };
+        explain();
+        ed.el.append(hint);
+        return {
+            el: ed.el,
+            refresh(values) {
+                if (values.range !== range) { range = values.range; ed.setLabels(labels()); explain(); }
+            },
+        };
+    },
+    create(_ctx, _def, host) {
+        const node = host.dsp.create('waveshaper'); // DSP: waveshaper.dsp.js
+        return {
+            node,
+            input: node,
+            setParam: (id, v) => node.param(id, v),
+            setState: (curve) => node.send({ type: 'curve', curve }),
+            destroy: () => node.destroy(),
+        };
+    },
 };

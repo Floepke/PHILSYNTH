@@ -6,13 +6,13 @@ assert.deepEqual(GUIDE.map((t) => t.id), ['about', 'interface', 'patcher', 'pian
 assert.equal(GUIDE.find((t) => t.id === 'timeline').title, 'Pianoroll and Timeline');
 assert.equal(GUIDE.find((t) => t.id === 'automation').title, 'Automation');
 for (const t of GUIDE) {
-  assert.ok(t.title && t.intro, t.id);
-  assert.ok(t.steps.length >= 1, t.id);
-  for (const s of t.steps) assert.ok(s.title && s.items.length && s.items.every((i) => typeof i === 'string' && i.length > 20), `${t.id}: ${s.title}`);
-  for (const [keys, action] of t.keys) assert.ok(keys && action, t.id);
-  const html = JSON.stringify(t);
-  assert.equal((html.match(/<kbd>/g) ?? []).length, (html.match(/<\/kbd>/g) ?? []).length, `${t.id}: balanced kbd tags`);
-  assert.equal((html.match(/<b>/g) ?? []).length, (html.match(/<\/b>/g) ?? []).length, `${t.id}: balanced b tags`);
+    assert.ok(t.title && t.intro, t.id);
+    assert.ok(t.steps.length >= 1, t.id);
+    for (const s of t.steps) assert.ok(s.title && s.items.length && s.items.every((i) => typeof i === 'string' && i.length > 20), `${t.id}: ${s.title}`);
+    for (const [keys, action] of t.keys) assert.ok(keys && action, t.id);
+    const html = JSON.stringify(t);
+    assert.equal((html.match(/<kbd>/g) ?? []).length, (html.match(/<\/kbd>/g) ?? []).length, `${t.id}: balanced kbd tags`);
+    assert.equal((html.match(/<b>/g) ?? []).length, (html.match(/<\/b>/g) ?? []).length, `${t.id}: balanced b tags`);
 }
 const text = (id) => JSON.stringify(GUIDE.find((t) => t.id === id));
 // topics the manual must cover
@@ -29,46 +29,46 @@ assert.ok(text('patcher').includes('trackpad scrolling pans in both directions')
 
 // Reading state survives panel rebuilds and a new app session.
 {
-  let saved = null;
-  const storage = { load: () => saved, save: (text) => { saved = text; } };
-  const state = createGuideState(storage);
-  class Node extends EventTarget {
-    constructor() { super(); this.children = []; this.dataset = {}; this.open = false; }
-    append(...c) { this.children.push(...c); }
-  }
-  const doc = { createElement: () => new Node() };
-  const parts = () => renderGuide(doc, state).children;
-  assert.ok(parts().every((d) => d.open === false), 'folded by default');
-  const first = parts();
-  first[1].open = true;
-  first[1].dispatchEvent(new Event('toggle'));
-  state.setScrollTop(742);
-  const restored = createGuideState(storage);
-  assert.equal(restored.scrollTop, 742, 'reading position survives a new session');
-  assert.deepEqual(renderGuide(doc, restored).children.map((d) => d.open), GUIDE.map((_, i) => i === 1), 'chapter state survives a new session');
-  assert.deepEqual(parts().map((d) => d.open), GUIDE.map((_, i) => i === 1), 'the opened part stays open');
-  const again = parts();
-  again[1].open = false;
-  again[1].dispatchEvent(new Event('toggle'));
-  assert.ok(parts().every((d) => d.open === false));
-  assert.equal(createGuideState(storage).isOpen(GUIDE[1].id), false, 'closed chapters are persisted too');
-  state.setScrollTop(0);
-  assert.equal(createGuideState(storage).scrollTop, 0, 'returning to the top is persisted');
+    let saved = null;
+    const storage = { load: () => saved, save: (text) => { saved = text; } };
+    const state = createGuideState(storage);
+    class Node extends EventTarget {
+        constructor() { super(); this.children = []; this.dataset = {}; this.open = false; }
+        append(...c) { this.children.push(...c); }
+    }
+    const doc = { createElement: () => new Node() };
+    const parts = () => renderGuide(doc, state).children;
+    assert.ok(parts().every((d) => d.open === false), 'folded by default');
+    const first = parts();
+    first[1].open = true;
+    first[1].dispatchEvent(new Event('toggle'));
+    state.setScrollTop(742);
+    const restored = createGuideState(storage);
+    assert.equal(restored.scrollTop, 742, 'reading position survives a new session');
+    assert.deepEqual(renderGuide(doc, restored).children.map((d) => d.open), GUIDE.map((_, i) => i === 1), 'chapter state survives a new session');
+    assert.deepEqual(parts().map((d) => d.open), GUIDE.map((_, i) => i === 1), 'the opened part stays open');
+    const again = parts();
+    again[1].open = false;
+    again[1].dispatchEvent(new Event('toggle'));
+    assert.ok(parts().every((d) => d.open === false));
+    assert.equal(createGuideState(storage).isOpen(GUIDE[1].id), false, 'closed chapters are persisted too');
+    state.setScrollTop(0);
+    assert.equal(createGuideState(storage).scrollTop, 0, 'returning to the top is persisted');
 }
 {
-  const errors = [];
-  const state = createGuideState({
-    load: () => '{"opened":[],"scrollTop":-1}',
-    save: () => { throw new Error('Storage unavailable'); },
-    onError: (error) => errors.push(error.message),
-  });
-  assert.equal(state.scrollTop, 0, 'invalid stored state starts at the top');
-  assert.equal(errors.length, 1, 'invalid stored state is reported');
-  state.setOpen('about', true);
-  state.setScrollTop(100);
-  assert.equal(state.isOpen('about'), true, 'chapter state stays usable when storage fails');
-  assert.equal(state.scrollTop, 100, 'scroll state stays usable when storage fails');
-  assert.deepEqual(errors.slice(1), ['Storage unavailable', 'Storage unavailable'], 'storage failures are reported');
-  assert.throws(() => state.setScrollTop(NaN), /Invalid manual scroll position/);
+    const errors = [];
+    const state = createGuideState({
+        load: () => '{"opened":[],"scrollTop":-1}',
+        save: () => { throw new Error('Storage unavailable'); },
+        onError: (error) => errors.push(error.message),
+    });
+    assert.equal(state.scrollTop, 0, 'invalid stored state starts at the top');
+    assert.equal(errors.length, 1, 'invalid stored state is reported');
+    state.setOpen('about', true);
+    state.setScrollTop(100);
+    assert.equal(state.isOpen('about'), true, 'chapter state stays usable when storage fails');
+    assert.equal(state.scrollTop, 100, 'scroll state stays usable when storage fails');
+    assert.deepEqual(errors.slice(1), ['Storage unavailable', 'Storage unavailable'], 'storage failures are reported');
+    assert.throws(() => state.setScrollTop(NaN), /Invalid manual scroll position/);
 }
 console.log('guide tests passed');

@@ -4,36 +4,36 @@ import { emptySong, addClip, addAutoClip, setSig, notePitchAt } from '../src/son
 import { parseMidiFile } from '../src/midiimport.js';
 
 function decode(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  assert.equal(view.getUint16(8), 1);
-  assert.equal(view.getUint16(12), MIDI_PPQN);
-  const tracks = [];
-  let position = 14;
-  function vlq() {
-    let value = 0, byte;
-    do { byte = bytes[position++]; value = value * 128 + (byte & 127); } while (byte & 128);
-    return value;
-  }
-  for (let i = 0; i < view.getUint16(10); i++) {
-    assert.equal(new TextDecoder().decode(bytes.slice(position, position + 4)), 'MTrk');
-    const end = position + 8 + view.getUint32(position + 4);
-    position += 8;
-    let tick = 0;
-    const events = [];
-    while (position < end) {
-      tick += vlq();
-      const status = bytes[position++];
-      if (status === 255) {
-        const type = bytes[position++], length = vlq();
-        const data = bytes.slice(position, position + length);
-        position += length;
-        events.push({ tick, type, data: [...data], text: new TextDecoder().decode(data) });
-      } else events.push({ tick, status, pitch: bytes[position++], velocity: bytes[position++] });
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    assert.equal(view.getUint16(8), 1);
+    assert.equal(view.getUint16(12), MIDI_PPQN);
+    const tracks = [];
+    let position = 14;
+    function vlq() {
+        let value = 0, byte;
+        do { byte = bytes[position++]; value = value * 128 + (byte & 127); } while (byte & 128);
+        return value;
     }
-    tracks.push(events);
-  }
-  assert.equal(position, bytes.length);
-  return tracks;
+    for (let i = 0; i < view.getUint16(10); i++) {
+        assert.equal(new TextDecoder().decode(bytes.slice(position, position + 4)), 'MTrk');
+        const end = position + 8 + view.getUint32(position + 4);
+        position += 8;
+        let tick = 0;
+        const events = [];
+        while (position < end) {
+            tick += vlq();
+            const status = bytes[position++];
+            if (status === 255) {
+                const type = bytes[position++], length = vlq();
+                const data = bytes.slice(position, position + length);
+                position += length;
+                events.push({ tick, type, data: [...data], text: new TextDecoder().decode(data) });
+            } else events.push({ tick, status, pitch: bytes[position++], velocity: bytes[position++] });
+        }
+        tracks.push(events);
+    }
+    assert.equal(position, bytes.length);
+    return tracks;
 }
 
 const song = emptySong();
@@ -65,28 +65,28 @@ assert.equal(tracks[1].filter(e => e.status).at(-1).tick, 2880, 'long notes stop
 assert.equal(parseMidiFile(result.bytes).clips.filter(c => c.notes.length).length, 2, 'standard parser can import exported tracks');
 
 for (const bends of [
-  [{ t: 2, d: 3, r: 0 }],
-  [{ t: 1, d: -3, r: 1 }, { t: 2, d: 3, r: 0 }],
-  [{ t: 1, d: 3, r: 0.5 }, { t: 2, d: -2, r: 0 }],
+    [{ t: 2, d: 3, r: 0 }],
+    [{ t: 1, d: -3, r: 1 }, { t: 2, d: 3, r: 0 }],
+    [{ t: 1, d: 3, r: 0.5 }, { t: 2, d: -2, r: 0 }],
 ]) {
-  const n = { ...note(60, 0, 3), bends };
-  const segments = midiNoteSegments(n);
-  assert.equal(segments[0].start, 0);
-  assert.equal(segments.at(-1).end, 3);
-  for (let t = 0.0001; t < 3; t += 0.0037) {
-    const segment = segments.find(s => s.start <= t && t < s.end);
-    assert.equal(segment.pitch, Math.round(notePitchAt(n, t)), `bend pitch matches playback at ${t}`);
-  }
+    const n = { ...note(60, 0, 3), bends };
+    const segments = midiNoteSegments(n);
+    assert.equal(segments[0].start, 0);
+    assert.equal(segments.at(-1).end, 3);
+    for (let t = 0.0001; t < 3; t += 0.0037) {
+        const segment = segments.find(s => s.start <= t && t < s.end);
+        assert.equal(segment.pitch, Math.round(notePitchAt(n, t)), `bend pitch matches playback at ${t}`);
+    }
 }
 assert.deepEqual(midiNoteSegments({ ...note(60, 0, 2), bends: [{ t: 2, d: 2, r: 0 }] }),
-  [{ start: 0, end: 0.5, pitch: 60 }, { start: 0.5, end: 1.5, pitch: 61 }, { start: 1.5, end: 2, pitch: 62 }]);
+    [{ start: 0, end: 0.5, pitch: 60 }, { start: 0.5, end: 1.5, pitch: 61 }, { start: 1.5, end: 2, pitch: 62 }]);
 for (const [pitch, offset, bend] of [[125, 0, 20], [1, 0, -20], [125, 4, -20], [1, -4, 20]]) {
-  const n = { ...note(pitch, 0, 2), bends: [{ t: 2, d: bend, r: 0 }] };
-  const segments = midiNoteSegments(n, 0.2, 1.9, offset);
-  for (let t = 0.2001; t < 1.9; t += 0.0037) {
-    const segment = segments.find(s => s.start <= t && t < s.end);
-    assert.equal(segment.pitch, Math.round(Math.max(0, Math.min(127, notePitchAt(n, t) + offset))), 'range-clipped bends and global transpose match playback');
-  }
+    const n = { ...note(pitch, 0, 2), bends: [{ t: 2, d: bend, r: 0 }] };
+    const segments = midiNoteSegments(n, 0.2, 1.9, offset);
+    for (let t = 0.2001; t < 1.9; t += 0.0037) {
+        const segment = segments.find(s => s.start <= t && t < s.end);
+        assert.equal(segment.pitch, Math.round(Math.max(0, Math.min(127, notePitchAt(n, t) + offset))), 'range-clipped bends and global transpose match playback');
+    }
 }
 const bent = emptySong();
 addClip(bent, { target: 1, start: 0, length: 2 }).notes = [{ ...note(60, 0, 2), bends: [{ t: 2, d: 2, r: 0 }] }];
@@ -94,7 +94,7 @@ assert.deepEqual(decode(exportMidi(bent).bytes)[1].filter(e => (e.status & 240) 
 const overlap = emptySong();
 addClip(overlap, { target: 1, start: 0, length: 4 }).notes = [note(60, 0, 3), note(60, 1, 3), note(61, 0, 1, 0)];
 assert.deepEqual(decode(exportMidi(overlap).bytes)[1].filter(e => e.status).map(e => [e.tick, e.pitch]),
-  [[0, 60], [3840, 60]], 'overlapping equal pitches sustain to the final end; zero start velocity stays silent');
+    [[0, 60], [3840, 60]], 'overlapping equal pitches sustain to the final end; zero start velocity stays silent');
 assert.equal(exportMidi(emptySong()).tracks, 0, 'empty song is a valid conductor-only MIDI');
 assert.throws(() => exportMidi(song, { bpm: 0 }), /tempo/);
 assert.throws(() => exportMidi({ ...song, clips: [{ ...clip, start: 1e9 }] }), /tick range/);

@@ -16,53 +16,53 @@ const round = (v) => Math.round(clamp01(v) * 10000) / 10000; // keeps saved proj
 
 // a straight line from key `low` (0) to key `high` (1), flat outside it
 export function rampMap(low = RAMP_LOW, high = RAMP_HIGH) {
-  return Array.from({ length: KEYS }, (_, p) => round(low === high ? +(p >= low) : (p - low) / (high - low)));
+    return Array.from({ length: KEYS }, (_, p) => round(low === high ? +(p >= low) : (p - low) / (high - low)));
 }
 export const defaultMap = () => rampMap();
 
 // any saved / sent map -> 128 numbers 0..1 (missing keys: the default ramp)
 export function normalizeMap(map) {
-  const def = defaultMap();
-  return def.map((d, p) => (Array.isArray(map) && Number.isFinite(map[p]) ? round(map[p]) : d));
+    const def = defaultMap();
+    return def.map((d, p) => (Array.isArray(map) && Number.isFinite(map[p]) ? round(map[p]) : d));
 }
 
 // 0..1 of a (float) pitch: between two keys linear, outside 0..127 the end key's value
 export function mapAt(map, pitch) {
-  const p = Math.max(0, Math.min(KEY_MAX, Number(pitch) || 0));
-  const i = Math.min(KEY_MAX - 1, Math.floor(p));
-  const f = p - i;
-  return map[i] + (map[i + 1] - map[i]) * f;
+    const p = Math.max(0, Math.min(KEY_MAX, Number(pitch) || 0));
+    const i = Math.min(KEY_MAX - 1, Math.floor(p));
+    const f = p - i;
+    return map[i] + (map[i + 1] - map[i]) * f;
 }
 
 export default class Pitch2CtlKernel extends Velocity2CtlKernel {
-  constructor() {
-    super();
-    this.keyMap = defaultMap();
-    this.pitch = null; // newest note's pitch (kept after it ends while the value is held)
-  }
-
-  map() { return mapAt(this.keyMap, this.pitch); }
-
-  message(m) {
-    switch (m.type) {
-      case 'map':
-        this.keyMap = normalizeMap(m.map);
-        // a held value (sounding note, or Do Nothing after it) follows the new map
-        if (this.pitch !== null && (this.lastId !== null || this.noteOffAction === 0)) this.set(this.map());
-        break;
-      case 'noteOn':
-        this.lastId = m.id;
-        this.pitch = Number(m.pitch) || 0;
-        this.set(this.map());
-        break;
-      case 'noteMod':
-        for (const [id, pitch] of m.notes) {
-          if (id !== this.lastId) continue;
-          this.pitch = Number(pitch) || 0;
-          this.set(this.map());
-        }
-        break;
-      default: super.message(m);
+    constructor() {
+        super();
+        this.keyMap = defaultMap();
+        this.pitch = null; // newest note's pitch (kept after it ends while the value is held)
     }
-  }
+
+    map() { return mapAt(this.keyMap, this.pitch); }
+
+    message(m) {
+        switch (m.type) {
+            case 'map':
+                this.keyMap = normalizeMap(m.map);
+                // a held value (sounding note, or Do Nothing after it) follows the new map
+                if (this.pitch !== null && (this.lastId !== null || this.noteOffAction === 0)) this.set(this.map());
+                break;
+            case 'noteOn':
+                this.lastId = m.id;
+                this.pitch = Number(m.pitch) || 0;
+                this.set(this.map());
+                break;
+            case 'noteMod':
+                for (const [id, pitch] of m.notes) {
+                    if (id !== this.lastId) continue;
+                    this.pitch = Number(pitch) || 0;
+                    this.set(this.map());
+                }
+                break;
+            default: super.message(m);
+        }
+    }
 }

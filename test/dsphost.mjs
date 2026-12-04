@@ -9,24 +9,24 @@ const { Graph } = await import('../src/dsp/graph.js');
 const { DspHost } = await import('../src/dsp/host.js');
 
 export function dspTestHost(opts) {
-  const graph = new Graph(opts);
-  let time = 0;
-  const port = {
-    onmessage: null,
-    postMessage: (batch) => graph.handle(batch),
-  };
-  const dsp = new DspHost(port, { sync: true });
-  const L = new Float32Array(128);
-  const R = new Float32Array(128);
-  const render = (blocks = 1) => {
-    for (let i = 0; i < blocks; i++) {
-      graph.render(L, R);
-      time += 128 / sampleRate;
-      const r = graph.report(time);
-      if (r) dsp.receive(r);
-    }
-    return { L, R };
-  };
-  const kernel = (node) => graph.nodes.get(node.h)?.k;
-  return { dsp, graph, render, kernel, get time() { return time; } };
+    const graph = new Graph(opts);
+    let time = 0;
+    const port = {
+        onmessage: null,
+        postMessage: (batch) => graph.handle(batch),
+    };
+    const dsp = new DspHost(port, { sync: true });
+    const L = new Float32Array(128);
+    const R = new Float32Array(128);
+    const render = (blocks = 1) => {
+        for (let i = 0; i < blocks; i++) {
+            graph.render(L, R);
+            time += 128 / sampleRate;
+            const r = graph.report(time);
+            if (r) dsp.receive(r);
+        }
+        return { L, R };
+    };
+    const kernel = (node) => graph.nodes.get(node.h)?.k;
+    return { dsp, graph, render, kernel, get time() { return time; } };
 }

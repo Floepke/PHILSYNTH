@@ -16,45 +16,45 @@ import { createAdsrView } from './adsrview.js';
 const secs = (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`);
 
 export default {
-  type: 'ADSR',
-  color: '#d871a1',
-  label: 'ADSR (envelope modulator)',
-  acceptsMidi: true, // notes trigger the envelope
-  hasInput: false,
-  hasOutput: true,
-  modulator: true,
-  params: [
-    { id: 'trigger', label: 'Trigger', min: 0, max: 1, default: 0, step: 1, options: ['Every note', 'Legato'] },
-    { id: 'attack', label: 'Attack', min: 0.001, max: 10, default: 0.01, scale: 'log', format: secs },
-    { id: 'decay', label: 'Decay', min: 0.001, max: 10, default: 0.3, scale: 'log', format: secs },
-    { id: 'sustain', label: 'Sustain', min: 0, max: 100, default: 50, step: 0.01, format: pct },
-    { id: 'release', label: 'Release', min: 0.001, max: 20, default: 0.5, scale: 'log', format: secs },
-    ...curveParams(),
-    { id: 'velocity', label: 'Velocity', min: 0, max: 100, default: 0, step: 0.01, format: pct },
-    ...outParams(),
-  ],
-  linked: linkDecayRelease, // Sustain at 0: Decay and Release (and their Curves) move together
-  view(entry, api) {
-    const v = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
-    v.el.classList.add('adsr-solo');
-    return v;
-  },
-  create(_ctx, def, host) {
-    // DSP: adsr.dsp.js (held notes, legato and velocity are handled there too)
-    const node = host.dsp.create('adsr');
-    const send = (m) => node.send(m);
-    const inst = {
-      node,
-      input: null,
-      getTargets: () => [], // set by the patch: modules this ADSR is cabled to
-      params: () => modulatorParams(inst, def),
-      setParam: (id, v) => node.param(id, v),
-      noteOn: (id, _pitch, velocity) => send({ type: 'noteOn', id, velocity }),
-      noteMod() {},
-      noteOff: (id) => send({ type: 'noteOff', id }),
-      allOff: () => send({ type: 'allOff' }),
-      destroy: () => node.destroy(),
-    };
-    return inst;
-  },
+    type: 'ADSR',
+    color: '#d871a1',
+    label: 'ADSR (envelope modulator)',
+    acceptsMidi: true, // notes trigger the envelope
+    hasInput: false,
+    hasOutput: true,
+    modulator: true,
+    params: [
+        { id: 'trigger', label: 'Trigger', min: 0, max: 1, default: 0, step: 1, options: ['Every note', 'Legato'] },
+        { id: 'attack', label: 'Attack', min: 0.001, max: 10, default: 0.01, scale: 'log', format: secs },
+        { id: 'decay', label: 'Decay', min: 0.001, max: 10, default: 0.3, scale: 'log', format: secs },
+        { id: 'sustain', label: 'Sustain', min: 0, max: 100, default: 50, step: 0.01, format: pct },
+        { id: 'release', label: 'Release', min: 0.001, max: 20, default: 0.5, scale: 'log', format: secs },
+        ...curveParams(),
+        { id: 'velocity', label: 'Velocity', min: 0, max: 100, default: 0, step: 0.01, format: pct },
+        ...outParams(),
+    ],
+    linked: linkDecayRelease, // Sustain at 0: Decay and Release (and their Curves) move together
+    view(entry, api) {
+        const v = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
+        v.el.classList.add('adsr-solo');
+        return v;
+    },
+    create(_ctx, def, host) {
+        // DSP: adsr.dsp.js (held notes, legato and velocity are handled there too)
+        const node = host.dsp.create('adsr');
+        const send = (m) => node.send(m);
+        const inst = {
+            node,
+            input: null,
+            getTargets: () => [], // set by the patch: modules this ADSR is cabled to
+            params: () => modulatorParams(inst, def),
+            setParam: (id, v) => node.param(id, v),
+            noteOn: (id, _pitch, velocity) => send({ type: 'noteOn', id, velocity }),
+            noteMod() {},
+            noteOff: (id) => send({ type: 'noteOff', id }),
+            allOff: () => send({ type: 'allOff' }),
+            destroy: () => node.destroy(),
+        };
+        return inst;
+    },
 };

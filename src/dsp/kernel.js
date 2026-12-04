@@ -21,35 +21,35 @@
 // is the sum of all other sources. Silent sources keep their positions in the input list.
 // Kernels use the AudioWorkletGlobalScope global `sampleRate`.
 export class Kernel {
-  param() {}
+    param() {}
 
-  message(m) {
-    if (m.type === 'param') this.param(m.id, m.value);
-  }
+    message(m) {
+        if (m.type === 'param') this.param(m.id, m.value);
+    }
 
-  process() {
-    return false;
-  }
+    process() {
+        return false;
+    }
 
-  panic() {}
+    panic() {}
 }
 
 // Signal bus: output = sum of the inputs. Used for patch inputs/outputs and the master output.
 export class BusKernel extends Kernel {
-  static passive = true;
+    static passive = true;
 
-  process(inputs, outputs) {
-    const i = inputs[0];
-    const o = outputs[0];
-    if (!i || !i.length) return false;
-    o[0].set(i[0]);
-    o[1].set(i[1] ?? i[0]);
-    return true;
-  }
+    process(inputs, outputs) {
+        const i = inputs[0];
+        const o = outputs[0];
+        if (!i || !i.length) return false;
+        o[0].set(i[0]);
+        o[1].set(i[1] ?? i[0]);
+        return true;
+    }
 }
 
 // No DSP at all: gives modules without audio (MULTIMIDI, ...) a node that controllers can be
 // modulated on (the value is reported back to the main thread).
 export class NoneKernel extends Kernel {
-  static audio = false;
+    static audio = false;
 }

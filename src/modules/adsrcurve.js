@@ -23,15 +23,15 @@ export const releaseLevel = (u, amount, l0) => l0 * (1 - curveAt(u, curveK(amoun
 // Inverse of curveAt: the stage progress u where the curve reaches y (0..1). The ADSR module starts
 // a retriggered attack there, so it continues from the current level on the curve without a jump.
 export function curveInv(y, k) {
-  const c = Math.min(1, Math.max(0, y));
-  if (Math.abs(k) < CURVE_EPS) return c;
-  return Math.min(1, Math.max(0, -Math.log(1 - c * (1 - Math.exp(-k))) / k));
+    const c = Math.min(1, Math.max(0, y));
+    if (Math.abs(k) < CURVE_EPS) return c;
+    return Math.min(1, Math.max(0, -Math.log(1 - c * (1 - Math.exp(-k))) / k));
 }
 
 // The Attack/Decay/Release Curve controllers (OSC, ADSR, IMAGESAMPLER); `def` = their default (OSC: +100 analog)
 export const formatCurve = (v) => (v === 0 ? 'Linear' : `${v > 0 ? '+' : ''}${pctNum(v)} %${Math.abs(v) === 100 ? (v > 0 ? ' (analog)' : ' (inverse)') : ''}`);
 export const curveParams = (def = 0) => [
-  { id: 'atkCurve', label: 'Attack Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
-  { id: 'decCurve', label: 'Decay Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
-  { id: 'relCurve', label: 'Release Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
+    { id: 'atkCurve', label: 'Attack Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
+    { id: 'decCurve', label: 'Decay Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
+    { id: 'relCurve', label: 'Release Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
 ];

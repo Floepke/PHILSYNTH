@@ -13,20 +13,20 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 export const koffiPackage = (platform, arch) => `@koromix/koffi-${platform}-${arch}`;
 
 export function ensureKoffi(platform, arch) {
-  const name = koffiPackage(platform, arch);
-  const dir = join(ROOT, 'node_modules', name);
-  const { version } = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'koffi', 'package.json'), 'utf8'));
-  if (existsSync(join(dir, 'package.json')) && JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version === version) return name;
-  console.log(`Fetching ${name}@${version} (koffi binary for ${platform}-${arch})`);
-  const tmp = mkdtempSync(join(tmpdir(), 'philsynth-koffi-'));
-  try {
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const file = execFileSync(npm, ['pack', `${name}@${version}`, '--pack-destination', tmp, '--silent'], { encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    execFileSync('tar', ['-xzf', join(tmp, file), '-C', dir, '--strip-components=1']);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-  return name;
+    const name = koffiPackage(platform, arch);
+    const dir = join(ROOT, 'node_modules', name);
+    const { version } = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'koffi', 'package.json'), 'utf8'));
+    if (existsSync(join(dir, 'package.json')) && JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version === version) return name;
+    console.log(`Fetching ${name}@${version} (koffi binary for ${platform}-${arch})`);
+    const tmp = mkdtempSync(join(tmpdir(), 'philsynth-koffi-'));
+    try {
+        const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+        const file = execFileSync(npm, ['pack', `${name}@${version}`, '--pack-destination', tmp, '--silent'], { encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();
+        rmSync(dir, { recursive: true, force: true });
+        mkdirSync(dir, { recursive: true });
+        execFileSync('tar', ['-xzf', join(tmp, file), '-C', dir, '--strip-components=1']);
+    } finally {
+        rmSync(tmp, { recursive: true, force: true });
+    }
+    return name;
 }

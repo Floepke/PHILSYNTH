@@ -32,25 +32,25 @@ export const INSTANCE_LIMIT_MESSAGE = 'Only one multiple-instance PATCH is allow
 
 // state: { maps: [{ key: 'map1', module: inner module id, param: inner controller id, label }] }
 export function normalizeMaps(state) {
-  const seen = new Set();
-  const maps = [];
-  for (const m of Array.isArray(state?.maps) ? state.maps : []) {
-    const key = String(m?.key ?? '');
-    const module = Number(m?.module);
-    const param = typeof m?.param === 'string' ? m.param : '';
-    if (!MAP_KEY.test(key) || seen.has(key) || !Number.isInteger(module) || module < 0 || !param) continue;
-    if (maps.some((x) => x.module === module && x.param === param)) continue;
-    seen.add(key);
-    maps.push({ key, module, param, label: typeof m.label === 'string' ? m.label.slice(0, 40) : '' });
-  }
-  return { maps };
+    const seen = new Set();
+    const maps = [];
+    for (const m of Array.isArray(state?.maps) ? state.maps : []) {
+        const key = String(m?.key ?? '');
+        const module = Number(m?.module);
+        const param = typeof m?.param === 'string' ? m.param : '';
+        if (!MAP_KEY.test(key) || seen.has(key) || !Number.isInteger(module) || module < 0 || !param) continue;
+        if (maps.some((x) => x.module === module && x.param === param)) continue;
+        seen.add(key);
+        maps.push({ key, module, param, label: typeof m.label === 'string' ? m.label.slice(0, 40) : '' });
+    }
+    return { maps };
 }
 
 // unused key for a new mapping (keys stay put when others are removed or reordered)
 export function nextMapKey(maps) {
-  let n = 1;
-  for (const m of maps) n = Math.max(n, +m.key.slice(3) + 1);
-  return `map${n}`;
+    let n = 1;
+    for (const m of maps) n = Math.max(n, +m.key.slice(3) + 1);
+    return `map${n}`;
 }
 
 // structure of a saved patch (modules, types, cables, nested structure) without values/positions
@@ -58,366 +58,366 @@ const structure = (data) => JSON.stringify(data.modules.map((m) => [m.id, m.type
 
 // copy all controller values (and module state) of `data` into runtime `rt` (same structure), nested patches too
 function applyValues(rt, data) {
-  for (const m of data.modules) {
-    const e = rt.modules.get(m.id);
-    if (!e) continue;
-    for (const [k, v] of Object.entries(m.values)) if (e.values[k] !== v) rt.setParam(m.id, k, v);
-    if (m.state && JSON.stringify(m.state) !== JSON.stringify(e.state)) rt.setState(m.id, m.state);
-    if (m.patch && e.inst.patch) applyValues(e.inst.patch, m.patch);
-  }
+    for (const m of data.modules) {
+        const e = rt.modules.get(m.id);
+        if (!e) continue;
+        for (const [k, v] of Object.entries(m.values)) if (e.values[k] !== v) rt.setParam(m.id, k, v);
+        if (m.state && JSON.stringify(m.state) !== JSON.stringify(e.state)) rt.setState(m.id, m.state);
+        if (m.patch && e.inst.patch) applyValues(e.inst.patch, m.patch);
+    }
 }
 
 export default {
-  type: 'PATCH',
-  color: '#ff0000',
-  label: 'Patch (folder)',
-  acceptsMidi: true, // forwarded to every MIDI-capable module inside
-  hasInput: true,
-  hasOutput: true,
-  params: [
-    // default 1: the first module inserted inside (always id 1) gets the input right away
-    { id: 'inputModule', label: 'Input Module', min: 0, max: 1, default: 1, step: 1 },
-    { id: 'instances', label: 'Instances', min: 1, max: MAX_INSTANCES, default: 1, step: 1 },
-  ],
-  defaultState: () => ({ maps: [] }),
-  normalizeState: normalizeMaps,
-  view: (entry, api) => api.patchControllers?.(entry) ?? null, // "Controllers…" button (main.js)
-  async create(_ctx, def, host) {
-    // signal buses: in -> the Input Module inside; the inner Output (of every instance) -> out
-    const inGain = host.dsp.create('bus');
-    const outGain = host.dsp.create('bus');
-    const patch = await host.createPatch(outGain);
-    let inst = null; // this module (its getMidiTargets is set by the parent patch)
-    // ---- what the inner Output passes out (rt.outer of every instance's runtime) ----
-    const outNotes = new Map(); // note id -> target modules it was sent to (its mod / off follow it)
-    const outer = {
-      // modules our control cables reach (an Output there passes on up)
-      targets: () => (owner && entry
-        ? owner.cables.filter((c) => c.from === entry.id).map((c) => owner.modules.get(c.to))
-          .filter((t) => t && owner.signals(entry, t).mod).flatMap((t) => owner.controlTargets(t))
-        : []),
-      noteOn(id, ...args) {
-        const ts = inst?.getMidiTargets?.() ?? [];
-        outNotes.set(id, ts);
-        ts.forEach((t) => t.noteOn(id, ...args));
-      },
-      noteMod(id, ...args) {
-        outNotes.get(id)?.forEach((t) => t.noteMod(id, ...args));
-      },
-      noteOff(id) {
-        const ts = outNotes.get(id);
-        outNotes.delete(id);
-        ts?.forEach((t) => t.noteOff(id));
-      },
-      allOff() {
-        for (const [id, ts] of outNotes) ts.forEach((t) => t.noteOff(id));
-        outNotes.clear();
-      },
-    };
-    patch.outer = outer;
-    let target = 0;
-    let instances = 1;
-    let maps = []; // state.maps
-    let entry = null; // this module in its parent patch (attach)
-    let owner = null; // the parent patch runtime
-
-    const route = () => {
-      inGain.disconnect();
-      for (const rt of runtimes()) {
-        const t = rt.modules.get(target);
-        if (t?.inst.input && (!t.def.audioThrough || t.values.mode > 0)) inGain.connect(t.inst.input);
-      }
-    };
-    patch.listeners.add(route);
-
-    // OPERATOR's input is modulation, not a replacement for its MIDI-triggered voice.
-    const midiTarget = () => {
-      const t = patch.modules.get(target);
-      return !!t && t.def.acceptsMidi && (!t.def.hasInput || t.def.audioThrough || t.def.type === 'OPERATOR');
-    };
-    const wanted = () => (midiTarget()
-      ? Math.min(instances, host.dsp.maxInstances?.(outGain.h, host.salt) ?? MAX_INSTANCES)
-      : 1);
-
-    // ---- hidden copies (instances 2..N), rebuilt on structure changes, values mirrored ----
-    const clones = []; // { rt, sig }
-    let destroyed = false;
-    let pending = false;
-    let syncing = null;
-    const runtimes = () => [patch, ...clones.map((c) => c.rt)];
-    const hasMultiple = (rt) => [...rt.modules.values()].some((e) => e.inst.patch
-      && (e.values.instances > 1 || hasMultiple(e.inst.patch)));
-    const instanceRestriction = () => owner?.hasMultipleInstances
-      ? 'Instances are managed by a parent PATCH'
-      : hasMultiple(patch) ? 'A nested PATCH already uses multiple instances' : '';
-    route();
-
-    async function syncNow() {
-      let rebuilt = false;
-      while (pending && !destroyed) {
-        pending = false;
-        const n = wanted();
-        while (clones.length > n - 1) { clones.pop().rt.destroy(); rebuilt = true; }
-        const data = patch.toJSON();
-        const sig = structure(data);
-        for (let k = 0; k < n - 1 && !destroyed; k++) {
-          const c = clones[k];
-          if (c && c.sig === sig) { applyValues(c.rt, data); continue; }
-          const rt = await host.createPatch(outGain, k + 1);
-          rt.parentEntry = entry;
-          rt.outer = outer;
-          await rt.load(data);
-          if (destroyed || pending) { rt.destroy(); break; } // changed meanwhile: start over
-          c?.rt.destroy();
-          clones[k] = { rt, sig };
-          rebuilt = true;
-        }
-      }
-      syncing = null;
-      if (rebuilt && !destroyed) route();
-      if (rebuilt && !destroyed) owner?.engine.syncPlayback?.();
-      // modulation of mapped controllers is routed to every instance: new copies need new routes
-      if (rebuilt && !destroyed && maps.length) owner?.changed();
-    }
-    const sync = () => {
-      pending = true;
-      if (host.dsp.deferSync?.()) return Promise.resolve();
-      if (!syncing) {
-        syncing = Promise.resolve().then(syncNow).catch((error) => {
-          syncing = null;
-          if (owner?.engine.onError) owner.engine.onError(error);
-          else console.error('Patch instance synchronization failed:', error);
-          throw error;
-        });
-        syncing.catch(() => {}); // watchers do not await; explicit sync callers receive the rejection
-      }
-      return syncing;
-    };
-    patch.watchers.add(sync);
-
-    // MIDI goes only to the Input Module (of one instance); other modules inside get notes only
-    // through inner MIDI cables. Input Module 0 passes the notes straight on to the inner Output.
-    const notes = new Map(); // note id -> { rt, insts, off }
-    const midiOf = (rt) => {
-      const t = rt.modules.get(target);
-      return t && (target === 0 || t.def.acceptsMidi) ? [t.inst] : [];
-    };
-    let next = 0;
-    const pickRuntime = () => {
-      const all = runtimes().slice(0, wanted());
-      if (all.length === 1) return all[0];
-      const busy = new Set();
-      const held = new Set(); // instances playing a held live note: taken only when all are
-      for (const n of notes.values()) if (!n.off) { busy.add(n.rt); if (n.live) held.add(n.rt); }
-      const first = (skip) => {
-        for (let i = 0; i < all.length; i++) {
-          const j = (next + i) % all.length;
-          if (!skip.has(all[j])) return j;
-        }
-        return -1;
-      };
-      let k = first(busy);
-      if (k < 0) k = first(held);
-      if (k < 0) k = next % all.length;
-      next = k + 1;
-      return all[k];
-    };
-    // targetsOf(rt): the modules of instance rt that get the note
-    const playIn = (targetsOf, id, pitch, vel, phase, time, live = false) => {
-      const now = Date.now();
-      for (const [k, n] of notes) if ((n.off && now - n.off > RELEASE_KEEP_MS) || n.rt.dead) notes.delete(k);
-      const rt = pickRuntime();
-      const insts = targetsOf(rt);
-      insts.forEach((i) => i.noteOn(id, pitch, vel, phase, time));
-      notes.set(id, { rt, insts, off: 0, live });
-    };
-
-    const apply = (id, v) => {
-      inst.validateParam(id, v);
-      if (id === 'inputModule') { target = v | 0; route(); sync(); }
-      else if (id === 'instances') { instances = Math.max(1, Math.min(MAX_INSTANCES, v | 0)); sync(); }
-    };
-
-    // ---- mapped controllers ----
-    const mapOf = (key) => maps.find((m) => m.key === key);
-    const innerParam = (m) => {
-      const t = patch.modules.get(m.module);
-      const p = t && paramsOf(t).find((q) => q.id === m.param);
-      return p ? { t, p } : null;
-    };
-    // entry.values[key] always shows the inner controller's (saved) value
-    const mirror = () => {
-      if (!entry) return;
-      for (const k of Object.keys(entry.values)) if (MAP_KEY.test(k) && !mapOf(k)) delete entry.values[k];
-      for (const m of maps) {
-        const t = patch.modules.get(m.module);
-        if (t && m.param in t.values) entry.values[m.key] = t.values[m.param];
-        else delete entry.values[m.key];
-      }
-    };
-    const mappedParam = (m) => {
-      const r = innerParam(m);
-      if (!r) return null; // its module (or controller) is gone: listed as missing in the dialog
-      const { t, p } = r;
-      return {
-        id: m.key,
-        label: m.label || p.label,
-        min: p.min,
-        get max() { return p.max; },
-        get disabled() { return p.disabled; },
-        get disabledReason() { return p.disabledReason; },
-        default: p.default ?? p.min,
-        ...(p.step !== undefined ? { step: p.step } : {}),
-        get drivenStep() { return p.drivenStep; },
-        ...(p.wheelStep ? { wheelStep: p.wheelStep } : {}),
-        ...(p.wheelSingleStep ? { wheelSingleStep: p.wheelSingleStep } : {}),
-        ...(p.scale ? { scale: p.scale } : {}),
-        ...(p.options ? { options: p.options } : {}),
-        ...(p.snapValues ? { snapValues: () => p.snapValues(t.values) } : {}),
-        format: (v) => (p.format ? p.format(v, t.values) : p.options ? p.options[v] : String(+(+v).toFixed(3))),
-        map: m,
-        routes: () => runtimes().flatMap((rt) => rt.routesTo(m.module, m.param)),
-      };
-    };
-    // a modulator in our parent patch drives a mapped controller (it is applied on the inner kernels)
-    patch.drivenFromOutside = (tid, pid) => maps.some((m) => m.module === tid && m.param === pid && owner?.isDriven(entry.id, m.key, true));
-    // a driven inner controller moved: ours follows (and so on up), without an undo step
-    patch.forward = (tid, pid, v) => {
-      for (const m of maps) {
-        if (m.module !== tid || m.param !== pid || !entry || entry.values[m.key] === v) continue;
-        entry.values[m.key] = v;
-        owner?.engine.onDrive?.(entry, m.key, v);
-        owner?.forward?.(entry.id, m.key, v);
-      }
-    };
-
-    inst = {
-      node: outGain,
-      input: inGain,
-      patch,
-      // what our cables carry besides audio: notes / modulation cabled into the inner Output
-      // (audio: some module inside cables sound into the Output; only used for the cable's look)
-      outSignals: () => {
-        const o = patch.modules.get(0);
-        return {
-          audio: patch.cables.some((c) => c.to === 0 && patch.signals(patch.modules.get(c.from), o).audio),
-          midi: patch.hasMidiInput(0),
-          mod: patch.passOutControllers().size > 0,
+    type: 'PATCH',
+    color: '#ff0000',
+    label: 'Patch (folder)',
+    acceptsMidi: true, // forwarded to every MIDI-capable module inside
+    hasInput: true,
+    hasOutput: true,
+    params: [
+        // default 1: the first module inserted inside (always id 1) gets the input right away
+        { id: 'inputModule', label: 'Input Module', min: 0, max: 1, default: 1, step: 1 },
+        { id: 'instances', label: 'Instances', min: 1, max: MAX_INSTANCES, default: 1, step: 1 },
+    ],
+    defaultState: () => ({ maps: [] }),
+    normalizeState: normalizeMaps,
+    view: (entry, api) => api.patchControllers?.(entry) ?? null, // "Controllers…" button (main.js)
+    async create(_ctx, def, host) {
+        // signal buses: in -> the Input Module inside; the inner Output (of every instance) -> out
+        const inGain = host.dsp.create('bus');
+        const outGain = host.dsp.create('bus');
+        const patch = await host.createPatch(outGain);
+        let inst = null; // this module (its getMidiTargets is set by the parent patch)
+        // ---- what the inner Output passes out (rt.outer of every instance's runtime) ----
+        const outNotes = new Map(); // note id -> target modules it was sent to (its mod / off follow it)
+        const outer = {
+            // modules our control cables reach (an Output there passes on up)
+            targets: () => (owner && entry
+                ? owner.cables.filter((c) => c.from === entry.id).map((c) => owner.modules.get(c.to))
+                    .filter((t) => t && owner.signals(entry, t).mod).flatMap((t) => owner.controlTargets(t))
+                : []),
+            noteOn(id, ...args) {
+                const ts = inst?.getMidiTargets?.() ?? [];
+                outNotes.set(id, ts);
+                ts.forEach((t) => t.noteOn(id, ...args));
+            },
+            noteMod(id, ...args) {
+                outNotes.get(id)?.forEach((t) => t.noteMod(id, ...args));
+            },
+            noteOff(id) {
+                const ts = outNotes.get(id);
+                outNotes.delete(id);
+                ts?.forEach((t) => t.noteOff(id));
+            },
+            allOff() {
+                for (const [id, ts] of outNotes) ts.forEach((t) => t.noteOff(id));
+                outNotes.clear();
+            },
         };
-      },
-      // a MIDI cable of ours was removed: end the notes we sent over it
-      releaseTarget(t) {
-        for (const [id, ts] of outNotes) {
-          const i = ts.indexOf(t);
-          if (i < 0) continue;
-          ts.splice(i, 1);
-          t.noteOff(id);
-        }
-      },
-      get clones() { return clones.map((c) => c.rt); },
-      sync,
-      validateParam(id, v) {
-        const m = mapOf(id);
-        if (m) {
-          patch.modules.get(m.module)?.inst.validateParam?.(m.param, v);
-        } else if (id === 'instances' && v > 1) {
-          const reason = instanceRestriction();
-          if (reason) throw new Error(`PATCH Instances: ${reason}.\n\n${INSTANCE_LIMIT_MESSAGE}`);
-        }
-      },
-      // slider range follows the highest module id inside; mapped controllers follow
-      params: () => [
-        { ...def.params[0], max: Math.max(1, ...patch.modules.keys()) },
-        {
-          ...def.params[1],
-          get max() { return instanceRestriction() ? 1 : MAX_INSTANCES; },
-          get disabled() { return !!instanceRestriction(); },
-          get disabledReason() { return instanceRestriction(); },
-          format: (v) => instanceRestriction() ? `1 · ${instanceRestriction()}` : (v <= 1 ? '1' : midiTarget() ? `${v} · round robin` : `${v} · off (Input Module is not a MIDI module)`),
-        },
-        ...maps.map(mappedParam).filter(Boolean).map((p, i) => Object.assign(p, { number: FIRST_MAPPED_CONTROLLER + i })),
-      ],
-      ctl: outGain, // receives modulation of Input Module / Instances (applied by onModulated)
-      attach(e, rt) {
-        entry = e;
-        owner = rt;
-        patch.parentEntry = e;
-        mirror();
-      },
-      mirror,
-      setState(st) {
-        maps = normalizeMaps(st).maps;
-        mirror();
-      },
-      setParam(id, v) {
-        const m = mapOf(id);
-        if (m) {
-          if (innerParam(m) && patch.modules.get(m.module).values[m.param] !== v) patch.setParam(m.module, m.param, v);
-          return;
-        }
-        if (MAP_KEY.test(id)) return; // a mapping that was just removed
-        apply(id, v);
-        outGain.param(id, v);
-      },
-      // automation of a mapped controller: drive the inner one (every instance), no undo step
-      driveParam(id, v) {
-        const m = mapOf(id);
-        if (!m) return MAP_KEY.test(id);
-        runtimes().forEach((rt) => rt.driveId(m.module, m.param, v));
-        return true;
-      },
-      onModulated: (id, v) => apply(id, v),
-      // a note's mod/off go to the modules that got its noteOn, even if cables changed since
-      // (released notes stay known for a while, so drift still reaches their release tail)
-      noteOn(id, pitch, vel, phase, time) {
-        playIn(midiOf, id, pitch, vel, phase, time);
-      },
-      // Live notes (keyboard, MIDI device) played on a module inside (ids: its module numbers
-      // below this Patch; none: this Patch itself) join the round robin like clip notes: each goes to that module in a
-      // free instance, and clip notes skip the instances held by live notes (and vice versa).
-      // null with a single instance: the module is played directly.
-      liveTarget(ids) {
-        if (wanted() <= 1) return null;
-        const live = new Set();
-        const at = (rt) => {
-          if (!ids.length) return midiOf(rt); // played on this Patch itself
-          for (const k of ids.slice(0, -1)) rt = rt?.modules.get(k)?.inst.patch;
-          const e = rt?.modules.get(ids.at(-1));
-          return e?.def.acceptsMidi ? [e.inst] : [];
+        patch.outer = outer;
+        let target = 0;
+        let instances = 1;
+        let maps = []; // state.maps
+        let entry = null; // this module in its parent patch (attach)
+        let owner = null; // the parent patch runtime
+
+        const route = () => {
+            inGain.disconnect();
+            for (const rt of runtimes()) {
+                const t = rt.modules.get(target);
+                if (t?.inst.input && (!t.def.audioThrough || t.values.mode > 0)) inGain.connect(t.inst.input);
+            }
         };
-        return {
-          noteOn(id, pitch, vel, phase, time) { live.add(id); playIn(at, id, pitch, vel, phase, time, true); },
-          noteMod: (id, pitch, vel) => inst.noteMod(id, pitch, vel),
-          noteOff(id) { live.delete(id); inst.noteOff(id); },
-          allOff() { [...live].forEach((id) => this.noteOff(id)); },
+        patch.listeners.add(route);
+
+        // OPERATOR's input is modulation, not a replacement for its MIDI-triggered voice.
+        const midiTarget = () => {
+            const t = patch.modules.get(target);
+            return !!t && t.def.acceptsMidi && (!t.def.hasInput || t.def.audioThrough || t.def.type === 'OPERATOR');
         };
-      },
-      noteMod(id, pitch, vel) {
-        const n = notes.get(id);
-        if (n && !n.rt.dead) n.insts.forEach((i) => i.noteMod(id, pitch, vel));
-      },
-      noteOff(id) {
-        const n = notes.get(id);
-        if (!n || n.off) return;
-        n.off = Date.now();
-        if (!n.rt.dead) n.insts.forEach((i) => i.noteOff(id));
-      },
-      allOff() {
-        notes.clear();
-        runtimes().forEach((rt) => {
-          midiOf(rt).forEach((i) => i.allOff());
-          for (const e of rt.modules.values()) if (e.def.midiOut && !e.def.acceptsMidi) e.inst.allOff();
-        });
-      },
-      destroy() {
-        destroyed = true;
-        outer.allOff();
-        clones.splice(0).forEach((c) => c.rt.destroy());
-        patch.destroy();
-        inGain.destroy();
-        outGain.destroy();
-      },
-    };
-    return inst;
-  },
+        const wanted = () => (midiTarget()
+            ? Math.min(instances, host.dsp.maxInstances?.(outGain.h, host.salt) ?? MAX_INSTANCES)
+            : 1);
+
+        // ---- hidden copies (instances 2..N), rebuilt on structure changes, values mirrored ----
+        const clones = []; // { rt, sig }
+        let destroyed = false;
+        let pending = false;
+        let syncing = null;
+        const runtimes = () => [patch, ...clones.map((c) => c.rt)];
+        const hasMultiple = (rt) => [...rt.modules.values()].some((e) => e.inst.patch
+            && (e.values.instances > 1 || hasMultiple(e.inst.patch)));
+        const instanceRestriction = () => owner?.hasMultipleInstances
+            ? 'Instances are managed by a parent PATCH'
+            : hasMultiple(patch) ? 'A nested PATCH already uses multiple instances' : '';
+        route();
+
+        async function syncNow() {
+            let rebuilt = false;
+            while (pending && !destroyed) {
+                pending = false;
+                const n = wanted();
+                while (clones.length > n - 1) { clones.pop().rt.destroy(); rebuilt = true; }
+                const data = patch.toJSON();
+                const sig = structure(data);
+                for (let k = 0; k < n - 1 && !destroyed; k++) {
+                    const c = clones[k];
+                    if (c && c.sig === sig) { applyValues(c.rt, data); continue; }
+                    const rt = await host.createPatch(outGain, k + 1);
+                    rt.parentEntry = entry;
+                    rt.outer = outer;
+                    await rt.load(data);
+                    if (destroyed || pending) { rt.destroy(); break; } // changed meanwhile: start over
+                    c?.rt.destroy();
+                    clones[k] = { rt, sig };
+                    rebuilt = true;
+                }
+            }
+            syncing = null;
+            if (rebuilt && !destroyed) route();
+            if (rebuilt && !destroyed) owner?.engine.syncPlayback?.();
+            // modulation of mapped controllers is routed to every instance: new copies need new routes
+            if (rebuilt && !destroyed && maps.length) owner?.changed();
+        }
+        const sync = () => {
+            pending = true;
+            if (host.dsp.deferSync?.()) return Promise.resolve();
+            if (!syncing) {
+                syncing = Promise.resolve().then(syncNow).catch((error) => {
+                    syncing = null;
+                    if (owner?.engine.onError) owner.engine.onError(error);
+                    else console.error('Patch instance synchronization failed:', error);
+                    throw error;
+                });
+                syncing.catch(() => {}); // watchers do not await; explicit sync callers receive the rejection
+            }
+            return syncing;
+        };
+        patch.watchers.add(sync);
+
+        // MIDI goes only to the Input Module (of one instance); other modules inside get notes only
+        // through inner MIDI cables. Input Module 0 passes the notes straight on to the inner Output.
+        const notes = new Map(); // note id -> { rt, insts, off }
+        const midiOf = (rt) => {
+            const t = rt.modules.get(target);
+            return t && (target === 0 || t.def.acceptsMidi) ? [t.inst] : [];
+        };
+        let next = 0;
+        const pickRuntime = () => {
+            const all = runtimes().slice(0, wanted());
+            if (all.length === 1) return all[0];
+            const busy = new Set();
+            const held = new Set(); // instances playing a held live note: taken only when all are
+            for (const n of notes.values()) if (!n.off) { busy.add(n.rt); if (n.live) held.add(n.rt); }
+            const first = (skip) => {
+                for (let i = 0; i < all.length; i++) {
+                    const j = (next + i) % all.length;
+                    if (!skip.has(all[j])) return j;
+                }
+                return -1;
+            };
+            let k = first(busy);
+            if (k < 0) k = first(held);
+            if (k < 0) k = next % all.length;
+            next = k + 1;
+            return all[k];
+        };
+        // targetsOf(rt): the modules of instance rt that get the note
+        const playIn = (targetsOf, id, pitch, vel, phase, time, live = false) => {
+            const now = Date.now();
+            for (const [k, n] of notes) if ((n.off && now - n.off > RELEASE_KEEP_MS) || n.rt.dead) notes.delete(k);
+            const rt = pickRuntime();
+            const insts = targetsOf(rt);
+            insts.forEach((i) => i.noteOn(id, pitch, vel, phase, time));
+            notes.set(id, { rt, insts, off: 0, live });
+        };
+
+        const apply = (id, v) => {
+            inst.validateParam(id, v);
+            if (id === 'inputModule') { target = v | 0; route(); sync(); }
+            else if (id === 'instances') { instances = Math.max(1, Math.min(MAX_INSTANCES, v | 0)); sync(); }
+        };
+
+        // ---- mapped controllers ----
+        const mapOf = (key) => maps.find((m) => m.key === key);
+        const innerParam = (m) => {
+            const t = patch.modules.get(m.module);
+            const p = t && paramsOf(t).find((q) => q.id === m.param);
+            return p ? { t, p } : null;
+        };
+        // entry.values[key] always shows the inner controller's (saved) value
+        const mirror = () => {
+            if (!entry) return;
+            for (const k of Object.keys(entry.values)) if (MAP_KEY.test(k) && !mapOf(k)) delete entry.values[k];
+            for (const m of maps) {
+                const t = patch.modules.get(m.module);
+                if (t && m.param in t.values) entry.values[m.key] = t.values[m.param];
+                else delete entry.values[m.key];
+            }
+        };
+        const mappedParam = (m) => {
+            const r = innerParam(m);
+            if (!r) return null; // its module (or controller) is gone: listed as missing in the dialog
+            const { t, p } = r;
+            return {
+                id: m.key,
+                label: m.label || p.label,
+                min: p.min,
+                get max() { return p.max; },
+                get disabled() { return p.disabled; },
+                get disabledReason() { return p.disabledReason; },
+                default: p.default ?? p.min,
+                ...(p.step !== undefined ? { step: p.step } : {}),
+                get drivenStep() { return p.drivenStep; },
+                ...(p.wheelStep ? { wheelStep: p.wheelStep } : {}),
+                ...(p.wheelSingleStep ? { wheelSingleStep: p.wheelSingleStep } : {}),
+                ...(p.scale ? { scale: p.scale } : {}),
+                ...(p.options ? { options: p.options } : {}),
+                ...(p.snapValues ? { snapValues: () => p.snapValues(t.values) } : {}),
+                format: (v) => (p.format ? p.format(v, t.values) : p.options ? p.options[v] : String(+(+v).toFixed(3))),
+                map: m,
+                routes: () => runtimes().flatMap((rt) => rt.routesTo(m.module, m.param)),
+            };
+        };
+        // a modulator in our parent patch drives a mapped controller (it is applied on the inner kernels)
+        patch.drivenFromOutside = (tid, pid) => maps.some((m) => m.module === tid && m.param === pid && owner?.isDriven(entry.id, m.key, true));
+        // a driven inner controller moved: ours follows (and so on up), without an undo step
+        patch.forward = (tid, pid, v) => {
+            for (const m of maps) {
+                if (m.module !== tid || m.param !== pid || !entry || entry.values[m.key] === v) continue;
+                entry.values[m.key] = v;
+                owner?.engine.onDrive?.(entry, m.key, v);
+                owner?.forward?.(entry.id, m.key, v);
+            }
+        };
+
+        inst = {
+            node: outGain,
+            input: inGain,
+            patch,
+            // what our cables carry besides audio: notes / modulation cabled into the inner Output
+            // (audio: some module inside cables sound into the Output; only used for the cable's look)
+            outSignals: () => {
+                const o = patch.modules.get(0);
+                return {
+                    audio: patch.cables.some((c) => c.to === 0 && patch.signals(patch.modules.get(c.from), o).audio),
+                    midi: patch.hasMidiInput(0),
+                    mod: patch.passOutControllers().size > 0,
+                };
+            },
+            // a MIDI cable of ours was removed: end the notes we sent over it
+            releaseTarget(t) {
+                for (const [id, ts] of outNotes) {
+                    const i = ts.indexOf(t);
+                    if (i < 0) continue;
+                    ts.splice(i, 1);
+                    t.noteOff(id);
+                }
+            },
+            get clones() { return clones.map((c) => c.rt); },
+            sync,
+            validateParam(id, v) {
+                const m = mapOf(id);
+                if (m) {
+                    patch.modules.get(m.module)?.inst.validateParam?.(m.param, v);
+                } else if (id === 'instances' && v > 1) {
+                    const reason = instanceRestriction();
+                    if (reason) throw new Error(`PATCH Instances: ${reason}.\n\n${INSTANCE_LIMIT_MESSAGE}`);
+                }
+            },
+            // slider range follows the highest module id inside; mapped controllers follow
+            params: () => [
+                { ...def.params[0], max: Math.max(1, ...patch.modules.keys()) },
+                {
+                    ...def.params[1],
+                    get max() { return instanceRestriction() ? 1 : MAX_INSTANCES; },
+                    get disabled() { return !!instanceRestriction(); },
+                    get disabledReason() { return instanceRestriction(); },
+                    format: (v) => instanceRestriction() ? `1 · ${instanceRestriction()}` : (v <= 1 ? '1' : midiTarget() ? `${v} · round robin` : `${v} · off (Input Module is not a MIDI module)`),
+                },
+                ...maps.map(mappedParam).filter(Boolean).map((p, i) => Object.assign(p, { number: FIRST_MAPPED_CONTROLLER + i })),
+            ],
+            ctl: outGain, // receives modulation of Input Module / Instances (applied by onModulated)
+            attach(e, rt) {
+                entry = e;
+                owner = rt;
+                patch.parentEntry = e;
+                mirror();
+            },
+            mirror,
+            setState(st) {
+                maps = normalizeMaps(st).maps;
+                mirror();
+            },
+            setParam(id, v) {
+                const m = mapOf(id);
+                if (m) {
+                    if (innerParam(m) && patch.modules.get(m.module).values[m.param] !== v) patch.setParam(m.module, m.param, v);
+                    return;
+                }
+                if (MAP_KEY.test(id)) return; // a mapping that was just removed
+                apply(id, v);
+                outGain.param(id, v);
+            },
+            // automation of a mapped controller: drive the inner one (every instance), no undo step
+            driveParam(id, v) {
+                const m = mapOf(id);
+                if (!m) return MAP_KEY.test(id);
+                runtimes().forEach((rt) => rt.driveId(m.module, m.param, v));
+                return true;
+            },
+            onModulated: (id, v) => apply(id, v),
+            // a note's mod/off go to the modules that got its noteOn, even if cables changed since
+            // (released notes stay known for a while, so drift still reaches their release tail)
+            noteOn(id, pitch, vel, phase, time) {
+                playIn(midiOf, id, pitch, vel, phase, time);
+            },
+            // Live notes (keyboard, MIDI device) played on a module inside (ids: its module numbers
+            // below this Patch; none: this Patch itself) join the round robin like clip notes: each goes to that module in a
+            // free instance, and clip notes skip the instances held by live notes (and vice versa).
+            // null with a single instance: the module is played directly.
+            liveTarget(ids) {
+                if (wanted() <= 1) return null;
+                const live = new Set();
+                const at = (rt) => {
+                    if (!ids.length) return midiOf(rt); // played on this Patch itself
+                    for (const k of ids.slice(0, -1)) rt = rt?.modules.get(k)?.inst.patch;
+                    const e = rt?.modules.get(ids.at(-1));
+                    return e?.def.acceptsMidi ? [e.inst] : [];
+                };
+                return {
+                    noteOn(id, pitch, vel, phase, time) { live.add(id); playIn(at, id, pitch, vel, phase, time, true); },
+                    noteMod: (id, pitch, vel) => inst.noteMod(id, pitch, vel),
+                    noteOff(id) { live.delete(id); inst.noteOff(id); },
+                    allOff() { [...live].forEach((id) => this.noteOff(id)); },
+                };
+            },
+            noteMod(id, pitch, vel) {
+                const n = notes.get(id);
+                if (n && !n.rt.dead) n.insts.forEach((i) => i.noteMod(id, pitch, vel));
+            },
+            noteOff(id) {
+                const n = notes.get(id);
+                if (!n || n.off) return;
+                n.off = Date.now();
+                if (!n.rt.dead) n.insts.forEach((i) => i.noteOff(id));
+            },
+            allOff() {
+                notes.clear();
+                runtimes().forEach((rt) => {
+                    midiOf(rt).forEach((i) => i.allOff());
+                    for (const e of rt.modules.values()) if (e.def.midiOut && !e.def.acceptsMidi) e.inst.allOff();
+                });
+            },
+            destroy() {
+                destroyed = true;
+                outer.allOff();
+                clones.splice(0).forEach((c) => c.rt.destroy());
+                patch.destroy();
+                inGain.destroy();
+                outGain.destroy();
+            },
+        };
+        return inst;
+    },
 };

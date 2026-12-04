@@ -8,46 +8,46 @@ const observers = [];
 globalThis.requestAnimationFrame = (fn) => { frames.set(++nextFrame, fn); return nextFrame; };
 globalThis.cancelAnimationFrame = (id) => frames.delete(id);
 globalThis.ResizeObserver = class {
-  constructor(fn) { observers.push(fn); }
-  observe() {}
+    constructor(fn) { observers.push(fn); }
+    observe() {}
 };
 globalThis.window = new EventTarget();
 globalThis.document = Object.assign(new EventTarget(), { activeElement: null, hidden: false });
 
 class Bar extends EventTarget {
-  clientWidth = 300;
-  scrollWidth = 900;
-  quantum = 0;
-  position = 0;
-  classes = new Set();
-  classList = {
-    toggle: (name, value) => value ? this.classes.add(name) : this.classes.delete(name),
-  };
-  get scrollLeft() { return this.position; }
-  set scrollLeft(value) {
-    if (this.quantum) value = Math.round(value / this.quantum) * this.quantum;
-    this.position = Math.max(0, Math.min(this.scrollWidth - this.clientWidth, value));
-  }
-  getBoundingClientRect() { return { left: 100, right: 100 + this.clientWidth, width: this.clientWidth }; }
-  contains(el) { return el?.bar === this; }
+    clientWidth = 300;
+    scrollWidth = 900;
+    quantum = 0;
+    position = 0;
+    classes = new Set();
+    classList = {
+        toggle: (name, value) => value ? this.classes.add(name) : this.classes.delete(name),
+    };
+    get scrollLeft() { return this.position; }
+    set scrollLeft(value) {
+        if (this.quantum) value = Math.round(value / this.quantum) * this.quantum;
+        this.position = Math.max(0, Math.min(this.scrollWidth - this.clientWidth, value));
+    }
+    getBoundingClientRect() { return { left: 100, right: 100 + this.clientWidth, width: this.clientWidth }; }
+    contains(el) { return el?.bar === this; }
 }
 const bar = new Bar();
 const content = {};
 createHoverToolbar(bar, content);
 const fire = (target, type, props = {}) => {
-  const e = new Event(type, { cancelable: true });
-  Object.assign(e, { buttons: 0, pointerType: 'mouse', clientX: 250, ...props });
-  target.dispatchEvent(e);
-  return e;
+    const e = new Event(type, { cancelable: true });
+    Object.assign(e, { buttons: 0, pointerType: 'mouse', clientX: 250, ...props });
+    target.dispatchEvent(e);
+    return e;
 };
 const move = (x, props) => fire(bar, 'pointermove', { clientX: x, ...props });
 const advance = (ms) => {
-  for (let elapsed = 0; elapsed < ms; elapsed += 16) {
-    now += 16;
-    const pending = [...frames.values()];
-    frames.clear();
-    pending.forEach((fn) => fn(now));
-  }
+    for (let elapsed = 0; elapsed < ms; elapsed += 16) {
+        now += 16;
+        const pending = [...frames.values()];
+        frames.clear();
+        pending.forEach((fn) => fn(now));
+    }
 };
 const pause = () => fire(bar, 'pointerleave');
 const resize = () => observers.forEach((fn) => fn());
@@ -70,10 +70,10 @@ assert.equal(frames.size, 0);
 
 // The full pointer journey maps to the full scroll range, without edge-only zones.
 for (const [x, expected] of [[100, 0], [132, 0], [191, 150], [250, 300], [309, 450], [368, 600], [400, 600], [250, 300], [100, 0]]) {
-  move(x);
-  advance(16);
-  assert.equal(bar.scrollLeft, expected);
-  assert.equal(frames.size, 0, 'a stationary pointer never keeps scrolling');
+    move(x);
+    advance(16);
+    assert.equal(bar.scrollLeft, expected);
+    assert.equal(frames.size, 0, 'a stationary pointer never keeps scrolling');
 }
 // Pointer positions outside the row clamp to the endpoints.
 content.lastElementChild = { offsetWidth: 100 };
@@ -108,21 +108,21 @@ assert.equal(bar.scrollLeft, 450);
 
 // Clicking, leaving, typing, cancelling, wheeling and losing the window stop motion immediately.
 for (const event of ['pointerdown', 'pointerleave', 'pointercancel', 'keydown', 'wheel']) {
-  bar.scrollLeft = 100;
-  move(399);
-  advance(32);
-  move(150);
-  fire(bar, event);
-  const stopped = bar.scrollLeft;
-  advance(500);
-  assert.equal(bar.scrollLeft, stopped, `${event} pauses pan`);
-  assert.equal(frames.size, 0);
+    bar.scrollLeft = 100;
+    move(399);
+    advance(32);
+    move(150);
+    fire(bar, event);
+    const stopped = bar.scrollLeft;
+    advance(500);
+    assert.equal(bar.scrollLeft, stopped, `${event} pauses pan`);
+    assert.equal(frames.size, 0);
 }
 for (const props of [{ buttons: 1 }, { pointerType: 'touch' }]) {
-  bar.scrollLeft = 100;
-  move(399, props);
-  advance(100);
-  assert.equal(bar.scrollLeft, 100);
+    bar.scrollLeft = 100;
+    move(399, props);
+    advance(100);
+    assert.equal(bar.scrollLeft, 100);
 }
 move(399);
 advance(16);

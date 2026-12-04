@@ -15,34 +15,34 @@ import { SMOOTH_MAX_MS } from './velocity2ctl.dsp.js';
 const smoothLabel = (v) => (v < 0.5 ? 'Off (jump)' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(2)} s`);
 
 export default {
-  type: 'VELOCITY2CTL',
-  color: '#9a55a5',
-  label: 'VELOCITY2CTL (velocity → controller)',
-  acceptsMidi: true,
-  liveMidi: false, // not played by the MIDI device (selecting it does not take the keyboard)
-  hasInput: false,
-  hasOutput: true,
-  modulator: true,
-  params: [
-    { id: 'noteOffAction', label: 'Noteoff Action', min: 0, max: 2, default: 0, step: 1, options: ['Do Nothing', 'Control Down', 'Control Up'] },
-    { id: 'smooth', label: 'Smooth', min: 0, max: SMOOTH_MAX_MS, default: 0, step: 1, format: smoothLabel },
-    ...outParams(),
-  ],
-  create(_ctx, def, host) {
-    const node = host.dsp.create('velocity2ctl');
-    const send = (m) => node.send(m);
-    const inst = {
-      node,
-      input: null,
-      getTargets: () => [], // set by the patch: modules this module is cabled to
-      params: () => modulatorParams(inst, def),
-      setParam: (id, v) => node.param(id, v),
-      noteOn: (id, _pitch, velocity) => send({ type: 'noteOn', id, velocity }),
-      noteMod: (id, pitch, velocity) => send({ type: 'noteMod', notes: [[id, pitch, velocity]] }),
-      noteOff: (id) => send({ type: 'noteOff', id }),
-      allOff: () => send({ type: 'allOff' }),
-      destroy: () => node.destroy(),
-    };
-    return inst;
-  },
+    type: 'VELOCITY2CTL',
+    color: '#9a55a5',
+    label: 'VELOCITY2CTL (velocity → controller)',
+    acceptsMidi: true,
+    liveMidi: false, // not played by the MIDI device (selecting it does not take the keyboard)
+    hasInput: false,
+    hasOutput: true,
+    modulator: true,
+    params: [
+        { id: 'noteOffAction', label: 'Noteoff Action', min: 0, max: 2, default: 0, step: 1, options: ['Do Nothing', 'Control Down', 'Control Up'] },
+        { id: 'smooth', label: 'Smooth', min: 0, max: SMOOTH_MAX_MS, default: 0, step: 1, format: smoothLabel },
+        ...outParams(),
+    ],
+    create(_ctx, def, host) {
+        const node = host.dsp.create('velocity2ctl');
+        const send = (m) => node.send(m);
+        const inst = {
+            node,
+            input: null,
+            getTargets: () => [], // set by the patch: modules this module is cabled to
+            params: () => modulatorParams(inst, def),
+            setParam: (id, v) => node.param(id, v),
+            noteOn: (id, _pitch, velocity) => send({ type: 'noteOn', id, velocity }),
+            noteMod: (id, pitch, velocity) => send({ type: 'noteMod', notes: [[id, pitch, velocity]] }),
+            noteOff: (id) => send({ type: 'noteOff', id }),
+            allOff: () => send({ type: 'allOff' }),
+            destroy: () => node.destroy(),
+        };
+        return inst;
+    },
 };

@@ -2,48 +2,48 @@ import assert from 'node:assert/strict';
 import { initWidgets } from '../src/widgets.js';
 
 class Element extends EventTarget {
-  constructor(tagName) {
-    super();
-    Object.assign(this, { tagName, children: [], attributes: {}, disabled: false, readOnly: false });
-  }
-  append(...children) { this.children.push(...children); }
-  before(el) { this.wrapper = el; }
-  setAttribute(key, value) { this.attributes[key] = value; }
-  getAttribute(key) { return this.attributes[key] ?? null; }
-  matches(selector) { return selector.split(', ').includes(this.tagName); }
-  closest(selector) { return selector === 'dialog' && this.dialog ? this.dialog : null; }
-  focus() { document.activeElement = this; }
-  blur() { if (document.activeElement === this) document.activeElement = body; }
-  select() { this.textSelected = true; }
+    constructor(tagName) {
+        super();
+        Object.assign(this, { tagName, children: [], attributes: {}, disabled: false, readOnly: false });
+    }
+    append(...children) { this.children.push(...children); }
+    before(el) { this.wrapper = el; }
+    setAttribute(key, value) { this.attributes[key] = value; }
+    getAttribute(key) { return this.attributes[key] ?? null; }
+    matches(selector) { return selector.split(', ').includes(this.tagName); }
+    closest(selector) { return selector === 'dialog' && this.dialog ? this.dialog : null; }
+    focus() { document.activeElement = this; }
+    blur() { if (document.activeElement === this) document.activeElement = body; }
+    select() { this.textSelected = true; }
 }
 
 class NumberInput extends Element {
-  constructor({ step = '1', min = '0', max = '64', value = '1' } = {}) {
-    super('input');
-    Object.assign(this, { id: 'number', step, min, max, value, validity: { badInput: false }, title: '', labels: [{ textContent: 'Count' }] });
-  }
-  get value() { return this.current; }
-  set value(value) { this.current = String(value); }
-  get valueAsNumber() { return this.value === '' ? NaN : +this.value; }
-  stepUp(steps) { this.value = Math.max(+this.min, Math.min(+this.max, +this.value + steps * (+this.step || 1))); }
-  stepDown(steps) { this.stepUp(-steps); }
-  reportValidity() { this.reportedInvalid = true; }
+    constructor({ step = '1', min = '0', max = '64', value = '1' } = {}) {
+        super('input');
+        Object.assign(this, { id: 'number', step, min, max, value, validity: { badInput: false }, title: '', labels: [{ textContent: 'Count' }] });
+    }
+    get value() { return this.current; }
+    set value(value) { this.current = String(value); }
+    get valueAsNumber() { return this.value === '' ? NaN : +this.value; }
+    stepUp(steps) { this.value = Math.max(+this.min, Math.min(+this.max, +this.value + steps * (+this.step || 1))); }
+    stepDown(steps) { this.stepUp(-steps); }
+    reportValidity() { this.reportedInvalid = true; }
 }
 
 class Select extends Element {
-  constructor() {
-    super('select');
-    this.index = 1;
-    this.pickerCalls = 0;
-    const select = this;
-    this.options = Array.from({ length: 4 }, (_, index) => ({
-      value: String(index), disabled: false, hidden: false,
-      get selected() { return select.index === index; },
-      set selected(value) { if (value) select.index = index; },
-    }));
-  }
-  get selectedOptions() { return [this.options[this.index]]; }
-  showPicker() { this.pickerCalls++; }
+    constructor() {
+        super('select');
+        this.index = 1;
+        this.pickerCalls = 0;
+        const select = this;
+        this.options = Array.from({ length: 4 }, (_, index) => ({
+            value: String(index), disabled: false, hidden: false,
+            get selected() { return select.index === index; },
+            set selected(value) { if (value) select.index = index; },
+        }));
+    }
+    get selectedOptions() { return [this.options[this.index]]; }
+    showPicker() { this.pickerCalls++; }
 }
 
 const body = new Element('body');
@@ -54,15 +54,15 @@ const checkbox = new Element('input');
 const integer = new NumberInput();
 const time = new NumberInput({ step: 'any', max: '', value: '1.5' });
 const root = { querySelectorAll: (selector) => selector === 'select' ? [select]
-  : selector === 'input[type="checkbox"]' ? [checkbox] : [integer, time] };
+    : selector === 'input[type="checkbox"]' ? [checkbox] : [integer, time] };
 initWidgets(root, { numberStep: () => 0.25 });
 let clock = 0;
 const fire = (el, type, { gap = 200, ...props } = {}) => { // gap: ms since the previous event (wheel clicks)
-  const e = new Event(type, { cancelable: true });
-  Object.defineProperty(e, 'timeStamp', { value: clock += gap });
-  Object.assign(e, { button: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, ...props });
-  el.dispatchEvent(e);
-  return e;
+    const e = new Event(type, { cancelable: true });
+    Object.defineProperty(e, 'timeStamp', { value: clock += gap });
+    Object.assign(e, { button: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, ...props });
+    el.dispatchEvent(e);
+    return e;
 };
 const up = (input) => input.wrapper.children[1].children[0];
 const down = (input) => input.wrapper.children[1].children[1];
@@ -138,13 +138,13 @@ select.options[1].hidden = false;
 // Accelerated browser deltas still move exactly one enabled option in either direction.
 select.options[2].disabled = false;
 for (const [deltaY, deltaMode] of [[200, 0], [300, 0], [6, 1], [9, 1], [2, 2]]) {
-  select.index = 1;
-  const before = changes;
-  fire(select, 'wheel', { deltaY, deltaMode });
-  assert.equal(select.index, 2, `one option down for delta ${deltaY}, mode ${deltaMode}`);
-  fire(select, 'wheel', { deltaY: -deltaY, deltaMode });
-  assert.equal(select.index, 1, `one option up for delta ${deltaY}, mode ${deltaMode}`);
-  assert.equal(changes, before + 2, 'one change notification per scroll');
+    select.index = 1;
+    const before = changes;
+    fire(select, 'wheel', { deltaY, deltaMode });
+    assert.equal(select.index, 2, `one option down for delta ${deltaY}, mode ${deltaMode}`);
+    fire(select, 'wheel', { deltaY: -deltaY, deltaMode });
+    assert.equal(select.index, 1, `one option up for delta ${deltaY}, mode ${deltaMode}`);
+    assert.equal(changes, before + 2, 'one change notification per scroll');
 }
 select.options[2].disabled = true;
 select.index = 0;
@@ -226,53 +226,53 @@ assert.equal(fire(time, 'wheel', { deltaY: -100 }).defaultPrevented, false);
 // Chromium does), and the select must not open it again. Escape / a click elsewhere end the open
 // state, so the next click opens it at once.
 {
-  const frames = [];
-  globalThis.requestAnimationFrame = (f) => frames.push(f);
-  const frame = () => frames.splice(0).forEach((f) => f());
-  class OpenSelect extends Select {
-    open = false;
-    matches(selector) { return selector === ':open' ? this.open : super.matches(selector); }
-    showPicker() { super.showPicker(); this.open = true; }
-  }
-  const s = new OpenSelect();
-  initWidgets({ querySelectorAll: (q) => (q === 'select' ? [s] : []) });
-  const press = () => fire(s, 'mousedown');
-  press();
-  assert.equal(s.open, true);
-  frame();
-  s.open = false; // the browser closes the list on the click on the select...
-  assert.ok(press().defaultPrevented, '...which is not passed on to open the select');
-  assert.equal(s.pickerCalls, 1, 'no new picker: the list stays closed');
-  press();
-  assert.equal(s.pickerCalls, 2, 'the next click opens it again');
-  frame();
-  s.open = false; // Escape or a click elsewhere
-  frame();
-  press();
-  assert.equal(s.pickerCalls, 3, 'after it closed by itself, one click opens it');
-  frame();
-  // Chromium leaves it open until the click arrives: another auto popover shown closes the picker
-  let closers = 0;
-  const createElement = document.createElement;
-  document.body = new Element('body');
-  document.createElement = (tag) => Object.assign(new Element(tag), {
-    style: {}, remove() {}, hidePopover() {},
-    showPopover() { if (this.popover === 'auto') { closers++; s.open = false; } },
-  });
-  press();
-  assert.equal(s.pickerCalls, 3);
-  assert.deepEqual([s.open, closers], [false, 1], 'still open at the click: closed');
-  press();
-  assert.equal(s.pickerCalls, 4, 'and the next click opens it again');
-  frame();
-  s.open = false;
-  frame();
-  s.open = true; // opened from the keyboard: a click closes it too
-  press();
-  assert.deepEqual([s.pickerCalls, s.open, closers], [4, false, 2]);
-  document.createElement = createElement;
-  delete document.body;
-  delete globalThis.requestAnimationFrame;
+    const frames = [];
+    globalThis.requestAnimationFrame = (f) => frames.push(f);
+    const frame = () => frames.splice(0).forEach((f) => f());
+    class OpenSelect extends Select {
+        open = false;
+        matches(selector) { return selector === ':open' ? this.open : super.matches(selector); }
+        showPicker() { super.showPicker(); this.open = true; }
+    }
+    const s = new OpenSelect();
+    initWidgets({ querySelectorAll: (q) => (q === 'select' ? [s] : []) });
+    const press = () => fire(s, 'mousedown');
+    press();
+    assert.equal(s.open, true);
+    frame();
+    s.open = false; // the browser closes the list on the click on the select...
+    assert.ok(press().defaultPrevented, '...which is not passed on to open the select');
+    assert.equal(s.pickerCalls, 1, 'no new picker: the list stays closed');
+    press();
+    assert.equal(s.pickerCalls, 2, 'the next click opens it again');
+    frame();
+    s.open = false; // Escape or a click elsewhere
+    frame();
+    press();
+    assert.equal(s.pickerCalls, 3, 'after it closed by itself, one click opens it');
+    frame();
+    // Chromium leaves it open until the click arrives: another auto popover shown closes the picker
+    let closers = 0;
+    const createElement = document.createElement;
+    document.body = new Element('body');
+    document.createElement = (tag) => Object.assign(new Element(tag), {
+        style: {}, remove() {}, hidePopover() {},
+        showPopover() { if (this.popover === 'auto') { closers++; s.open = false; } },
+    });
+    press();
+    assert.equal(s.pickerCalls, 3);
+    assert.deepEqual([s.open, closers], [false, 1], 'still open at the click: closed');
+    press();
+    assert.equal(s.pickerCalls, 4, 'and the next click opens it again');
+    frame();
+    s.open = false;
+    frame();
+    s.open = true; // opened from the keyboard: a click closes it too
+    press();
+    assert.deepEqual([s.pickerCalls, s.open, closers], [4, false, 2]);
+    document.createElement = createElement;
+    delete document.body;
+    delete globalThis.requestAnimationFrame;
 }
 
 console.log('widget interaction tests passed');

@@ -1,43 +1,43 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+    push:
+        branches: [main]
+    workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+    contents: read
+    pages: write
+    id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+    group: pages
+    cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      # Install runtime codecs without downloading Electron or packaging tools.
-      - run: npm ci --omit=dev --ignore-scripts
-      - run: npm test
-      - name: Collect the static web app
-        run: node build-pages.mjs "$GITHUB_SHA"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+                with:
+                    node-version: 22
+            # Install runtime codecs without downloading Electron or packaging tools.
+            - run: npm ci --omit=dev --ignore-scripts
+            - run: npm test
+            - name: Collect the static web app
+                run: node build-pages.mjs "$GITHUB_SHA"
+            - uses: actions/configure-pages@v5
+            - uses: actions/upload-pages-artifact@v3
+                with:
+                    path: _site
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+    deploy:
+        needs: build
+        runs-on: ubuntu-latest
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - id: deployment
+                uses: actions/deploy-pages@v4

@@ -31,6 +31,7 @@ zig-out/
 .idea/
 .DS_Store
 Thumbs.db
+.editorconfig
 
 # Environment
 .env
