@@ -237,7 +237,9 @@ for (const feedback of [0, 20, 100]) {
     const tuning = await patch.addModule('TUNING', { state: { text: 'Just major\n7\n9/8\n5/4\n4/3\n3/2\n5/3\n15/8\n2/1\n' } });
     assert.ok(patch.connect(tuning.id, mm.id));
     tuning.inst.noteOn(2, 62.1, 0.7);
-    const expected = 60 + 12 * Math.log2(5 / 4) + 0.1 + 0.37 + 12 * Math.log2(3);
+    const third = 12 * Math.log2(5 / 4);
+    const fourth = 12 * Math.log2(4 / 3);
+    const expected = 60 + third * 0.9 + fourth * 0.1 + 0.37 + 12 * Math.log2(3);
     near(kernel(a.inst.node).voices[0].pitchT, expected, 1e-8, 'Scala tuning, fractional pitch, cents and overtone combine');
     tuning.inst.setState({ text: TWELVE_TET });
     await Promise.resolve(); // coalesced noteMod delivery

@@ -5,6 +5,8 @@ import { parseScala, parsePitch, tunePitch, tuneKey, TWELVE_TET, scaleMap, equal
 import { PatchRuntime } from '../src/patch.js';
 import { dspTestHost } from './dsphost.mjs';
 import { LIBRARY, libraryGroups } from '../src/scalalib.js';
+import { emptySong, addClip } from '../src/song.js';
+import { Transport } from '../src/transport.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -24,9 +26,13 @@ assert.equal(typeof parsePitch('abc'), 'string');
     assert.equal(s.description, '12-tone equal temperament');
     assert.equal(s.count, 12);
     assert.equal(s.period, 1200);
-    // 12-TET changes nothing
-    for (let k = 0; k <= 127; k++) near(tunePitch(s, k), k);
-    near(tunePitch(s, 60.25), 60.25);
+    // 12-TET changes neither whole keys nor fractional pitches.
+    const m = scaleMap(s);
+    for (let k = 0; k < 127; k++) for (const f of [0, 0.25, 0.5, 0.75]) {
+        near(tunePitch(s, k + f), k + f);
+        near(mapPitch(m, k + f), k + f);
+    }
+    near(mapPitch(m, 127), 127);
 }
 
 // a just-intonation major scale (7 notes) with comments, CRLF and trailing text
@@ -41,9 +47,11 @@ const JUST = '! just.scl\r\n!\r\nJust major\r\n 7\r\n!\r\n 9/8\r\n 5/4  major th
     near(tuneKey(s, 67), 72); // one period (7 keys) up = an octave
     near(tuneKey(s, 59), 48 + 12 * Math.log2(15 / 8)); // one key down: the 7th degree an octave lower
     near(tuneKey(s, 53), 48);
-    // micropitch on top; ties round up to the next key (60.5 -> key 61, −50 ct)
-    near(tunePitch(s, 60.2), 60.2);
-    near(tunePitch(s, 60.5), tuneKey(s, 61) - 0.5);
+    // Fractional key positions cover the same fraction of the tuned interval.
+    const interval = 12 * Math.log2(9 / 8);
+    for (const f of [0, 0.25, 0.4999, 0.5, 0.5001, 0.75, 1]) {
+        near(tunePitch(s, 60 + f), 60 + interval * f);
+    }
     // output stays in range
     assert.ok(tunePitch(s, 127) <= 135);
     assert.ok(tunePitch(s, 0) >= 0);
@@ -56,6 +64,7 @@ const JUST = '! just.scl\r\n!\r\nJust major\r\n 7\r\n!\r\n 9/8\r\n 5/4  major th
     assert.ok(s.ok, s.error);
     near(s.period, 1200 * Math.log2(3));
     near(tuneKey(s, 73), 60 + 12 * Math.log2(3));
+    near(tunePitch(s, 60.5), (tuneKey(s, 60) + tuneKey(s, 61)) / 2);
     assert.match(describeScale(s), /13 notes per period 1902 ct/);
 }
 
@@ -96,15 +105,36 @@ assert.equal(normalizePitchMap([1, 2]), null, 'not 128 keys: not a map');
 assert.deepEqual(normalizePitchMap([...equalMap().slice(0, 127), 'x']).slice(126), [126, 127], 'a broken key: its own pitch');
 assert.deepEqual(normalizePitchMap([-5, 200, ...equalMap().slice(2)]).slice(0, 2), [0, 135], 'clamped to the pitch range');
 assert.equal(roundPitch(60.123456789012345), 60.123456789);
-// the map: every key's scale pitch; micropitch on top like tunePitch
+// The scale and its stored map agree, including at the clamped ends.
 {
     const s = parseScala(JUST);
     const m = scaleMap(s);
-    for (const p of [40, 52.4, 59.5, 60, 60.2, 61, 62.49, 66.7, 100, 127]) near(mapPitch(m, p), tunePitch(s, p), 1e-9);
+    for (const p of [-2, 0, 0.5, 40, 52.4, 59.5, 60, 60.2, 61, 62.49, 66.7, 100, 126.5, 127, 129.25]) near(mapPitch(m, p), tunePitch(s, p), 1e-9);
     near(mapPitch(m, -2), 0, 1e-12);
     near(mapPitch(equalMap(), 129.25), 129.25, 1e-12, 'above key 127: from the top key');
     assert.ok(Number.isNaN(mapPitch(m, NaN)));
     assert.deepEqual(scaleMap(parseScala('bad')), equalMap());
+}
+{
+    const map = equalMap();
+    map[60] = 62;
+    map[61] = 60;
+    map[62] = 60;
+    near(mapPitch(map, 60.25), 61.5, 1e-12, 'descending edited key pitches interpolate');
+    near(mapPitch(map, 60.5), 61, 1e-12);
+    near(mapPitch(map, 61.5), 60, 1e-12, 'identical adjacent key pitches stay flat');
+    map[0] = 10;
+    map[127] = 130;
+    near(mapPitch(map, -0.5), 9.5, 1e-12, 'below key 0 retains the end-key offset');
+    near(mapPitch(map, 127.5), 130.5, 1e-12, 'above key 127 retains the end-key offset');
+    near(mapPitch(map, 200), 135, 1e-12, 'output remains bounded');
+}
+{
+    const quarterTone = parseScala(`24-TET\n24\n${Array.from({ length: 23 }, (_, i) => `${(i + 1) * 50}.0`).join('\n')}\n2/1\n`);
+    const map = scaleMap(quarterTone);
+    near(mapPitch(map, 60.25), 60.125);
+    near(mapPitch(map, 60.5), 60.25);
+    near(mapPitch(map, 60.75), 60.375);
 }
 // the editor's ranges
 assert.deepEqual(pitchRange(equalMap(), 0, 127), { lo: 0, hi: 128 }, 'all keys: 0 … 128');
@@ -162,7 +192,7 @@ function setup() {
     const out = log[0].id;
     // pitch bend / micropitch through noteMod
     inst.noteMod(1, 62.1, 0.5);
-    near(log[1].pitch, tuneKey(parseScala(JUST), 62) + 0.1);
+    near(log[1].pitch, mapPitch(scaleMap(parseScala(JUST)), 62.1));
     assert.deepEqual(inst.playing, { id: 1, pitch: 62.1 }, 'the newest note is marked in the editor');
     assert.deepEqual([log[1].type, log[1].id, log[1].velocity], ['mod', out, 0.5]);
     // a new scale retunes sounding notes
@@ -183,12 +213,37 @@ function setup() {
     near(log.at(-1).pitch, 60.5);
     assert.equal(log.at(-1).type, 'mod', 'a sounding note follows a key edit');
     inst.noteOn(3, 59.9, 1);
-    near(log.at(-1).pitch, 60.4, 1e-12);
+    near(log.at(-1).pitch, 60.35, 1e-12);
     inst.allOff();
     assert.equal(log.at(-1).type, 'off');
     assert.equal(inst.playing, null);
     inst.destroy();
     assert.equal(clocks.size, 0);
+}
+
+// Pianoroll playback and bends use the same interpolated tuning as note input.
+{
+    const { inst, log } = setup();
+    const scale = parseScala(JUST);
+    inst.setState({ text: JUST });
+    const song = emptySong();
+    const clip = addClip(song, { start: 0, length: 2, target: 1 });
+    clip.notes.push({ pitch: 60, start: 0, length: 1.5, vel: 0.7, bends: [{ t: 1, d: 1, r: 0 }] });
+    let now = 0;
+    const transport = new Transport({
+        getSong: () => song, getBpm: () => 120, getTarget: () => inst,
+        now: () => now, ticker: () => ({ start() {}, stop() {} }),
+    });
+    transport.play({ fromStart: true });
+    for (let i = 0; i < 50; i++) { now += 5; transport.tick(); }
+    near(log[0].pitch, 60);
+    near(log.at(-1).pitch, tunePitch(scale, 60.5));
+    const pitches = log.filter((e) => e.type === 'on' || e.type === 'mod').map((e) => e.pitch);
+    assert.ok(pitches.every((p, i) => i === 0 || p >= pitches[i - 1]), 'bend rises continuously through the midpoint');
+    for (let i = 0; i < 50; i++) { now += 5; transport.tick(); }
+    near(log.at(-1).pitch, tunePitch(scale, 61));
+    transport.stop();
+    inst.destroy();
 }
 
 // in a patch: default state is 12-TET, the state is saved, notes pass through a MIDI cable

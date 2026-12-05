@@ -91,11 +91,10 @@ export function tuneKey(scale, key) {
     return ROOT_KEY + (octave * scale.period + scale.cents[degree]) / 100;
 }
 
-// Float pitch (micropitch kept: the part away from the nearest key is added on top) -> tuned pitch.
+// Float pitch -> pitch between the scale's mapped keys.
 export function tunePitch(scale, pitch) {
     if (!scale?.ok || !Number.isFinite(pitch)) return pitch;
-    const key = Math.floor(pitch + 0.5);
-    return Math.min(OUT_MAX, Math.max(OUT_MIN, tuneKey(scale, key) + (pitch - key)));
+    return interpolatePitch(pitch, (key) => roundPitch(tuneKey(scale, key)));
 }
 
 // ---- the TUNING module's pitch map: the tuned pitch of every MIDI key 0..127 ----
@@ -115,10 +114,17 @@ export function normalizePitchMap(map) {
     return map.map((v, k) => (Number.isFinite(v) ? roundPitch(v) : k));
 }
 
-// Float pitch -> tuned pitch through a map: the key's pitch, micropitch away from the key on top
-// (like tunePitch). Pitches below key 0 / above key 127 move from the end key's pitch.
+function interpolatePitch(pitch, keyPitch) {
+    const key = Math.max(0, Math.min(MAP_KEYS - 1, Math.floor(pitch)));
+    const a = keyPitch(key);
+    const value = pitch < 0 || pitch >= MAP_KEYS - 1
+        ? a + (pitch - key)
+        : a + (keyPitch(key + 1) - a) * (pitch - key);
+    return Math.min(OUT_MAX, Math.max(OUT_MIN, value));
+}
+
+// Fractional pitches interpolate in pitch space; outside the map, retain the end key's offset.
 export function mapPitch(map, pitch) {
     if (!Number.isFinite(pitch)) return pitch;
-    const key = Math.max(0, Math.min(MAP_KEYS - 1, Math.floor(pitch + 0.5)));
-    return Math.min(OUT_MAX, Math.max(OUT_MIN, map[key] + (pitch - key)));
+    return interpolatePitch(pitch, (key) => map[key]);
 }

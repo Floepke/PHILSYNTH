@@ -6,8 +6,8 @@
 // { map, text (the box), name (of the scale last applied), edited (the map was changed by hand) }.
 // There are no controllers. Notes arrive when it is selected and the MIDI keyboard is played,
 // from a clip sent to it, or through a MIDI cable; the retuned notes go out through its MIDI
-// cables (Shift+drag) to OSC / SAMPLER / Patch / MIDI modules. Micropitch away from the key is
-// kept on top of the key's pitch. Sounding notes follow a new map.
+// cables (Shift+drag) to OSC / SAMPLER / Patch / MIDI modules. Fractional pitches interpolate
+// between mapped keys. Sounding notes follow a new map.
 import { createMidiScheduler } from '../midischedule.js';
 import { parseScala, TWELVE_TET, ROOT_KEY, scaleMap, equalMap, normalizePitchMap, mapPitch, roundPitch, PITCH_MAX } from '../scala.js';
 import { LIBRARY, libraryGroups } from '../scalalib.js';

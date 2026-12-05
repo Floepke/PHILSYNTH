@@ -485,8 +485,11 @@ equal, Bohlen–Pierce, Werckmeister / Kirnberger / Vallotti well, meantone and 
 scales), then MIDI-cable it to an OSC, Patch, or another MIDI module. It
 has no controllers. Key 60 (C4) plays degree 0 at its normal pitch; each key up
 or down is the next scale degree, and the last pitch (usually `2/1`) is the
-period. A 12-tone equal temperament scale changes nothing, micropitch is kept on
-top, and sounding notes glide to an edited scale. The scale is saved with the project.
+period. Fractional pitches, including pianoroll micropitch and bends, interpolate
+in pitch between neighbouring mapped keys: a fraction of a pianoroll key is the
+same fraction of the tuned interval, not necessarily the same number of cents.
+A 12-tone equal temperament scale changes nothing, and sounding notes follow an
+edited scale. The scale is saved with the project.
 
 **MULTIMIDI / Velocity** scales every outgoing note velocity (0–100 %, default
 100 % = unchanged), so trimming it down makes the notes it sends quieter; held
