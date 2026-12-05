@@ -5,14 +5,11 @@
 //   1 = Out Max, drawn in the panel editor (pitch2ctlview.js). Default: a straight line over the
 //   88-key piano (A0 = Out Min .. C8 = Out Max). Between two keys (cents, glides) the value moves
 //   in a straight line from one key's value to the next.
-//   Out Controller / Out Min / Out Max: see modtarget.js. Noteoff Action / Smooth: as VELOCITY2CTL.
+//   Out Controller / Out Min / Out Max: see modtarget.js. Noteoff Action: as VELOCITY2CTL.
 // DSP: pitch2ctl.dsp.js (no audio; the engine graph maps the value onto the controllers).
 import { modulatorParams, outParams } from './modtarget.js';
-import { SMOOTH_MAX_MS } from './velocity2ctl.dsp.js';
 import { defaultMap, normalizeMap } from './pitch2ctl.dsp.js';
 import { createKeyMapView } from './pitch2ctlview.js';
-
-const smoothLabel = (v) => (v < 0.5 ? 'Off (jump)' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(2)} s`);
 
 export default {
     type: 'PITCH2CTL',
@@ -25,8 +22,7 @@ export default {
     modulator: true,
     params: [
         { id: 'noteOffAction', label: 'Noteoff Action', min: 0, max: 2, default: 0, step: 1, options: ['Do Nothing', 'Control Down', 'Control Up'] },
-        { id: 'smooth', label: 'Smooth', min: 0, max: SMOOTH_MAX_MS, default: 0, step: 1, format: smoothLabel },
-        ...outParams(),
+        ...outParams(2),
     ],
     defaultState: () => ({ map: defaultMap() }),
     normalizeState: (st) => ({ map: normalizeMap(st?.map) }),

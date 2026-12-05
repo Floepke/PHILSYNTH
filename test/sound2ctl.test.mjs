@@ -1,4 +1,4 @@
-// Run: node test/sound2ctl.test.mjs   (SOUND2CTL kernel: Audio Rate and Smooth)
+// Run: node test/sound2ctl.test.mjs   (SOUND2CTL kernel: Audio Rate)
 import assert from 'node:assert/strict';
 
 globalThis.sampleRate = 48000;
@@ -15,7 +15,7 @@ const def = getModule('SOUND2CTL');
 const ids = def.params.map((p) => p.id);
 assert.deepEqual(ids.slice(-4), ['outController', 'outMin', 'outMax', 'outSmooth'], 'Out block last');
 assert.equal(def.params.find((p) => p.id === 'rate').default, RATE_MAX, 'Audio Rate defaults to max');
-assert.equal(def.params.find((p) => p.id === 'smooth').default, 0, 'Smooth defaults to 0');
+assert.equal(def.params.some((p) => p.id === 'smooth'), false, 'source smoothing is removed');
 {
     const k = new Sound2Ctl();
     for (let b = 0; b < 5; b++) {
@@ -48,59 +48,6 @@ assert.equal(def.params.find((p) => p.id === 'smooth').default, 0, 'Smooth defau
     while (blocks < 375) { k.process(block(() => -1)); blocks++; near(k.value, 0.75, `held at block ${blocks}`); }
     k.process(block(() => -1)); // samples 48000..48127: the tick at sample 48000 (index 0)
     near(k.value, 0, 'next value after one second');
-}
-
-// 1 Hz with 100 % smooth: a linear glide that arrives as the next value is taken
-{
-    const k = new Sound2Ctl();
-    k.param('rate', 1);
-    k.param('smooth', 100);
-    k.process(block(() => -1)); // first target 0: glides from the 0.5 start
-    k.process(block(() => -1));
-    for (let b = 2; b < 375; b++) k.process(block(() => 1)); // input changes, but not sampled yet
-    near(k.value, 0, 'first glide done', 1e-6);
-    k.process(block(() => 1)); // block 375: new target 1, glide over 375 blocks
-    near(k.value, 1 / 375, 'first glide step');
-    for (let b = 1; b < 187; b++) k.process(block(() => 1));
-    near(k.value, 187 / 375, 'halfway after half a second', 1e-6);
-    for (let b = 187; b < 375; b++) k.process(block(() => 1));
-    near(k.value, 1, 'arrives after one second', 1e-6);
-}
-
-// 50 % smooth: arrives after half the period, then holds
-{
-    const k = new Sound2Ctl();
-    k.param('rate', 1);
-    k.param('smooth', 50);
-    k.process(block(() => -1));
-    for (let b = 1; b < 375; b++) k.process(block(() => 1));
-    k.process(block(() => 1)); // target 1 from 0
-    for (let b = 1; b < 187; b++) k.process(block(() => 1));
-    assert.ok(k.value > 0.99 || Math.abs(k.value - 1) < 0.01, `nearly there after half a period: ${k.value}`);
-    for (let b = 0; b < 3; b++) k.process(block(() => 1));
-    assert.equal(k.value, 1, 'holds the target');
-}
-
-// a glide shorter than one block jumps (e.g. 100 % smooth at audio rate)
-{
-    const k = new Sound2Ctl();
-    k.param('smooth', 100);
-    k.process(block(() => 1));
-    assert.equal(k.value, 1, 'no glide when the period is shorter than a block');
-}
-
-// a new target mid-glide continues from the current value (no jump)
-{
-    const k = new Sound2Ctl();
-    k.param('rate', 2);
-    k.param('smooth', 100);
-    k.process(block(() => 1)); // target 1 from 0.5 over 187.5 blocks
-    for (let b = 1; b < 100; b++) k.process(block(() => 1));
-    const before = k.value;
-    k.param('rate', 1000); // ticks every block now; glide length < 1 block -> jump to the new target
-    k.process(block(() => -1));
-    assert.ok(before > 0.5 && before < 1, `mid glide: ${before}`);
-    assert.equal(k.value, 0, 'fast rate: jumps to the new target');
 }
 
 console.log('sound2ctl tests passed');

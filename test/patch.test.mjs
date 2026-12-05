@@ -183,7 +183,7 @@ const engine = {
 
 // All Out Controller modules expose/save output smoothing without renumbering old controllers.
 {
-    const types = ['LFO', 'ADSR', 'ENVELOPE', 'VELOCITY2CTL', 'PITCH2CTL', 'SOUND2CTL'];
+    const types = ['LFO', 'ADSR', 'ENVELOPE', 'VELOCITY2CTL', 'PHASE2CTL', 'PITCH2CTL', 'SOUND2CTL'];
     const { dsp: audio, graph: g, render: tick } = dspTestHost();
     const e = { ctx, dsp: audio };
     const r = await PatchRuntime.create(e, audio.destination);
@@ -238,6 +238,34 @@ const engine = {
     r.setParam(osc.id, 'duty', 37);
     tick(94);
     assert.equal(g.nodes.get(osc.ctl.h).values.duty, 37, 'manual duty edits remain intact after the envelope finishes');
+    copy.destroy();
+    r.destroy();
+}
+
+// Converter controller 1 stays vacant; saved output routes and automation retain their numbers.
+{
+    const r = await PatchRuntime.create(engine, dsp.destination);
+    for (const type of ['VELOCITY2CTL', 'PHASE2CTL', 'PITCH2CTL', 'SOUND2CTL']) {
+        const m = await r.addModule(type, { values: { smooth: 500, outMin: 12, outMax: 88, outSmooth: 100 } });
+        assert.equal('smooth' in m.values, false, `${type}: old source smoothing is not restored`);
+        assert.equal(r.automate('gap', m.id, 1, 1), false, `${type}: old controller 1 is unavailable`);
+        assert.equal(r.automate('min', m.id, 3, 0.25), true);
+        assert.equal(r.automate('max', m.id, 4, 0.75), true);
+        assert.equal(r.automate('smooth', m.id, 5, 0.1), true);
+        assert.deepEqual([m.values.outMin, m.values.outMax, m.values.outSmooth], [25, 75, 500]);
+        const source = await r.addModule('LFO', { values: { outController: 1 } });
+        assert.ok(r.connect(source.id, m.id));
+        assert.equal(r.isDriven(m.id, 'outController'), false, `${type}: number 1 does not route to number 2`);
+        r.setParam(source.id, 'outController', 3);
+        assert.equal(r.isDriven(m.id, 'outMin'), true, `${type}: number 3 still routes to Out Min`);
+    }
+    const copy = await PatchRuntime.create(engine, dsp.destination);
+    await copy.load(r.toJSON());
+    for (const m of copy.modules.values()) if (['VELOCITY2CTL', 'PHASE2CTL', 'PITCH2CTL', 'SOUND2CTL'].includes(m.def.type)) {
+        assert.equal('smooth' in m.values, false);
+        assert.equal(m.values.outSmooth, 500);
+        assert.equal(copy.automate('gap', m.id, 1, 1), false);
+    }
     copy.destroy();
     r.destroy();
 }
@@ -1343,7 +1371,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     const ctl = await r.addModule('SOUND2CTL');
     const target = await r.addModule('AMP');
     const mm = await r.addModule('MULTIMIDI');
-    assert.deepEqual(ctl.def.params.map((p) => p.id), ['rate', 'smooth', 'outController', 'outMin', 'outMax', 'outSmooth'], 'Out block last');
+    assert.deepEqual(ctl.def.params.map((p) => p.id), ['rate', 'outController', 'outMin', 'outMax', 'outSmooth'], 'Out block last');
     assert.ok(r.connect(src.id, ctl.id), 'audio input');
     assert.ok(r.connect(ctl.id, target.id), 'controller output');
     r.setParam(ctl.id, 'outController', 1); // AMP amplification
@@ -1453,7 +1481,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(r.connect(mm.id, v2c.id), 'MULTIMIDI -> VELOCITY2CTL (MIDI cable)');
     assert.ok(r.connect(v2c.id, osc.id), 'VELOCITY2CTL -> OSC (control cable)');
     assert.equal(r.connect(osc.id, v2c.id), false, 'no audio input');
-    assert.deepEqual(v2c.def.params.map((p) => p.id), ['noteOffAction', 'smooth', 'outController', 'outMin', 'outMax', 'outSmooth'], 'Out block last');
+    assert.deepEqual(v2c.def.params.map((p) => p.id), ['noteOffAction', 'outController', 'outMin', 'outMax', 'outSmooth'], 'Out block last');
     assert.match(v2c.inst.params().find((p) => p.id === 'outController').format(2), /Duty/);
 
     r.setParam(v2c.id, 'outController', 2); // OSC duty 0..100

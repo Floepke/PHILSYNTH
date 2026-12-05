@@ -138,8 +138,8 @@ export const GUIDE = [
             {
                 title: 'Set controllers',
                 items: [
-                    `Drag a controller sideways; ${k('Shift')} makes it finer and ${k('Alt')} / ${k('Option')} extra fine. The ${k('◀')} and ${k('▶')} buttons move by the configured step (0.01 % for a 0–100 % controller); hold a button to repeat. ${k('Double-click')} a controller to reset it. The wheel now scrolls the controller panel instead of changing a value. Scroll a dropdown to change it one option at a time, even with accelerated scrolling. The keyboard focus stays where it was, so ${k('Space')} still plays.`,
-                    'Modulators (LFO, ADSR, ENVELOPE, VELOCITY2CTL, PHASE2CTL, PITCH2CTL, SOUND2CTL) drive a controller of the modules they are cabled to: pick it with <b>Out Controller</b>, trim the range with <b>Out Min</b> / <b>Out Max</b>. PHASE2CTL uses the newest note\'s start phase, with the same smoothing and note-off actions as VELOCITY2CTL. A MULTICTL picks its controllers under <b>Routes</b>.',
+                    `Drag a controller sideways; ${k('Shift')} makes it finer and ${k('Alt')} / ${k('Option')} extra fine. The ${k('◀')} and ${k('▶')} buttons change its value; hold a button to repeat. ${k('Double-click')} a controller to reset it. Use the wheel to scroll the panel, or scroll over a dropdown to change its selection one option at a time.`,
+                    'Modulators (LFO, ADSR, ENVELOPE, VELOCITY2CTL, PHASE2CTL, PITCH2CTL, SOUND2CTL) drive a controller of the modules they are cabled to: pick it with <b>Out Controller</b>, trim the range with <b>Out Min</b> / <b>Out Max</b> and soften changes with <b>Out Smooth</b>. PHASE2CTL uses the newest note\'s start phase and the same note-off actions as VELOCITY2CTL. A MULTICTL picks its controllers under <b>Routes</b>.',
                     'OSC / OPERATOR / ADSR: with <b>Sustain</b> at 0, <b>Decay</b> and <b>Release</b> are linked (their Curves too).',
                     'OSC / OPERATOR / ADSR: <b>Attack/Decay/Release Curve</b> bend each stage (0 = linear, +100 % = analog). Or drag the handles of the ADSR graph in the panel: the peak, the decay corner, the release end and the round curve dots. Right-click the graph to <b>Copy ADSR</b> and <b>Paste ADSR</b> it into another module.',
                     '<b>OPERATOR</b> builds FM instruments with sine phase modulation: send MIDI to both operators, then cable audio A → B → Output. <b>Modulation Amount</b> scales input phase depth (100 % = one cycle at amplitude 1); <b>Feedback</b> adds internal self-modulation. Use MULTIMIDI OVERTONE for ratios and TUNING for tuning. Each operator is monophonic; use <b>Patch Instances</b> for separate polyphonic copies of the whole network.',
@@ -210,8 +210,8 @@ export const GUIDE = [
                 items: [
                     'The black keys of a piano form a repeating pattern: a group of <b>two</b> (C♯ and D♯) followed by a group of <b>three</b> (F♯, G♯ and A♯). The stave repeats exactly that pattern.',
                     'The group of two marks C, D and E; the group of three marks F, G, A and B. As on the piano, you never count lines, you recognise the groups.',
-                    'Solid and dotted octaves alternate throughout the stave. Dotted lines use evenly spaced dots with a tiny gap between them.',
-                    'Stave lines are uniformly dark. All five stave lines of the <b>central octave</b> (octave 4) are <b>dotted</b>, like the other even-numbered octaves; the clef of the stave tells where the middle C lies. The full stave spans an 88-key piano (A0 to C8). Written notes below A0 or from C8 upward have short dark <b>ledger lines</b> around their noteheads, extending back to the stave in complete groups of two and three. Ledger lines match the stave widths and continue the alternating octave pattern. The cursor preview has no ledger lines. A0 itself needs no ledger lines. C8 and C♯8 add the C♯8/D♯8 pair; F8 adds the F♯8/G♯8/A♯8 triple as well.',
+                    'Solid and dotted octaves alternate throughout the stave.',
+                    'The <b>central octave</b> (octave 4) has dotted lines, like the other even-numbered octaves; the clef shows where middle C lies. The stave spans an 88-key piano (A0 to C8). Notes below A0 or from C8 upward have short <b>ledger lines</b> around their noteheads, continuing the groups of two and three.',
                 ],
             },
             {
@@ -227,7 +227,6 @@ export const GUIDE = [
                     'Every note begins with a <b>notehead</b>. Notes on black keys have <b>filled</b> heads; notes on white keys have <b>open</b> heads. The colour of a key is therefore visible at a glance, just as it is on the keyboard below.',
                     'Beyond colour, <b>every note of the octave has its own notehead shape</b>. Heads lean in one direction, lean in the other, or stand upright, so neighbouring notes are easy to tell apart:',
                     '<b>Leaning one way:</b> C, C♯, F and F♯. <b>Leaning the other way:</b> D♯, E, A♯ and B. <b>Upright ovals:</b> D, G, G♯ and A.',
-                    'All noteheads share the same height. Black heads keep a compact size, because their filled surface already gives them visual weight. White heads widen until they meet the neighbouring stave lines: C and F grow towards the black key on their right, E and B towards the black key on their left, and D, G and A are centred between their two black keys. White heads are drawn beneath black ones, so in a minor second a black head may overlap its white neighbour slightly.',
                 ],
             },
             {
@@ -235,7 +234,7 @@ export const GUIDE = [
                 items: [
                     'Each note’s colored body begins at the middle of its notehead and ends at the note’s end time. The body is drawn <b>beneath</b> the stave lines, so the notes never cover the stave.',
                     'Note bodies use the same blue, with a darker shade for black-key notes. Selected notes remain highlighted.',
-                    'As a result, a note reveals its key along its whole length, even where the notehead is out of view: a note on a <b>black key</b> has a stave line running over it, and a note on a <b>white key</b> does not. This is how the stave solves the problem of the traditional pianoroll: the notes no longer hide the pattern that gives them their meaning.',
+                    'A note reveals its key along its whole length, even where the notehead is out of view: a note on a <b>black key</b> has a stave line running over it, and a note on a <b>white key</b> does not.',
                 ],
             },
             {
@@ -265,7 +264,7 @@ export const GUIDE = [
                 items: [
                     `${k('Double-click')} empty TimeLine space: a one-bar clip appears on that lane, at the grid position under the pointer, and opens in the pianoroll.`,
                     'A new clip plays the module selected in the patcher. When none is selected, or the selected one takes no notes (Filter, Output…), it plays the last selected module of this patch level that does.',
-                    'Pick the module that plays it under <b>Send to</b> in the lower divider (the bar between the patcher and the TimeLine). With multiple MIDI clips selected in the TimeLine, this changes all their destinations in one undoable edit; selected automation clips are left unchanged. Linked clones still share their destination.',
+                    'Pick the module that plays it under <b>Send to</b> in the lower divider (the bar between the patcher and the TimeLine). With multiple MIDI clips selected, this changes all their destinations in one undoable edit; selected automation clips are left unchanged. Linked clones share their destination.',
                 ],
             },
             {
@@ -300,7 +299,7 @@ export const GUIDE = [
                 items: [
                     'Time runs <b>down</b>, and pitch runs left to right across all 128 MIDI notes; the strip on the left shows note velocity. The stave and the noteheads are explained in <b>Pianoroll — The Concept</b>.',
                     'Turn off <b>Preferences… > Pianoroll > Show Noteheads</b> to hide written and pointer-preview noteheads. Note bodies then start at the note time; the notehead editing areas still work.',
-                    'While the pointer is over the time-editing area, round-capped dashed horizontal guides match the grid lines and mark its snapped time on both sides of the stave, excluding the velocity editor. They remain visible when hovering over a note. Free timing lets the guides follow the pointer without snapping.',
+                    'Horizontal guides show the pointer’s time on the grid. With Free timing they follow the pointer without snapping.',
                     'Selecting a note also makes the pianoroll the active editor: Delete then removes selected notes, and the arrow keys move them, rather than editing modules or clips in another pane.',
                 ],
             },
@@ -348,21 +347,20 @@ export const GUIDE = [
                     `${k('Shift')} + drag draws a straight dashed line; on release, note starts and curve points under it take the line's velocity. It affects selected notes, or all notes when none are selected. ${k(CMD)} + drag a selected handle with several notes selected shifts their starts and complete curves together, preserving differences; with one note selected it makes fine velocity adjustments. ${k(CMD)} + click an unselected start dot adds that note to the selection.`,
                     'Right-drag in the velocity strip to draw a selection rectangle: enclosing start dots selects their notes; enclosing curve points selects those individual points. Drag a selected point to move the selected points together in time and velocity. Escape cancels. Right-click a point to delete it.',
                     '<b>Preferences… > Pianoroll > Snap velocity values to 16 step grid.</b> enables 1/16-step velocity snapping. Alternating light/dark bands always show the 16 steps as an editing guide, even with snapping off. This is a device preference, not part of the project, and does not quantize existing values.',
-                    'Drag the bar ruler beside the strip sideways to resize the velocity editor and vertically to zoom time (up zooms in, down zooms out). Zoom stays anchored at the original grab position; both axes work simultaneously during diagonal drags. In Electron the cursor locks during ruler drags and returns to its press position on release; web browsers use ordinary cursor dragging. Double-click resets the width; the wheel still scrolls time.',
+                    'Drag the bar ruler beside the strip sideways to resize the velocity editor and vertically to zoom time (up zooms in, down zooms out). Double-click resets the width; the wheel scrolls time.',
                 ],
             },
             {
                 title: 'Pianoroll: menu and clipboard',
                 items: [
-                    'Right-click empty space to open the menu (cut, copy, paste, delete, duplicate, quantize, octave, reset tuning, reset bend). On an existing note, hold the right mouse button still to open it instead of deleting the note; releasing after the menu opened never deletes it. Left-click outside the menu to close it without editing notes; the next click works normally.',
+                    'Right-click empty space to open the menu (cut, copy, paste, delete, duplicate, quantize, octave, reset tuning, reset bend). On a note, hold the right mouse button to open the menu; a short right-click deletes it. Click outside the menu to close it.',
                     `${k(CMD)} + ${k('X')} / ${k('C')} / ${k('V')} cut, copy and paste notes at the pointer\'s snapped time (pitches and timing are kept); ${k(CMD, 'D')} duplicates the selection right after itself; ${k('Shift', 'Q')} quantizes note starts and ends to the Input Grid (the selection, else all), even with Free timing on. Notes keep at least one grid step of length.`,
                 ],
             },
             {
                 title: 'Pianoroll: navigate',
                 items: [
-                    'Barlines cross over the vertical stave lines. Large measure numbers appear to the right of the stave. The velocity divider keeps its drag and zoom controls without number labels.',
-                    'Long pitch-bend and velocity paths and their editing handles are drawn only near the visible viewport; scrolling reveals the remaining curves without changing their points or rounding. The grid, stave and keyboard reuse cached drawing layers until their appearance changes.',
+                    'Barlines cross the stave and measure numbers appear to its right.',
                     `The wheel or trackpad scrolls smoothly (scroll up past beat zero for some free room; with the pitch zoomed in, swiping sideways pans the keys); ${k(CMD)} + wheel zooms time, ${k('Middle mouse')} + drag pans. The scrollbar on the right (the TimeLine\'s look) spans the clip: drag it, or click its track to jump there. Hover it to preview the song measure at the center of the destination view.`,
                     `${k('Shift')} + wheel zooms pitch around the pointer: the stave and the keyboard widen together, so micropitch leans and bends are easier to place. Zoomed in, a horizontal scrollbar shows at the top of the pianoroll, ${k('Middle mouse')} + drag also pans sideways, and moving notes, bend points or a selection rectangle past the left / right edge scrolls along. Notes stop growing at 48 px wide. Zoom fully out to see all keys again; the view is saved with the project and restored on startup.`,
                 ],
@@ -374,9 +372,9 @@ export const GUIDE = [
                     `Drag a clip (or the selection) to move it in time and up / down over the lanes; drag its left / right edge to trim the start / set the length. ${k(CMD)} + drag an edge time-stretches the clip instead: the notes inside (with their velocity and bend curves, or the automation points) scale along, the other edge stays put; linked clones stretch together. ${k(CMD)} + click without dragging still toggles the selection. Every drag (clips, the selection rectangle, the restart marker, scrubbing, the M / S buttons) scrolls the TimeLine along near / past an edge of the view.`,
                     'Clips never overlap: a moved, pasted or new clip snaps to the nearest free position, and resizing stops at neighbours. Use separate lanes for clips that play together.',
                     `${k('Alt')} + drag copies; ${k('Shift')} + drag makes <i>linked clones</i> (hatched in a lighter or darker shade of the clip colour, ⧉) that share their notes: editing one edits all. ${k(CMD, 'D')} clones the selection right after itself, ${k(CMD, 'Shift', 'D')} duplicates it.`,
-                    'The TimeLine starts at the first measure (time zero): scrolling, zooming and clip placement cannot go earlier. Clips saved before time zero in older projects are kept, but their negative-time portions are outside the view. Use idea storage above the lanes for source clips and unused ideas.',
+                    'The TimeLine starts at the first measure (time zero): scrolling, zooming and clip placement cannot go earlier. Use idea storage above the lanes for source clips and unused ideas.',
                     '<b>Idea storage</b>: scroll up above lane 1. Clips there sit wherever you drop them (no grid, no lanes, overlaps allowed) and are never played by the song; <kbd>/</kbd> loops an idea solo, without the lane clips around it. Drag an idea onto a lane to play it; it snaps like any clip.',
-                    'Pan the TimeLine with the wheel (sideways), Shift + wheel (lanes), macOS two-finger trackpad scrolling (both directions), Shift + drag on empty space, middle-drag or the scrollbars below and right of it. The bottom scrollbar also zooms time when dragged vertically (up zooms in, down zooms out), simultaneously with horizontal scrolling. Electron locks the cursor during this gesture; web browsers use ordinary cursor dragging. Upward scrolling stops when the idea-storage message reaches the bottom of the view; the scrollbars bring you back to your clips.',
+                    'Pan the TimeLine with the wheel (sideways), Shift + wheel (lanes), macOS two-finger trackpad scrolling (both directions), Shift + drag on empty space, middle-drag or the scrollbars below and right of it. Drag the bottom scrollbar vertically to zoom time (up zooms in, down zooms out).',
                     'The <b>M</b> / <b>S</b> buttons left of a lane number mute / solo it; drag over a column of buttons to switch many lanes. Mute wins over solo; a silenced clip shows a big M in its editor.',
                 ],
             },
@@ -386,7 +384,7 @@ export const GUIDE = [
                     '<b>Right-click</b> a clip: cut, copy, paste, delete, duplicate, clone, detach (a clone becomes standalone), go to source, <i>Consolidate</i> (selected clips on one lane become one clip), <i>Split at playhead</i> (S while the TimeLine is focused) and <i>Save Clip…</i> (a <b>.clip</b> file).',
                     '<b>Right-click</b> empty space: paste, insert a clip, or <i>Load Clip…</i> to place the clips of a .clip file there.',
                     '<i>Import MIDI…</i> imports a Standard MIDI File (.mid or .midi, formats 0, 1 or 2) as one unassigned note clip per track, including empty tracks. Assign a <i>Send to</i> module to hear each clip. Tracks start together at the clicked time; occupied lanes are skipped. Imports into idea storage stay there and do not play unless looped.',
-                    'Choose Yes to import tempo into an automation clip targeting Output BPM; No keeps the current tempo and MIDI beat positions. Tempo changes are abrupt, and BPM values are rounded to 0.01 BPM (whole BPM in older projects) while clip timing is adjusted to preserve elapsed time. Tempos outside the Output BPM range are limited and reported. Format 2 uses the first track’s tempo, with other tracks aligned by elapsed time. Imported automation in idea storage does not play unless looped.',
+                    'Choose Yes to import tempo into an automation clip targeting Output BPM; No keeps the current tempo and MIDI beat positions. Imported tempo changes are abrupt, and clip timing is adjusted to preserve elapsed time. Tempos outside the Output BPM range are limited and reported. Format 2 uses the first track’s tempo, with other tracks aligned by elapsed time. Imported automation in idea storage does not play unless looped.',
                     'MIDI notes, velocities and track names are imported. MIDI channels are combined within each track; controllers, programs, pitch bends and time signatures are not imported. PPQN timing uses MIDI beats when tempo is not imported; SMPTE timing uses MIDI tempo events (120 BPM before the first tempo). Unmatched note-offs are ignored; unfinished or zero-length notes are repaired and reported in the status bar.',
                 ],
             },
@@ -394,7 +392,7 @@ export const GUIDE = [
                 title: 'Timeline: ruler, restart point and time signatures',
                 items: [
                     'The measure ruler highlights the selected clip’s exact start and end in the pianoroll selection colour. Hover the horizontal scrollbar to preview the measure at the center of the viewport after clicking.',
-                    'Drag the timeline measure ruler left/right to pan horizontally and up/down to zoom around the grabbed time; both axes act together without moving the playhead. Clicking it leaves the playhead unchanged. In Electron the cursor locks during the drag and returns to its press position on release; web browsers use ordinary cursor dragging without pointer lock. Escape cancels navigation. Restart markers still drag to change their position.',
+                    'Drag the timeline measure ruler left/right to pan and up/down to zoom around the grabbed time, without moving the playhead. Escape cancels navigation. Drag a restart marker to change its position.',
                     'Click the time signature row to set the play position; dragging there scrubs. During clip-loop playback this switches to song playback from the chosen position.',
                     `${k('Double-click')} the time signature row to insert a time signature change at the nearest bar line (or edit it). Right-click the first marker at time zero to edit it; right-click any later change to remove it.`,
                     'Drag a green signature flag left or right to move it by whole bars of the preceding meter. The initial signature stays at zero. Later changes snap to their nearest whole measure without reordering or overlapping; clips and notes do not move. The grid updates during the drag; Escape cancels, and release records one undo step.',
@@ -413,7 +411,7 @@ export const GUIDE = [
                     `Press ${k('.')} during a clip loop to leave loop mode and continue the song from the current playhead position, without restarting playback or held notes.`,
                     'Starting in the middle of a note plays it for the rest of its length.',
                     'The round <b>Record</b> button flashes red at the project BPM. When no RECORDER module is armed, it arms MIDI recording: create and select a MIDI clip first. Existing notes are kept. Armed RECORDER modules instead record audio to their chosen lanes.',
-                    'The <b>Metronome</b> toggle next to Record clicks during playback and recording: the same short sine sound as the count-in, 880 Hz at each barline and 440 Hz on the other beats. It follows the playing TimeLine’s tempo, time signatures and loops, including beats hidden from the editor grid. Switch it off to silence it; recording’s one-measure count-in still sounds independently. The metronome is a monitoring aid and is not included in exported audio.',
+                    'The <b>Metronome</b> toggle next to Record clicks during playback and recording, following the TimeLine’s tempo, time signatures and loops. Recording’s one-measure count-in sounds even when the metronome is off. The metronome is not included in exported audio.',
                     `With Record armed, ${k('Space')} over the pianoroll records from the pointer, or ${k('/')} records from the clip start and overdubs on every loop. Play starts with a one-measure count-in in the time signature at that position, with the metronome sound. The playhead waits until the count-in finishes. Notes pressed early and still held when recording begins are recorded from the recording start; notes released entirely during the count-in are not recorded.`,
                     `Play your MIDI controller to record pitches, velocities and durations without quantization. Notes are added on release; notes held across a loop are split at the boundary. The clip's Send to target monitors the input while armed. ${k("'")}, the stop button or ${k('Space')} stops and disarms recording. Normal recording continues past the original clip and song end without looping; the clip grows while recording, then ends at the first barline at or after the final note end (including existing notes). An empty take keeps the original length. Loop recording keeps its fixed clip length and overdubs on every pass. Click Record again to disarm; changing clip or Patch level ends the take. Undo removes the take, including length changes.`,
                 ],
@@ -474,7 +472,7 @@ export const GUIDE = [
                     'The times of new and moved points snap to the <b>Grid</b> in the lower divider and stay within the clip; a single point stays between its neighbours, while a moved selection may pass other points. <b>Free timing</b> only frees pianoroll notes and velocity-curve times; automation points keep snapping.',
                     'Dragging points near / past the top or bottom edge scrolls the editor along; the wheel scrolls time when not over a point.',
                     'Drag the thick clip-end line to shorten or lengthen the clip, just like in the pianoroll. It snaps to the Grid and stops at the next clip on the same lane. Scroll the wheel or drag past an edge to go further; Escape cancels. Shortening keeps existing points beyond the end, so extending the clip reveals them again. Points take priority when grabbing the end line.',
-                    'The time grid matches the pianoroll: dark barlines, dashed beat lines and alternating snap bands, with the same line widths, time-signature beat visibility and zoom-dependent line spacing.',
+                    'The time grid matches the pianoroll, with barlines, beat lines and alternating snap bands.',
                     'Drag the bar ruler on the left up / down to zoom time, keeping the time at the grab position anchored, just like in the pianoroll. Escape cancels the zoom.',
                 ],
             },
@@ -483,7 +481,7 @@ export const GUIDE = [
                 items: [
                     'Select, move, trim, copy and arrange automation clips in the TimeLine alongside note clips. The shared clip operations, Grid, lanes, ruler, playback and recording are described in <b>Pianoroll and Timeline</b>.',
                     'While playing, the clip drives the controller like an LFO; after the clip the controller keeps the last value the clip gave it.',
-                    'Automation goes first: a note that starts together with an automation clip (or anywhere inside it) already hears the clip\'s value, also in EXPORT WAV, so the controller does not jump just after the note starts.',
+                    'Automation goes first: a note starting inside an automation clip uses the clip\'s controller value from the start, including in exported audio.',
                 ],
             },
         ],
@@ -509,11 +507,10 @@ export const GUIDE = [
             {
                 title: 'Main menu',
                 items: [
-                    `Click <b>PHILSYNTH</b> (in the lower divider, left side) for <b>New</b> (${k(CMD, 'N')}), <b>Open…</b> (${k(CMD, 'O')}), <b>Save</b> (${k(CMD, 'S')}), <b>Save As…</b> (${k(CMD, 'Shift', 'S')}), <b>Export…</b> (folds open to <b>Export Audio…</b> and <b>Export MIDI…</b>), <b>Preferences…</b>, <b>Version…</b> and <b>Exit</b>. Version shows the current app version. Audio export still uses ${k(CMD, 'E')}.`,
-                    'Menu groups fold inline like folders, without opening a second menu. The PHILSYNTH menu opens below its button when it fits, otherwise above it; expanding a group updates its position too. Menus widen only as needed to fit labels, up to the available window width. Long menus scroll within the available space. Use Up/Down to navigate, Right/Left to expand/collapse, Enter/Space to choose, and Escape to close.',
+                    `Click <b>PHILSYNTH</b> (in the lower divider, left side) for <b>New</b> (${k(CMD, 'N')}), <b>Open…</b> (${k(CMD, 'O')}), <b>Save</b> (${k(CMD, 'S')}), <b>Save As…</b> (${k(CMD, 'Shift', 'S')}), <b>Export…</b> (audio or MIDI), <b>Preferences…</b>, <b>Version…</b> and <b>Exit</b>. Audio export uses ${k(CMD, 'E')}.`,
+                    'Use Up/Down to navigate menus, Right/Left to expand or collapse groups, Enter/Space to choose, and Escape to close.',
                     '<b>Preferences…</b> opens with <kbd>Cmd</kbd> + <kbd>,</kbd> on macOS, or <kbd>Ctrl</kbd> + <kbd>P</kbd> on Windows and Linux. It has a category list on the left; the settings of a category scroll on the right. <b>Reset all defaults</b> (bottom left) previews every default at once; OK saves, Cancel restores. <b>Interface > Wood Tint</b> previews any RGB tint on the wooden frame, dividers, controls and dialogs without changing module colors. <b>OK</b> remembers it on this device; <b>Cancel</b> or Escape restores the saved tint. <b>Reset to default</b> previews the default tint.',
-                    `Projects are <b>.phproject</b> files. New saves bundle the project and its media in a ZIP. Older JSON projects (.phproject, .mds, .json) still open; their first save asks for a new file to preserve the original. The file name shows in the status bar and the window title, with <b>•</b> for unsaved changes; New and Open ask to save them first: ${k('Enter')} Yes, ${k('Backspace')} No, ${k('Esc')} Cancel. Every change is also autosaved, so the app starts with your latest project.`,
-                    'Project, module and clip files are saved as compact JSON to save disk space. Older formatted files still open.',
+                    `Projects are <b>.phproject</b> files containing the project and its media. JSON projects (.phproject, .mds, .json) can also be opened; their first save asks for a new file to preserve the original. The file name shows in the status bar and window title, with <b>•</b> for unsaved changes. New and Open ask to save them first: ${k('Enter')} Yes, ${k('Backspace')} No, ${k('Esc')} Cancel. Changes are also autosaved, so the app starts with your latest project.`,
                     'File dialogs remember their folder per kind (projects opened, projects saved, clips, modules). In the desktop Open and Save dialogs, right-click a file or folder to cut, copy, paste, rename or delete it; right-click a folder to paste into it, or empty space to paste into the current folder. Deletion is permanent: files require one confirmation and folders two, including for all their contents.',
                     `In the main patch, ${k('Esc')} (when nothing else is open) asks <b>Exit to OS?</b>: ${k('Enter')} saves and closes, ${k('Esc')} cancels.`,
                 ],
@@ -537,17 +534,17 @@ export const GUIDE = [
             {
                 title: 'Layout',
                 items: [
-                    'The pianoroll / automation / audio editors, patcher and TimeLine are stacked top to bottom. The upper divider resizes the editors and patcher; the lower divider resizes the patcher and TimeLine. Drag a horizontal divider up / down to resize the panes (to an edge hides a pane). The vertical controller-panel divider only moves left / right; both horizontal dividers only move up / down. Their cursors show the available directions. The patcher keeps the same patch position centred as its viewport resizes; the TimeLine likewise keeps the same time and lane position centred, without changing zoom. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project; older layouts retain each pane\'s height in the new order.',
+                    'The pianoroll / automation / audio editors, patcher and TimeLine are stacked top to bottom. Drag the upper divider to resize the editors and patcher, or the lower divider to resize the patcher and TimeLine; dragging to an edge hides a pane. Drag the vertical divider left or right to resize the controller panel. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project.',
                     'The upper divider shows the patch path on the left and the TimeLine transport buttons, play position and playhead time on the right. The lower divider holds the main menu, clip name, <i>Send to</i>, the Grid, Free timing and wall clock; the field names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) drag the divider too. When it is too narrow, move the pointer along it to reveal its controls.',
                 ],
             },
             {
                 title: 'Spectrum Analyser',
                 items: [
-                    'The <b>Spectrum Analyser</b> icon button in the top-right corner of the patcher switches the transparent spectrogram on or off; it is off for new projects and the state is saved with the project. The spectrogram fills the patcher viewport, above the noise background but below modules and cables, and switching it does not move the camera. When it is off, audio monitoring and spectrum processing stop; analysis also pauses while the patcher or application tab is hidden.',
-                    'It analyses the selected audio module, even when uncabled, without routing it to the speakers. With several modules selected it shows the first audio-capable one; with none (including MIDI-only or controller-only selections) it shows the current Patch level’s Output after Master volume. Switching modules keeps the history scrolling while the new input fills its window. The analyser does not change the sound, and audio cables still warn of clipping.',
+                    'The <b>Spectrum Analyser</b> button in the top-right corner of the patcher switches the spectrogram on or off. Its state is saved with the project.',
+                    'It analyses the selected audio module, even when uncabled, without routing it to the speakers. With several modules selected it shows the first audio-capable one; with none (including MIDI-only or controller-only selections) it shows the current Patch level’s Output after Master volume. The analyser does not change the sound.',
                     'Frequency runs logarithmically from 20 Hz to 20 kHz (limited by the sample rate), with labels along the bottom of the patcher; stereo energy is combined without phase cancellation. Brightness shows strength over a -100 to 0 dBFS range, the colour follows the Wood Tint preference, and silence stays transparent.',
-                    '<b>Preferences… > Spectrum Analyser</b> sets the <b>FFT size</b> (512–32768 samples in powers of two, default 4096: larger windows separate nearby frequencies more precisely but respond more slowly and use more CPU), the <b>speed</b> (0.25 to 4 times normal, default 1; the analyser draws about 20 frames per second) and the <b>flow direction</b> (Top to bottom, the default, or Bottom to top; new rows enter at the opposite edge). These preview live, keep the displayed history and are saved for the app rather than the project; Cancel restores the saved values.',
+                    '<b>Preferences… > Spectrum Analyser</b> sets the <b>FFT size</b> (larger windows separate nearby frequencies more precisely but respond more slowly and use more CPU), <b>speed</b> and <b>flow direction</b>. These are app preferences; Cancel restores the saved values.',
                 ],
             },
         ],

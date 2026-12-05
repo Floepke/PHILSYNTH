@@ -13,7 +13,7 @@ const near = (a, b, msg, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${msg}
 // ---- definition: the map is module state, not controllers ----
 const def = getModule('PITCH2CTL');
 assert.ok(def.modulator && def.acceptsMidi && !def.liveMidi && !def.hasInput && def.hasOutput);
-assert.deepEqual(def.params.map((p) => p.id), ['noteOffAction', 'smooth', 'outController', 'outMin', 'outMax', 'outSmooth']);
+assert.deepEqual(def.params.map((p) => p.id), ['noteOffAction', 'outController', 'outMin', 'outMax', 'outSmooth']);
 assert.equal(def.defaultState().map.length, 128);
 assert.deepEqual(def.normalizeState({ map: [2, -1, 'x'] }).map.slice(0, 4), [1, 0, 0, 0], 'clamped, missing keys from the default');
 
@@ -64,19 +64,6 @@ assert.equal(mapAt(rampMap(0, 127), -3), 0);
     k.message({ type: 'allOff' });
     assert.equal(k.value, 1, 'Control Up on stop');
 }
-{
-    // Smooth (inherited from VELOCITY2CTL): later values glide
-    const k = new P2C();
-    k.param('smooth', 1000);
-    k.message({ type: 'map', map: rampMap(36, 96) });
-    k.message({ type: 'noteOn', id: 1, pitch: 36 });
-    assert.equal(k.value, 0, 'first note jumps');
-    k.message({ type: 'noteOn', id: 2, pitch: 96 });
-    assert.equal(k.value, 0);
-    for (let i = 0; i < 375; i++) k.process();
-    near(k.value, 1, 'arrives after one second', 1e-6);
-}
-
 // ---- panel editor helpers ----
 {
     const zero = new Array(128).fill(0);

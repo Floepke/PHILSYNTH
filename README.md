@@ -546,7 +546,7 @@ until Note State is switched Off then On again.
 ## ENVELOPE modulator
 
 All single **Out Controller** modulators (LFO, ADSR, ENVELOPE, VELOCITY2CTL,
-PITCH2CTL and SOUND2CTL) have **Out Smooth** (0–5000 ms). It softens controller
+PHASE2CTL, PITCH2CTL and SOUND2CTL) have **Out Smooth** (0–5000 ms). It softens controller
 jumps after Out Min / Out Max and amplitude mapping, including MIDI retriggers
 and modulation of those trims. 0 ms is off and preserves existing patches.
 The time is an exponential smoothing constant: a step moves about 63% toward
@@ -554,8 +554,11 @@ its target in that time. Try 20–50 ms for duty-cycle jumps.
 Each control route smooths independently from the connected controller's current
 value; logarithmic and stepped controllers retain their normal mapping/snapping.
 The setting is saved with the project and can itself be modulated.
-Existing **Smooth** controls on the converter modules still smooth their source
-values separately. **Out Smooth** affects control cables, not LFO audio tremolo.
+The converter modules use only **Out Smooth**; controller number 1 is reserved.
+Projects using their former **Smooth** controller no longer apply that setting
+or its automation. Adjust **Out Smooth** as needed; it uses a different curve,
+and SOUND2CTL's former smoothing depended on Audio Rate. LFO audio modes use
+Out Smooth for gain or pan.
 
 Insert **ENVELOPE** and draw its shape in the panel's curve editor (same editing
 as the WAVESHAPER curve): left to right is time, bottom to top is the output.
@@ -870,7 +873,7 @@ Web MIDI works because Pages is served over HTTPS.
 ## PHASE2CTL
 
 **PHASE2CTL** converts the newest note's start phase into a controller value,
-with the same Smooth, Noteoff Action, Out Controller, Out Min/Max and Out Smooth
+with the same Noteoff Action, Out Controller, Out Min/Max and Out Smooth
 controls as VELOCITY2CTL. Phase 0 maps to Out Min and 0.5 to the middle.
 Phase wraps at 1; notes without phase use 0. Pitch/velocity curves do not change
 the captured phase. Use MULTIMIDI Phase / Random Phase to supply it.

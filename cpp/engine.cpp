@@ -37,7 +37,7 @@ using namespace ms;
 enum Kind { KIND_OSC = 1, KIND_FILTER = 2, KIND_REVERB = 3, KIND_WAVESHAPER = 4, KIND_BUS = 5, KIND_AMP = 6, KIND_OUT = 7, KIND_DCBLOCK = 8, KIND_EQ = 9, KIND_DELAY = 10, KIND_ECHO = 11, KIND_MODULATOR = 12, KIND_OPERATOR = 13, KIND_IMAGESAMPLER = 14, KIND_DISTORTION = 15, KIND_VIBRATO = 16, KIND_SAMPLER = 17, KIND_WAVETABLE = 18, KIND_FEEDBACK = 19, KIND_SPECTRA = 20, KIND_FORMANT = 21, KIND_SOUND2CTL = 22, KIND_COMPRESSOR = 23, KIND_INPUT = 24, KIND_AUDIO_CLIP = 25, KIND_LFO = 26, KIND_VELOCITY2CTL = 27, KIND_PHASE2CTL = 28, KIND_PITCH2CTL = 29, KIND_MULTICTL = 30, KIND_ADSR = 31, KIND_ENVELOPE = 32 };
 
 // Bumped when the API changes; src/dsp/wasm.js refuses other versions.
-EXPORT(ms_version) int ms_version() { return 31; }
+EXPORT(ms_version) int ms_version() { return 32; }
 
 EXPORT(ms_param_count) int ms_param_count(int kind) {
     switch (kind) {

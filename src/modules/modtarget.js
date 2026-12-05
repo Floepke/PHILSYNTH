@@ -5,13 +5,13 @@ import { controllerAt, controllerNumber, paramsOf, pctNum } from '../params.js';
 
 export const pct = (v) => `${pctNum(v)} %`;
 
-export const outParams = () => [
+export const outParams = (startNumber) => [
     { id: 'outController', label: 'Out Controller', min: 0, max: 127, default: 0, step: 1 },
     { id: 'outMin', label: 'Out Min', min: 0, max: 100, default: 0, step: 0.01, format: pct },
     { id: 'outMax', label: 'Out Max', min: 0, max: 100, default: 100, step: 0.01, format: pct },
     { id: 'outSmooth', label: 'Out Smooth', min: 0, max: 5000, default: 0, step: 1,
         format: (v) => v < 0.5 ? 'Off (jump)' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(2)} s` },
-];
+].map((p, i) => startNumber === undefined ? p : { ...p, number: startNumber + i });
 
 // The Out Controller slider's range and names follow the connected module(s).
 // Target lists need only controller numbers and labels, not another target lookup.

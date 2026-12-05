@@ -68,11 +68,11 @@ assert.deepEqual(
     src.destroy(); ctl.destroy(); target.destroy();
 }
 
-// Audio-rate sampling and glides agree with the JavaScript fallback across changing inputs.
-for (const [rate, smooth] of [[48000, 0], [1, 100], [123, 50]]) {
+// Audio-rate sampling agrees with the JavaScript fallback across changing inputs.
+for (const rate of [48000, 1, 123]) {
     const js = new KERNELS.sound2ctl();
     const wa = new WASM.sound2ctl();
-    for (const k of [js, wa]) { k.param('rate', rate); k.param('smooth', smooth); }
+    for (const k of [js, wa]) k.param('rate', rate);
     const out = [[new Float32Array(128), new Float32Array(128)]];
     for (let b = 0; b < 400; b++) {
         const input = b % 13 === 0 ? [[]] : [[
@@ -86,7 +86,7 @@ for (const [rate, smooth] of [[48000, 0], [1, 100], [123, 50]]) {
     wa.destroy();
 }
 
-// Control kernels retain note ordering, glides, curves and release semantics.
+// Control kernels retain note ordering, curves and release semantics.
 for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl', 'multictl', 'adsr', 'envelope']) {
     const js = new KERNELS[kind]();
     const wa = new WASM[kind]();
@@ -96,7 +96,6 @@ for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl', 'multictl', 'adsr'
         if (a === null) assert.equal(b, null, `${kind}: ${label}`);
         else assert.ok(Math.abs(a - b) < 1e-7, `${kind}: ${label}: ${a} vs ${b}`);
     };
-    send({ type: 'param', id: 'smooth', value: 250 });
     send({ type: 'param', id: 'noteOffAction', value: 2 });
     send({ type: 'param', id: 'value', value: 20 });
     send({ type: 'param', id: 'attack', value: 0.02 });
@@ -120,6 +119,29 @@ for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl', 'multictl', 'adsr'
         if (kind === 'envelope') near(js.meter, wa.meter, `meter at block ${b}`);
     }
     wa.destroy();
+}
+
+// Each converter applies only the graph's Out Smooth, in both DSP backends.
+for (const opts of [{}, { kernels: WASM, heap }]) {
+    for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl', 'sound2ctl']) {
+        const { dsp, graph, kernel, render } = dspTestHost(opts);
+        const source = dsp.create(kind);
+        const target = dsp.create('amp');
+        target.param('fine', 1);
+        source.param('outSmooth', 1000);
+        source.routes([{ to: target.h, id: 'fine', min: 0, max: 1 }]);
+        if (kind !== 'sound2ctl') source.send({ type: 'noteOn', id: 1, pitch: 21, velocity: 0, phase: 0 });
+        render(375);
+        const raw = kind === 'sound2ctl' ? 0.5 : 0;
+        assert.equal(kernel(source).value, raw, `${kind}: source value is not smoothed`);
+        const expected = raw + (1 - raw) * Math.exp(-1);
+        assert.ok(Math.abs(graph.nodes.get(target.h).values.fine - expected) < 1e-6, `${kind}: one output smoothing stage`);
+        source.param('outSmooth', 0);
+        render();
+        assert.equal(graph.nodes.get(target.h).values.fine, raw, `${kind}: zero Out Smooth jumps to the target`);
+        source.destroy();
+        target.destroy();
+    }
 }
 
 // LFO control, tremolo and panning follow the same deterministic waveforms and MIDI pitch.

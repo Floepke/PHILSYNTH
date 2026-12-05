@@ -10,7 +10,7 @@ const OUT_MIN = 'Lowest value the controlled controller reaches, in % of that co
 const OUT_MAX = 'Highest value the controlled controller reaches, in % of that controller\'s range. Out Max below Out Min inverts the modulation.';
 const MOD_PARAMS = {
     outController: OUT_CONTROLLER, outMin: OUT_MIN, outMax: OUT_MAX,
-    outSmooth: 'Smooths the output after Out Min/Out Max and amplitude mapping (0–5000 ms). 0 is off. A step moves about 63% toward its target in this time, softening MIDI retriggers and trim changes. Each control cable starts from its target controller\'s current value. In LFO audio modes it smooths gain or pan, starting from the first audio value. It does not replace the converter modules\' source Smooth controls.',
+    outSmooth: 'Smooths the output after Out Min/Out Max and amplitude mapping (0–5000 ms). 0 is off. A step moves about 63% toward its target in this time, softening MIDI retriggers and trim changes. Each control cable starts from its target controller\'s current value. In LFO audio modes it smooths gain or pan, starting from the first audio value.',
 };
 const MOD_CABLE = '<kbd>Shift</kbd> + drag from this module to the module to control (control cables are dashed). One modulator can drive several modules; each gets the same controller number.';
 const NOTES_IN = 'Notes trigger it: select it and play the MIDI keyboard, send a clip to it, or <kbd>Shift</kbd> + drag a MULTIMIDI into it.';
@@ -104,12 +104,12 @@ export const DOCS = {
             '<b>Load Sample</b> (or drop an audio file on the picture): WAV, AIFF, FLAC, MP3, OGG… up to 60 s, mono or stereo. The audio is saved inside the project and .phmod files.',
             '<b>Sample editor:</b> drag to select the region, drag its edges to trim; double-click (or <kbd>Ctrl/Cmd</kbd> + <kbd>A</kbd>) selects everything. <kbd>Backspace</kbd> / <kbd>Delete</kbd> or a short right-click inside the region cuts it out (undo with <kbd>Ctrl/Cmd</kbd> + <kbd>Z</kbd>). Hold the right button for 250 ms for <b>Normalize</b> (peak to full scale) and <b>Center</b> (removes DC offset) on the selected region.',
             `<b>ADSR editor</b> (below the sample): ${ADSR_EDITOR}`,
-            'The Attack/Decay/Release Curves default to 0 (linear), preserving the envelope shapes of older projects.',
+            'The Attack/Decay/Release Curves default to 0 (linear).',
         ],
     },
 
     SPECTRA: {
-        summary: 'Additive synth with 128 sine partials and editable amplitudes and pitches. Automatically renders fresh random overtone phases for each loop cycle and crossfades between samples.',
+        summary: 'Additive synth with 128 sine partials and editable amplitudes and pitches. Automatically generates samples with random overtone phases and crossfades between them.',
         params: {
             polyphony: POLYPHONY,
             ...VOICE_ENV,
@@ -119,15 +119,14 @@ export const DOCS = {
         },
         notes: [
             NOTES_IN,
-            'Amp and Pitch tabs: x is overtone 1–128. Drag to set only the overtone where the drag starts; right-drag resets that overtone to zero. Shift+drag previews a straight dashed line; on release, the overtones whose centers it covers snap onto it. Select an overtone and type a value for precise editing. Reset tab restores only the current graph. Graphs are saved with the module, not exposed as controllers. Previous 64-overtone graphs keep their values, with the new slots silent.',
+            'Amp and Pitch tabs: x is overtone 1–128. Drag to set only the overtone where the drag starts; right-drag resets that overtone to zero. Shift+drag previews a straight dashed line; on release, the overtones whose centers it covers snap onto it. Select an overtone and type a value for precise editing. Reset tab restores only the current graph. Graphs are saved with the module, not exposed as controllers.',
             'Waveform tab: draw one cycle to set the 128 Amp values, right-drag to flatten a region, or choose Clear waveform to silence all overtones. The converter keeps harmonic amplitudes, not phase or DC, and does not change Pitch. Only the resulting Amp values are saved; the reference waveform rebuilt from Amp edits or a reopened editor uses undetuned harmonics with fixed phase, not the random phases used in playback.',
-            'Amp is 0–100%. Pitch is −100…+100% of one harmonic spacing: a partial can reach its previous or next harmonic. Overtone 1 is the C4 fundamental. Phase is automatic, not an editable or saved graph; older manual phase graphs are ignored.',
+            'Amp is 0–100%. Pitch is −100…+100% of one harmonic spacing: a partial can reach its previous or next harmonic. Overtone 1 is the C4 fundamental. Phase is automatic, not an editable graph.',
             'Every new sample uses independent random phases for all 128 overtones. The next sample is prepared ahead of time and starts fading in when the oldest sounding note wraps. All voices share this refreshed sample; SAMPLE LENGTH sets its C4 cycle (default 15 seconds), halved one octave above and doubled one octave below.',
-            'Copies of the same SPECTRA inside a multiple-instance PATCH share one sample generator and the same current/upcoming phase frames, including inside nested single-instance folders. Generated frames carry immutable sample IDs, so native playback uploads each frame once per DSP worker without rescanning the entire PCM for every copy or phase refresh. A loop boundary in any copy refreshes the shared frame; other copies crossfade to it without restarting their notes. Voices, ADSR and pitch drift remain independent. Separate SPECTRA modules have separate generators.',
+            'Copies of the same SPECTRA inside a multiple-instance PATCH share samples. A loop boundary in any copy refreshes the sample; other copies crossfade to it without restarting their notes. Voices, ADSR and pitch drift remain independent. Separate SPECTRA modules generate their own samples.',
             'Cycle transitions are linear fades of up to 4 seconds, shortened to a quarter of the leader note\'s loop on high notes. Sample edits wait for an existing fade to finish before starting a 20 ms replacement fade, so transitions are not interrupted. If rendering is too slow for short cycles, the current loop continues until a new sample is ready.',
-            'Two consecutive raw segments of the selected length overlap across the entire loop: the second fades out while the first fades in. This overlap is rendered in advance, with matching waveform values at the boundary. Detuned partials can beat or fade through cancellation; longer loops do not eliminate this effect.',
-            'MIDI transposes pitch and loop duration together: one octave up plays the loop in 7.5 seconds. Notes share one mono Float32 sample, rendered at at least 96 kHz (about 5.8 MB for 15 seconds). This retains all 128 overtone bands for lower notes; upper partials can alias when played above the output Nyquist frequency. Nonpositive sines and sines at or above the generation Nyquist frequency are omitted.',
-            'Graph and length edits are debounced and rendered in one JavaScript background worker per logical SPECTRA module in the app, alongside upcoming phase frames. Rapid edits replace pending work; playback keeps its previous sample until the latest render is ready. Shorter samples use less RAM and build faster but refresh more often; fast continuous length modulation can delay replacement until it settles. Automatic phase refresh does not change Amp/Pitch settings or create undo entries. Cross-origin-isolated sessions transport PCM in shared buffers, avoiding separate JavaScript sample copies. Playback uses the C++/WASM kernel when available, with a matching JavaScript fallback. Native PCM is shared by copies on the same DSP worker; different DSP workers have separate WASM memories and each needs its own copy of the same PCM.',
+            'Detuned partials can beat or fade through cancellation; longer loops do not eliminate this effect. Upper partials can alias at high pitches.',
+            'Graph and length edits generate a replacement sample; playback keeps the current sample until it is ready. Shorter samples use less memory and build faster but refresh more often; fast continuous length modulation can delay replacement until it settles. Automatic phase refresh does not change Amp/Pitch settings.',
             `<b>ADSR editor</b>: ${ADSR_EDITOR}`,
         ],
     },
@@ -146,7 +145,7 @@ export const DOCS = {
             NOTES_IN,
             '<b>Load Wavetable</b> (or drop a .wav / .wt on the picture) replaces the built-in table (sine → triangle → saw → square). High notes play band-limited copies of each frame, so they do not alias.',
             `<b>ADSR editor</b> (below the wavetable): ${ADSR_EDITOR}`,
-            'The Attack/Decay/Release Curves default to 0 (linear), preserving the envelope shapes of older projects.',
+            'The Attack/Decay/Release Curves default to 0 (linear).',
         ],
     },
 
@@ -182,7 +181,7 @@ export const DOCS = {
         notes: [
             NOTES_IN,
             '<b>Stock wavetable</b>: without a picture of its own the module plays the built-in stock picture (it is not saved in files). Every row is one full wave cycle from the left to the right edge, and from top to bottom the rows morph through sine, triangle, organ (harmonics), formant (vocal), square, saw, hard sync, narrow pulse, stepped (bitcrushed) and two noisy waves. The default Line (Y 50 %) plays the saw in the middle (with green\'s octave saw mixed in by the default colour amounts); moving Y (by hand, LFO or automation) sweeps from soft to bright to gritty. Green holds the same waves an octave up and blue a step further in the morph and a quarter cycle later, so the colour amounts mix octave, timbre and stereo; Oval, Triangle, Rectangle and a turned Line cross several rows and play mixtures.',
-            '<b>Load Image</b> (or drop a picture on the photo): PNG, JPEG, WebP… Original dimensions and RGB pixels are kept (up to 8192 px per side) and saved inside the project and .phmod files. Larger pictures are rejected, not resized. Transparency is mixed onto black. Large pictures use more memory and increase project size. Previously downsized pictures must be imported again to recover their original detail. <b>Stock Image</b> (next to it while an own picture is loaded) goes back to the stock wavetable.',
+            '<b>Load Image</b> (or drop a picture on the photo): PNG, JPEG, WebP… Original dimensions and RGB pixels are kept (up to 8192 px per side) and saved inside the project and .phmod files. Larger pictures are rejected, not resized. Transparency is mixed onto black. Large pictures use more memory and increase project size. <b>Stock Image</b> (next to it while an own picture is loaded) goes back to the stock wavetable.',
             'Scanner/table generation and voice playback run in C++/Wasm when available, with a JavaScript fallback. Identical images share one prepared image pyramid across Patch instances; each instance keeps its own scanner, waveform tables and notes.',
             '<b>Scanner editor</b> (on the photo): drag the centre dot or click anywhere to move the scanner (X / Y); drag an end to set Length (and Rotation for the Line). Double-click the centre to reset X / Y, an end to reset Length / Rotation. The arrow shows the scan direction: every cycle runs from the round start to the arrow. <b>Oval</b> and <b>Rectangle</b>: drag the square handles to set Width and Height, and the ring on the stalk beyond the Width handle around the centre to set Rotation (double-click a handle to reset it); the arrow shows the way round. <b>Triangle</b>: drag a numbered corner to place it, the centre dot (or click anywhere) to move the whole triangle; double-click a corner to reset it, the centre to reset all three.',
             '<b>Colour mix:</b> each speaker has its own + / − amount of red, green and blue and plays their sum, scaled down when the amounts add up to more than 100 % (all three at +100 % play their average), so no setting clips. A negative amount inverts that colour, so e.g. red +100 % and blue −100 % on one side play the colour <i>difference</i>, which cancels the brightness both share; the same colour at + on the left and − on the right gives a wide stereo image. In natural photos red, green and blue mostly follow the brightness, so flipping signs is a quick way to search for very different sounds. The amounts glide, so an LFO on them is click-free.',
@@ -311,7 +310,7 @@ export const DOCS = {
             character: 'Morphs the vowel recipes from a bass profile at 0 % to a soprano profile at 100 %, changing frequencies, bandwidths and relative levels. Not a pitch shift. Starting recipes: Csound Appendix D.',
             shift: 'Moves all formant frequencies and their bandwidths by up to one octave either way without transposing the incoming notes.',
             bandwidth: 'Multiplies each formant bandwidth. Below 1 gives narrow, ringing peaks; above 1 gives broader, softer vowels. Peak gain is normalized rather than increased with resonance.',
-            drive: 'Adds soft saturation before the resonators to supply extra harmonics, 0 to 24 dB. 0 dB is clean. This prototype does not oversample the saturation, so drive can introduce aliasing.',
+            drive: 'Adds soft saturation before the resonators to supply extra harmonics, 0 to 24 dB. 0 dB is clean. Drive can introduce aliasing.',
             glide: 'Time constant for smoothing the filter parameters, 0 to 1000 ms. 0 still applies 4 ms of anti-click smoothing; about 63 % of a parameter transition is reached in one time constant.',
             mix: 'Balance between the original input and the five-formant filtered signal.',
             level: 'Output gain after dry/wet mixing, -24 to +12 dB. The wet path has fixed makeup gain; no automatic loudness matching or output limiter is applied.',
@@ -320,7 +319,7 @@ export const DOCS = {
             '<b>Try it:</b> OSC (Saw) &rarr; FORMANT &rarr; OUT. Remove any direct OSC &rarr; OUT cable so it does not dilute the vowel effect. Start with low notes and moderate output volume; a sine or a dull source has too few harmonics for strong vowels.',
             '<b>Vowel circle:</b> A/E/I/O/U start equally spaced on the border. Play XY moves the white cursor. Edit vowels lets you drag markers anywhere inside the circle; select a letter button first to separate overlapping markers, or drag empty space to place the selected vowel. Reset vowels restores only the markers. Marker positions are saved with the project and edits support undo.',
             'Overlapping markers blend equally, including exactly at their shared position. Frequencies and bandwidths morph logarithmically, levels in decibels: this is one intermediate vowel, not a crossfade between two complete filter banks. Influence is softened slightly near markers to avoid discontinuities.',
-            'The letter buttons show target blend weights and the readout shows target formant frequencies before sample-rate limiting, not a measured spectrum. Character and pronunciation are approximate; this is a vowel effect, not a speech synthesizer. C++/Wasm DSP is used when available, with JavaScript as the fallback.',
+            'The letter buttons show target blend weights and the readout shows target formant frequencies before sample-rate limiting, not a measured spectrum. Character and pronunciation are approximate; this is a vowel effect, not a speech synthesizer.',
         ],
     },
 
@@ -332,7 +331,7 @@ export const DOCS = {
             ['q', 'Bandwidth of the 14 bell bands: low Q = wide, gentle bands; high Q = narrow, precise bands. The shelves keep smooth fixed slopes without resonant overshoot.'],
             ['level', 'Output level after the equalizer, −24…+12 dB.'],
         ]),
-        notes: ['The graph above the controllers shows the frequency response with evenly spaced gain handles: drag a band up or down (or sweep across several), double-click a band to reset it to 0 dB. Shelf transition frequencies are at half the selected gain in dB; the full boost or cut is reached towards the low or high end.', 'Earlier versions used bells at 20 Hz and 20 kHz. Existing patches with non-zero end-band gains now use shelves and sound different.'],
+        notes: ['The graph above the controllers shows the frequency response with evenly spaced gain handles: drag a band up or down (or sweep across several), double-click a band to reset it to 0 dB. Shelf transition frequencies are at half the selected gain in dB; the full boost or cut is reached towards the low or high end.', 'Older patches with non-zero end-band gains may sound different because the end bands use shelves.'],
     },
 
     WAVESHAPER: {
@@ -418,7 +417,7 @@ export const DOCS = {
             left: 'Delay of the left audio channel and of every MIDI message (0–10,000 ms, or a note length).',
             right: 'Delay of the right audio channel (0–10,000 ms, or a note length). Not used for MIDI.',
             unit: `${SYNC_UNIT} Note follows the pitch of the incoming MIDI notes instead: the audio delay is one period of the newest note minus what the rest of its FEEDBACK loop delays the tone (one sample per loop pass, plus the FILTERs in the loop with Loop Tuning on), so a loop through it rings at the note's pitch; notes pass undelayed and Left/Right are hidden. The part of a sample is read with an all-pass, which leaves the tone untouched on every note: the damping of a string comes only from the loop's own modules (put a low-pass FILTER in it).`,
-            tune: 'Note unit only. On: inside a sound loop the delay also takes off the delay of every FILTER on the loop at the note\'s pitch (worked out from its type, slope, cutoff, resonance, gain, vowel and mix, kept up to date as they change or are modulated), so lowering the cutoff no longer detunes the string. Only the fundamental is corrected; Drive, ladder saturation and the filter LFO are left out, other modules\' delays are not counted, and with parallel paths the shortest loop counts. High notes with a low cutoff can need less than no delay: those stay flat. Off: only the loop\'s own sample is taken off (the older behaviour).',
+            tune: 'Note unit only. On: inside a sound loop the delay also takes off the delay of every FILTER on the loop at the note\'s pitch (worked out from its type, slope, cutoff, resonance, gain, vowel and mix, kept up to date as they change or are modulated), reducing detuning when the cutoff is lowered. Only the fundamental is corrected; Drive, ladder saturation and the filter LFO are left out, other modules\' delays are not counted, and with parallel paths the shortest loop counts. High notes with a low cutoff can need less than no delay: those stay flat. Off: only the loop\'s own sample is taken off.',
         },
         notes: [
             'Its cables carry audio, MIDI, or both, depending on the destination. Notes keep their pitch, velocity and start phase.',
@@ -503,7 +502,7 @@ export const DOCS = {
         notes: [
             MOD_CABLE,
             'For tremolo, select <b>Amp (audio modulation)</b> in MODE, then cable sound into the LFO and its output to an effect or the Output. Amplitude sets the depth, Out Min / Out Max the volume range (0–100 %). For autopan select <b>Panning (audio modulation)</b>; Amplitude sets the depth around the center of the chosen pan range. Out Smooth smooths gain or pan in audio modes; Out Controller applies only in Controller Modulation mode.',
-            'Audio modes send audio even when no source is connected yet (silence until sound arrives), never controller modulation. Switching MODE keeps existing cables; destinations without an audio input and cables that would close an audio loop become inactive. A saved LFO without MODE defaults to Controller Modulation; select Amp explicitly for older tremolo setups.',
+            'Audio modes send audio even when no source is connected yet (silence until sound arrives), never controller modulation. Switching MODE keeps existing cables; destinations without an audio input and cables that would close an audio loop become inactive. A saved LFO without MODE defaults to Controller Modulation.',
             'Audio modulation is computed for every sample, so with Frequency Unit <i>MIDI Pitch</i> and notes cabled in, the sound pulses at the note frequency. Square and Saw edges take about 1 ms, so slow ones do not click.',
             'Control cables: modulation is applied once per 128-sample block (~375 times a second), so with MIDI Pitch only low notes (below about 90 Hz, F♯2) give a clean wave; higher notes alias into a slower, stepped movement.',
         ],
@@ -565,7 +564,6 @@ export const DOCS = {
         params: {
             ...MOD_PARAMS,
             noteOffAction: 'When the newest note ends: Do Nothing holds its phase value, Control Down moves to Out Min, Control Up moves to Out Max. Older notes do not take over.',
-            smooth: 'Glide time to each new phase or note-off target, 0–5000 ms. Off jumps immediately; the first note always jumps.',
         },
         notes: [
             MOD_CABLE,
@@ -582,7 +580,6 @@ export const DOCS = {
             outMin: `${OUT_MIN} Velocity 0 gives this value.`,
             outMax: `${OUT_MAX} Velocity 127 gives this value.`,
             noteOffAction: 'What happens when the newest note ends: Do Nothing holds the value until the next note, Control Down moves it to Out Min, Control Up to Out Max.',
-            smooth: 'Glide time to every new value, 0–5000 ms: instead of jumping, the controller moves in a straight line from where it is to the new value in this time (for a new note, the velocity curve and the Noteoff Action alike). A new value during a glide starts a new glide from the current position. 0 (default, <i>Off</i>) jumps. The very first note jumps, as there is nothing to glide from.',
         },
         notes: [
             MOD_CABLE,
@@ -598,7 +595,6 @@ export const DOCS = {
             outMin: `${OUT_MIN} The bottom of the key map.`,
             outMax: `${OUT_MAX} The top of the key map.`,
             noteOffAction: 'What happens when the newest note ends: Do Nothing holds the value until the next note, Control Down moves it to Out Min, Control Up to Out Max.',
-            smooth: 'Glide time to every new value, 0–5000 ms: instead of jumping, the controller moves in a straight line from where it is to the new value in this time (like portamento for the controller). 0 (default, <i>Off</i>) jumps. The very first note jumps, as there is nothing to glide from.',
         },
         notes: [
             '<b>Key map</b> (below the controllers): one column per MIDI key, all 128 (C-1 … G9; middle C = C4 = 60), above a key strip. The height of a column is that key\'s value: bottom Out Min, top Out Max. Default: a straight line over the 88-key piano, A0 (21) = Out Min … C8 (108) = Out Max, flat outside it.',
@@ -618,7 +614,6 @@ export const DOCS = {
             outMin: `${OUT_MIN} Audio voltage −1 gives this value.`,
             outMax: `${OUT_MAX} Audio voltage +1 gives this value; silence (0) is halfway.`,
             rate: 'How many times a second a new value is taken from the audio (0.01 Hz … audio rate). At the maximum (default) it follows the audio as fast as controllers can change: once per 128-sample block, about 375 times a second at 48 kHz, so any rate above that behaves the same. Lower rates sample and hold: at 1 Hz the controller gets a new value once a second.',
-            smooth: 'How gradually the controller moves to each new value: the glide takes this percentage of the time between two values. 0 % (default) jumps straight to it; 100 % glides the whole time and arrives just as the next value is taken (at 1 Hz a one-second glide). Has no effect when the glide would be shorter than one block (e.g. at the maximum Audio Rate).',
         },
         notes: [
             'Cable an audio source into it, then <kbd>Shift</kbd> + drag it to the module to control.',
@@ -645,7 +640,7 @@ export const DOCS = {
         summary: 'A folder holding a complete sub-patch with its own Output: it groups modules into one reusable module. Audio and notes go in, its inner Output comes out. It can also run several copies (Instances) and pass notes and modulation out, to act as a custom MIDI or modulation module. Double-click to enter; the path appears on the bottom divider. Click on the <b>Main</b> button in the bottom divider on the left side to return to the main project.',
         params: {
             inputModule: 'The number of the module inside that receives the audio/midi/modulation cabled into the Patch. Defaults to 1, so the first module you insert inside gets the input right away; 0 passes the input straight to the inner Output.',
-            instances: 'Number of copies of the contents (1–16). With more than one, and an OPERATOR or MIDI-only Input Module (OSC, MULTIMIDI), incoming notes go round-robin over the copies, free copies first. Live notes (MIDI keyboard, computer keys) join the same round robin, also when you play a module inside the Patch, so clip notes only take the copy of a held key when every copy holds one. Every copy has its own random generators. Only one Patch along each nesting path may use multiple instances. Single-instance Patch modules can nest freely; Instances is locked at 1 when a parent or a nested Patch already uses multiple instances. Separate sibling Patches may each use multiple instances. In the desktop app, copies 2–16 render on worker threads at real-time priority, which spreads the load over more CPU cores. In a browser everything renders on the audio thread.',
+            instances: 'Number of copies of the contents (1–16). With more than one, and an OPERATOR or MIDI-only Input Module (OSC, MULTIMIDI), incoming notes go round-robin over the copies, free copies first. Live notes (MIDI keyboard, computer keys) join the same round robin, also when you play a module inside the Patch, so clip notes only take the copy of a held key when every copy holds one. Every copy has its own random generators. Only one Patch along each nesting path may use multiple instances. Single-instance Patch modules can nest freely; Instances is locked at 1 when a parent or a nested Patch already uses multiple instances. Separate sibling Patches may each use multiple instances. In the desktop app, multiple instances can spread processing across CPU cores.',
         },
         mapped: 'Mapped controller: sets this controller inside the Patch (every instance follows). It can be modulated and automated from outside like any other controller.',
         notes: [

@@ -17,7 +17,7 @@ import { formantState } from '../modules/formantmap.js';
 import { defaultMap, normalizeMap, mapAt } from '../modules/pitch2ctl.dsp.js';
 import { startPhase } from '../modules/osc.dsp.js';
 
-export const WASM_VERSION = 31;
+export const WASM_VERSION = 32;
 
 // kind = Kind in cpp/engine.cpp; params in the order of the kernel's enum
 export const SPECS = {
@@ -46,14 +46,14 @@ export const SPECS = {
     delay: { kind: 10, params: ['left', 'right', 'unit', 'tune', 'loop'] },
     echo: { kind: 11, params: ['dry', 'wet', 'feedback', 'delay', 'unit', 'mode', 'filter', 'cutoff'] },
     modulator: { kind: 12, params: ['type', 'carrier', 'interpolation', 'oversample'], carrierInput: true },
-    sound2ctl: { kind: 22, params: ['rate', 'smooth'] },
+    sound2ctl: { kind: 22, params: ['rate'] },
     compressor: { kind: 23, params: ['mode', 'sidechain', 'scHpf', 'threshold', 'knee', 'slope', 'attack', 'release', 'makeup', 'mix'], carrierInput: true },
     input: { kind: 24, params: ['channel', 'gain'] },
     audioClip: { kind: 25, params: [] },
     lfo: { kind: 26, params: ['wave', 'unit', 'freq', 'phase', 'amp', 'outMin', 'outMax', 'outSmooth', 'enabled', 'mode'] },
-    velocity2ctl: { kind: 27, params: ['noteOffAction', 'smooth'] },
-    phase2ctl: { kind: 28, params: ['noteOffAction', 'smooth'] },
-    pitch2ctl: { kind: 29, params: ['noteOffAction', 'smooth'] },
+    velocity2ctl: { kind: 27, params: ['noteOffAction'] },
+    phase2ctl: { kind: 28, params: ['noteOffAction'] },
+    pitch2ctl: { kind: 29, params: ['noteOffAction'] },
     multictl: { kind: 30, params: ['value'] },
     adsr: { kind: 31, params: ['trigger', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'velocity'] },
     envelope: { kind: 32, params: ['mode', 'length'] },

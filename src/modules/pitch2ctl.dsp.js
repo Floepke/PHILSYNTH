@@ -1,8 +1,8 @@
 // PITCH2CTL kernel: the pitch of the newest note, looked up in the per-key map, is its modulator
 // value (0 = Out Min .. 1 = Out Max; see pitch2ctl.js). The map holds one value per MIDI key
 // (128); a pitch between two keys (cents, a glide) moves in a straight line from one key's value
-// to the next. Its pitch curve (noteMod) follows while it is the newest note. Noteoff Action,
-// Smooth and the "null until the first note" rule are VELOCITY2CTL's.
+// to the next. Its pitch curve (noteMod) follows while it is the newest note. Noteoff Action
+// and the "null until the first note" rule are VELOCITY2CTL's.
 import Velocity2CtlKernel from './velocity2ctl.dsp.js';
 
 export const KEY_MAX = 127;
