@@ -16,6 +16,9 @@ await writeFile(resolve(assets, 'package.json'), JSON.stringify({ version: appVe
 await mkdir(resolve(assets, 'node_modules'), { recursive: true });
 await cp(resolve(root, 'node_modules/wasm-media-encoders'), resolve(assets, 'node_modules/wasm-media-encoders'), { recursive: true });
 await cp(resolve(root, 'node_modules/mediabunny'), resolve(assets, 'node_modules/mediabunny'), { recursive: true });
+const webManifest = JSON.parse(await readFile(resolve(root, 'manifest.webmanifest'), 'utf8'));
+for (const icon of webManifest.icons) icon.src = `${prefix}${icon.src}`;
+await writeFile(resolve(destination, 'manifest.webmanifest'), JSON.stringify(webManifest, null, 4) + '\n');
 const html = (await readFile(resolve(root, 'index.html'), 'utf8'))
     .replaceAll('href="src/', `href="${prefix}src/`)
     .replace('href="style.css"', `href="${prefix}style.css"`)

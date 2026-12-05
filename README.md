@@ -37,6 +37,14 @@ CSS, JavaScript, AudioWorklets, Wasm, and runtime codecs, preventing cached file
 from different deployments being mixed. Local browser and Electron URLs are unchanged.
 If an older deployment is stuck during startup, hard-refresh the page (Ctrl+Shift+R).
 
+## Home Screen web app
+
+On iPhone or iPad, open the web app in Safari and choose Share > Add to Home
+Screen. Launching the resulting icon opens PHILSYNTH without Safari's browser
+controls. Supported third-party browsers can also offer Add to Home Screen.
+This does not add offline support; the app still needs a network connection.
+Touch support is a work in progress.
+
 ## Preferences
 
 PHILSYNTH > Preferences opens the categorized preferences dialog. The listbox on

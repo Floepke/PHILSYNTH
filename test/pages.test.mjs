@@ -13,6 +13,21 @@ try {
         assert.ok(html.includes(`src="${base}src/main.js"`));
         assert.ok(html.includes(`href="${base}style.css"`));
         assert.ok(html.includes(`href="${base}src/icon.svg"`));
+        assert.ok(html.includes(`href="${base}src/icon.png"`), 'Apple Home Screen icon is versioned');
+        assert.ok(html.includes('href="manifest.webmanifest"'), 'web manifest stays at the site root');
+        assert.ok(html.includes('name="apple-mobile-web-app-capable" content="yes"'));
+        const webManifest = JSON.parse(await readFile(join(output, 'manifest.webmanifest'), 'utf8'));
+        assert.equal(webManifest.display, 'standalone');
+        assert.equal(webManifest.id, './');
+        assert.equal(webManifest.start_url, './');
+        assert.equal(webManifest.scope, './');
+        assert.deepEqual(webManifest.icons.map((icon) => icon.sizes), ['192x192', '512x512']);
+        const manifestUrl = new URL('manifest.webmanifest', 'https://example.com/MODSYNTH/');
+        assert.equal(new URL(webManifest.start_url, manifestUrl).href, 'https://example.com/MODSYNTH/');
+        for (const icon of webManifest.icons) {
+            assert.ok(icon.src.startsWith(base), 'manifest icons use the current deployment');
+            assert.ok((await stat(join(output, icon.src))).isFile(), `${icon.src} exists`);
+        }
         assert.ok(!html.includes('src="src/main.js"'), 'no unversioned module entry point');
         for (const path of ['src/main.js', 'src/engine.worklet.js', 'src/dsp/modsynth.wasm',
             'src/spectrumanalyserpanel.js', 'src/exportworker.js', 'style.css',

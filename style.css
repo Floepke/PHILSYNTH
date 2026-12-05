@@ -74,6 +74,13 @@ body {
     color: var(--text);
     font: var(--font-weight) calc(13px * var(--font-scale))/1.4 var(--font);
     -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+input, textarea, [contenteditable]:not([contenteditable="false"]), .guide {
+    -webkit-user-select: text;
+    user-select: text;
 }
 
 ::selection { background: var(--surface-4); }
