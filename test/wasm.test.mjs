@@ -16,6 +16,11 @@ const bytes = readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))
 const x = instantiateDsp(bytes);
 const { heap, kernels: WASM } = wasmKernels(x, 48000);
 assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), [], 'no imports');
+assert.deepEqual(
+    Object.keys(KERNELS).filter(kind => kind !== 'none' && !WASM[kind]),
+    [],
+    'every processing kernel has a Wasm implementation',
+);
 
 // Recording a native-only branch does not route it to the master or disable native rendering.
 {
@@ -38,7 +43,7 @@ assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), [], 
     src.destroy();
 }
 
-// SOUND2CTL reads native audio buffers; adding/removing its routes switches render paths safely.
+// SOUND2CTL reads native audio buffers while the graph stays on the native render path.
 {
     const { dsp, graph, render } = dspTestHost({ kernels: WASM, heap });
     const src = dsp.create('osc');
@@ -53,7 +58,7 @@ assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), [], 
     target.onMod = (_id, value) => { applied = value; };
     ctl.routes([{ to: target.h, id: 'amp', min: 0, max: 4 }]);
     render();
-    assert.equal(graph.prog, 0, 'mixed JS/native render for audio conversion');
+    assert.ok(graph.prog, 'native render for audio conversion');
     const [left, right] = graph.nodes.get(src.h).outs[0];
     const voltage = 0.5 * (left[127] + right[127]);
     assert.ok(Math.abs(applied - 2 * (Math.max(-1, Math.min(1, voltage)) + 1)) < 1e-6, 'final signed sample, not peak or envelope');
@@ -63,7 +68,163 @@ assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), [], 
     src.destroy(); ctl.destroy(); target.destroy();
 }
 
-// LFO tremolo (JS) between native kernels: mixed render while sound goes in, native again after.
+// Audio-rate sampling and glides agree with the JavaScript fallback across changing inputs.
+for (const [rate, smooth] of [[48000, 0], [1, 100], [123, 50]]) {
+    const js = new KERNELS.sound2ctl();
+    const wa = new WASM.sound2ctl();
+    for (const k of [js, wa]) { k.param('rate', rate); k.param('smooth', smooth); }
+    const out = [[new Float32Array(128), new Float32Array(128)]];
+    for (let b = 0; b < 400; b++) {
+        const input = b % 13 === 0 ? [[]] : [[
+            Float32Array.from({ length: 128 }, (_, i) => Math.sin((b * 128 + i) * 0.017)),
+            Float32Array.from({ length: 128 }, (_, i) => Math.cos((b * 128 + i) * 0.023)),
+        ]];
+        js.process(input, out);
+        wa.process(input, out);
+        assert.ok(Math.abs(js.value - wa.value) < 1e-10, `SOUND2CTL parity at ${rate} Hz, block ${b}`);
+    }
+    wa.destroy();
+}
+
+// Control kernels retain note ordering, glides, curves and release semantics.
+for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl', 'multictl', 'adsr', 'envelope']) {
+    const js = new KERNELS[kind]();
+    const wa = new WASM[kind]();
+    const output = [[new Float32Array(128), new Float32Array(128)]];
+    const send = m => { js.message(m); wa.message(m); };
+    const near = (a, b, label) => {
+        if (a === null) assert.equal(b, null, `${kind}: ${label}`);
+        else assert.ok(Math.abs(a - b) < 1e-7, `${kind}: ${label}: ${a} vs ${b}`);
+    };
+    send({ type: 'param', id: 'smooth', value: 250 });
+    send({ type: 'param', id: 'noteOffAction', value: 2 });
+    send({ type: 'param', id: 'value', value: 20 });
+    send({ type: 'param', id: 'attack', value: 0.02 });
+    send({ type: 'param', id: 'decCurve', value: -50 });
+    send({ type: 'param', id: 'length', value: 450 });
+    send({ type: 'param', id: 'mode', value: 2 });
+    if (kind === 'pitch2ctl') send({ type: 'map', map: Array.from({ length: 128 }, (_, i) => (127 - i) / 127) });
+    if (kind === 'envelope') send({ type: 'curve', curve: { points: [{ x: 0, y: 1, r: 0 }, { x: 0.3, y: 0.2, r: 0.4 }, { x: 1, y: 0.7, r: 0 }] } });
+    for (let b = 0; b < 400; b++) {
+        if (b === 0) send({ type: 'noteOn', id: 'a', pitch: 45.5, velocity: 0.7, phase: 0.25 });
+        if (b === 30) send({ type: 'noteOn', id: 'b', pitch: 64, velocity: 0.3, phase: 0.7 });
+        if (b === 50) send({ type: 'noteMod', notes: [['b', 66.5, 0.9]] });
+        if (b === 70) send({ type: 'noteOff', id: 'a' });
+        if (b === 90) send({ type: 'noteOff', id: 'b' });
+        if (b === 120) send({ type: 'noteOn', id: 'c', pitch: 55, velocity: 1, phase: 0 });
+        if (b === 180) send({ type: 'allOff' });
+        if (b === 230) send({ type: 'noteOn', id: 'd', pitch: 60, velocity: 0.5, phase: 0 });
+        if (b === 300) { js.panic(); wa.panic(); }
+        js.process([[]], output); wa.process([[]], output);
+        near(js.value, wa.value, `value at block ${b}`);
+        if (kind === 'envelope') near(js.meter, wa.meter, `meter at block ${b}`);
+    }
+    wa.destroy();
+}
+
+// LFO control, tremolo and panning follow the same deterministic waveforms and MIDI pitch.
+for (const wave of [0, 1, 2, 3]) for (const mode of [0, 1, 2]) {
+    const js = new KERNELS.lfo();
+    const wa = new WASM.lfo();
+    const send = m => { js.message(m); wa.message(m); };
+    for (const [id, value] of [['wave', wave], ['mode', mode], ['freq', 4], ['phase', 0.2],
+        ['amp', 75], ['outMin', 10], ['outMax', 90], ['outSmooth', 100]]) send({ type: 'param', id, value });
+    const input = [[new Float32Array(128).fill(0.7), new Float32Array(128).fill(-0.3)]];
+    const a = [[new Float32Array(128), new Float32Array(128)]];
+    const b = [[new Float32Array(128), new Float32Array(128)]];
+    for (let block = 0; block < 24; block++) {
+        if (block === 4) send({ type: 'param', id: 'unit', value: 4 });
+        if (block === 5) send({ type: 'noteOn', id: 'a', pitch: 60, phase: 0.3 });
+        if (block === 8) send({ type: 'noteOn', id: 'b', pitch: 67 });
+        if (block === 12) send({ type: 'noteOff', id: 'b' });
+        if (block === 16) send({ type: 'param', id: 'enabled', value: 0 });
+        if (block === 18) send({ type: 'param', id: 'enabled', value: 1 });
+        const live = js.process(input, a);
+        assert.equal(wa.process(input, b), live, `LFO wave ${wave}, mode ${mode}`);
+        if (js.value === null) assert.equal(wa.value, null);
+        else assert.ok(Math.abs(js.value - wa.value) < 1e-8, `LFO control wave ${wave}, mode ${mode}`);
+        assert.ok(Math.abs(js.meter - wa.meter) < 1e-6, 'LFO meter');
+        if (live) for (let c = 0; c < 2; c++) for (let i = 0; i < 128; i++) {
+            assert.ok(Math.abs(a[0][c][i] - b[0][c][i]) < 1e-6, `LFO wave ${wave}, mode ${mode}, sample ${i}`);
+        }
+    }
+    wa.destroy();
+}
+
+// Compressor modes, sidechain, filtering, lookahead and meter match the JavaScript fallback.
+for (const mode of [0, 1, 2]) {
+    const js = new KERNELS.compressor();
+    const wa = new WASM.compressor();
+    for (const k of [js, wa]) {
+        for (const [id, value] of [['mode', mode], ['sidechain', 1], ['scHpf', 200], ['threshold', -24],
+            ['knee', 8], ['slope', 0.7], ['attack', 5], ['release', 40], ['makeup', 3], ['mix', 75]]) k.param(id, value);
+    }
+    const a = [[new Float32Array(128), new Float32Array(128)]];
+    const b = [[new Float32Array(128), new Float32Array(128)]];
+    for (let block = 0; block < 160; block++) {
+        const signal = scale => [
+            Float32Array.from({ length: 128 }, (_, i) => scale * Math.sin((block * 128 + i) * 0.1)),
+            Float32Array.from({ length: 128 }, (_, i) => scale * Math.cos((block * 128 + i) * 0.07)),
+        ];
+        const inputs = block < 100 ? [signal(0.7), signal(0.4)] : [[], []];
+        const live = js.process(inputs, a);
+        assert.equal(wa.process(inputs, b), live, `compressor mode ${mode}, block ${block}`);
+        if (live) for (let c = 0; c < 2; c++) for (let i = 0; i < 128; i++) {
+            assert.ok(Math.abs(a[0][c][i] - b[0][c][i]) < 1e-5, `compressor mode ${mode}, block ${block}, sample ${i}`);
+        }
+        assert.ok(Math.abs(js.meter - wa.meter) < 1e-5, `compressor meter mode ${mode}, block ${block}`);
+    }
+    wa.destroy();
+}
+
+// Native graph carrier selection and gain-reduction reporting match a JavaScript graph.
+{
+    const builds = [dspTestHost(), dspTestHost({ kernels: WASM, heap })];
+    for (const h of builds) {
+        const key = h.dsp.create('osc'), source = h.dsp.create('osc'), comp = h.dsp.create('compressor');
+        for (const [node, pitch] of [[key, 48], [source, 60]]) {
+            node.param('wave', 1);
+            node.send({ type: 'noteOn', id: 1, pitch, velocity: 0.8 });
+        }
+        key.connect(comp); source.connect(comp); comp.connect(h.dsp.destination);
+        comp.param('sidechain', 1);
+        comp.param('threshold', -24);
+        h.comp = comp;
+    }
+    for (let i = 0; i < 80; i++) {
+        const a = builds[0].render(), b = builds[1].render();
+        assert.ok(builds[1].graph.prog, 'sidechain compressor retains native rendering');
+        for (let j = 0; j < 128; j++) assert.ok(Math.abs(a.L[j] - b.L[j]) < 1e-5, `compressor graph sample ${j}`);
+        assert.ok(Math.abs(builds[0].kernel(builds[0].comp).meter - builds[1].kernel(builds[1].comp).meter) < 1e-5);
+    }
+}
+
+// External sources participate in the native graph and survive Wasm memory growth.
+{
+    const h = dspTestHost({ kernels: WASM, heap });
+    const mic = h.dsp.create('input');
+    mic.connect(h.dsp.destination);
+    h.graph.ext = [[new Float32Array(128).fill(0.25), new Float32Array(128).fill(-0.5)]];
+    mic.send({ type: 'slot', slot: 0 });
+    let out = h.render();
+    assert.ok(h.graph.prog, 'microphone retains native rendering');
+    assert.equal(out.L[0], 0.25);
+    assert.equal(out.R[0], -0.5);
+    const clip = h.dsp.create('audioClip');
+    const k = h.kernel(clip);
+    clip.connect(h.dsp.destination);
+    k.left.fill(0.5); k.right.fill(0.25); k.live = true;
+    heap.memory.grow(1);
+    out = h.render();
+    assert.ok(h.graph.prog, 'audio clips retain native rendering');
+    assert.equal(out.L[0], 0.75);
+    assert.equal(out.R[0], -0.25);
+    assert.equal(k.left.buffer, heap.memory.buffer, 'clip views follow memory growth');
+    k.live = false;
+    mic.destroy(); clip.destroy();
+}
+
+// LFO tremolo remains on the native graph path when sound is connected.
 {
     const { dsp, graph, render } = dspTestHost({ kernels: WASM, heap });
     const src = dsp.create('osc');
@@ -77,7 +238,7 @@ assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), [], 
     src.connect(lfo);
     lfo.connect(amp);
     render();
-    assert.equal(graph.prog, 0, 'mixed JS/native render for the tremolo');
+    assert.ok(graph.prog, 'native render for the tremolo');
     const s = graph.nodes.get(src.h).outs[0][0];
     const t = graph.nodes.get(lfo.h).outs[0][0];
     assert.ok(Math.abs(s[64]) > 1e-3 && Math.abs(t[64] - 0.5 * s[64]) < 1e-6, 'native sound at 50 % volume');
@@ -97,7 +258,7 @@ assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), [], 
     const [panL, panR] = graph.nodes.get(lfo.h).outs[0];
     assert.ok(panL.every(v => v === 0), 'panning mutes the opposite channel in mixed rendering');
     assert.ok(Math.abs(panR[64] - graph.nodes.get(src.h).outs[0][1][64]) < 1e-6, 'panning preserves the selected native input channel');
-    assert.equal(graph.prog, 0, 'panning also uses mixed rendering');
+    assert.ok(graph.prog, 'panning also uses native rendering');
     src.disconnect(lfo);
     lfo.disconnect(amp);
     render();
@@ -135,11 +296,17 @@ for (const opts of [{}, { kernels: WASM, heap }]) {
 
 // ---- the controller lists match the module definitions ----
 const graphOnly = { delay: ['loop'] }; // sent by the graph itself (Graph.tuneLoops), no module control
+const outControls = ['outController', 'outMin', 'outMax', 'outSmooth'];
+const graphControls = {
+    sound2ctl: outControls, input: ['mic'], lfo: ['outController'],
+    velocity2ctl: outControls, phase2ctl: outControls, pitch2ctl: outControls, multictl: ['outMin', 'outMax'],
+    adsr: outControls, envelope: outControls,
+};
 for (const [kind, spec] of Object.entries(SPECS)) {
-    if (kind === 'bus') continue; // no module of its own
+    if (kind === 'bus' || kind === 'audioClip') continue; // no module of its own
     const def = getModule({ dcblock: 'DC BLOCKER' }[kind] ?? kind.toUpperCase());
     assert.ok(def, kind);
-    assert.deepEqual(spec.params.filter((id) => !graphOnly[kind]?.includes(id)).sort(), def.params.filter((p) => p.dsp !== false).map((p) => p.id).sort(), `${kind}: every controller is mapped`);
+    assert.deepEqual(spec.params.filter((id) => !graphOnly[kind]?.includes(id)).sort(), def.params.filter((p) => p.dsp !== false && !graphControls[kind]?.includes(p.id)).map((p) => p.id).sort(), `${kind}: every controller is mapped`);
 }
 
 // ---- parity: the same messages and input into both kernels give the same samples ----

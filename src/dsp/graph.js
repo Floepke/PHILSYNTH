@@ -697,6 +697,7 @@ export class Graph {
         if (this.tuned.length) this.tuneLoops();
         // A modulated wavetable Block Size can replace its prepared layout and grow the heap.
         if (this.heap?.grown()) this.remap();
+        if (this.native) for (const n of this.order) n.k.prepareInput?.();
         if (this.pool) this.pool.begin(++this.block);
         const x = this.x;
         for (const st of this.steps) {

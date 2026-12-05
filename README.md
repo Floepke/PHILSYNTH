@@ -329,7 +329,11 @@ milliseconds of execution per simulated audio second: **10 ms/s = 1% of one
 core**, not total system CPU. DSP timings exclude graph routing, control-target
 updates, UI, IPC, loading and initialisation. Node timings are estimates, not
 browser audio-thread deadline guarantees; repeat on an otherwise idle machine.
-Only modules with native kernels get Wasm results; the others still use JS.
+Audio and control kernels have C++/Wasm implementations with JavaScript
+fallbacks. Microphone and audio-clip data, note bookkeeping and controller
+routing still cross the JavaScript/Wasm boundary; MIDI processors remain
+JavaScript. Worker synchronization may split a graph into multiple native
+programs. A native kernel is not necessarily faster for every workload.
 Avoid treating tiny timings or overlapping ranges as meaningful rankings.
 
 Use `npm run bench:modules -- --quick` for fixture/coverage validation, not

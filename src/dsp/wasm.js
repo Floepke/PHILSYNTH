@@ -10,12 +10,14 @@
 // graph keeps every audio buffer in wasm memory, so a C++ kernel reads its input and writes its
 // output in place; buffers outside the heap (tests) are copied through a scratch area.
 import { Kernel } from './kernel.js';
-import { curveTable, defaultCurve } from '../curve.js';
+import { curveTable, defaultCurve, curveSamples, defaultEnvelope } from '../curve.js';
 import { imageCache } from './imagecache.js';
 import { BLOCK_SIZES, DEFAULT_FRAME, builtinTable } from '../modules/wavetable.dsp.js';
 import { formantState } from '../modules/formantmap.js';
+import { defaultMap, normalizeMap, mapAt } from '../modules/pitch2ctl.dsp.js';
+import { startPhase } from '../modules/osc.dsp.js';
 
-export const WASM_VERSION = 25;
+export const WASM_VERSION = 31;
 
 // kind = Kind in cpp/engine.cpp; params in the order of the kernel's enum
 export const SPECS = {
@@ -44,6 +46,17 @@ export const SPECS = {
     delay: { kind: 10, params: ['left', 'right', 'unit', 'tune', 'loop'] },
     echo: { kind: 11, params: ['dry', 'wet', 'feedback', 'delay', 'unit', 'mode', 'filter', 'cutoff'] },
     modulator: { kind: 12, params: ['type', 'carrier', 'interpolation', 'oversample'], carrierInput: true },
+    sound2ctl: { kind: 22, params: ['rate', 'smooth'] },
+    compressor: { kind: 23, params: ['mode', 'sidechain', 'scHpf', 'threshold', 'knee', 'slope', 'attack', 'release', 'makeup', 'mix'], carrierInput: true },
+    input: { kind: 24, params: ['channel', 'gain'] },
+    audioClip: { kind: 25, params: [] },
+    lfo: { kind: 26, params: ['wave', 'unit', 'freq', 'phase', 'amp', 'outMin', 'outMax', 'outSmooth', 'enabled', 'mode'] },
+    velocity2ctl: { kind: 27, params: ['noteOffAction', 'smooth'] },
+    phase2ctl: { kind: 28, params: ['noteOffAction', 'smooth'] },
+    pitch2ctl: { kind: 29, params: ['noteOffAction', 'smooth'] },
+    multictl: { kind: 30, params: ['value'] },
+    adsr: { kind: 31, params: ['trigger', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'velocity'] },
+    envelope: { kind: 32, params: ['mode', 'length'] },
     operator: { kind: 13, params: ['modulation', 'feedback', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'velocity', 'gain'] },
     imagesampler: { kind: 14, params: [
         'polyphony', 'scanType', 'x', 'y', 'length', 'rotation', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation', 'resolution',
@@ -224,6 +237,192 @@ export function wasmKernels(x, sr = globalThis.sampleRate) {
     const heap = new WasmHeap(x);
     const kernels = {};
     for (const [name, spec] of Object.entries(SPECS)) kernels[name] = kernelClass(name, spec, x, heap, sr);
+    kernels.sound2ctl = class extends kernels.sound2ctl {
+        static modulator = true;
+        static audioInput = true;
+        get value() { return x.ms_sound2ctl_value(this.ptr); }
+    };
+    kernels.compressor = class extends kernels.compressor {
+        static meter = true;
+        get meter() { return x.ms_compressor_meter(this.ptr); }
+    };
+    kernels.lfo = class extends kernels.lfo {
+        static modulator = true;
+        static audioThrough = true;
+        static meter = true;
+        constructor(opts) { super(opts); this.held = new Map(); }
+        get value() { const v = x.ms_lfo_value(this.ptr); return Number.isNaN(v) ? null : v; }
+        get meter() { return x.ms_lfo_meter(this.ptr); }
+        get mode() { return x.ms_lfo_mode(this.ptr); }
+        get audioValue() { const v = x.ms_lfo_audio_value(this.ptr); return Number.isNaN(v) ? null : v; }
+        follow() {
+            let last = null;
+            for (const pitch of this.held.values()) last = pitch;
+            if (last !== null) x.ms_lfo_pitch(this.ptr, last);
+        }
+        songStart() { x.ms_lfo_song_start(this.ptr); }
+        message(m) {
+            if (m.type === 'reset') x.ms_lfo_restart(this.ptr, 0);
+            else if (m.type === 'noteOn') {
+                this.held.delete(m.id);
+                this.held.set(m.id, Number(m.pitch) || 0);
+                this.follow();
+                x.ms_lfo_restart(this.ptr, +m.phase || 0);
+            } else if (m.type === 'noteMod') {
+                for (const [id, pitch] of m.notes) if (this.held.has(id)) this.held.set(id, Number(pitch) || 0);
+                this.follow();
+            } else if (m.type === 'noteOff') { this.held.delete(m.id); this.follow(); }
+            else if (m.type === 'allOff') this.held.clear();
+            else super.message(m);
+        }
+    };
+    for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl']) {
+        kernels[kind] = class extends kernels[kind] {
+            static modulator = true;
+            constructor(opts) {
+                super(opts);
+                this.lastId = null;
+                this.noteOffAction = 0;
+                if (kind === 'pitch2ctl') { this.keyMap = defaultMap(); this.pitch = null; }
+            }
+            get value() { const v = x.ms_note_ctl_value(this.ptr); return Number.isNaN(v) ? null : v; }
+            param(id, value) {
+                if (id === 'noteOffAction') this.noteOffAction = Math.max(0, Math.min(2, Math.round(Number(value) || 0)));
+                super.param(id, value);
+            }
+            set(value) { x.ms_note_ctl_set(this.ptr, value); }
+            release() { this.lastId = null; x.ms_note_ctl_release(this.ptr); }
+            panic() { if (this.lastId !== null) this.release(); }
+            message(m) {
+                if (m.type === 'map' && kind === 'pitch2ctl') {
+                    this.keyMap = normalizeMap(m.map);
+                    if (this.pitch !== null && (this.lastId !== null || this.noteOffAction === 0)) this.set(mapAt(this.keyMap, this.pitch));
+                } else if (m.type === 'noteOn') {
+                    this.lastId = m.id;
+                    if (kind === 'phase2ctl') this.set(startPhase(m.phase));
+                    else if (kind === 'pitch2ctl') { this.pitch = Number(m.pitch) || 0; this.set(mapAt(this.keyMap, this.pitch)); }
+                    else this.set(Math.max(0, Math.min(1, Number(m.velocity) || 0)));
+                } else if (m.type === 'noteMod') {
+                    if (kind === 'phase2ctl') return;
+                    for (const [id, pitch, velocity] of m.notes) if (id === this.lastId) {
+                        if (kind === 'pitch2ctl') { this.pitch = Number(pitch) || 0; this.set(mapAt(this.keyMap, this.pitch)); }
+                        else this.set(Math.max(0, Math.min(1, Number(velocity) || 0)));
+                    }
+                } else if (m.type === 'noteOff') { if (m.id === this.lastId) this.release(); }
+                else if (m.type === 'allOff') { if (this.lastId !== null) this.release(); }
+                else super.message(m);
+            }
+        };
+    }
+    kernels.multictl = class extends kernels.multictl {
+        static modulator = true;
+        static depthIds = /^r\d+(Min|Max)$/;
+        get value() { return x.ms_multi_ctl_value(this.ptr); }
+    };
+    kernels.adsr = class extends kernels.adsr {
+        static modulator = true;
+        constructor(opts) { super(opts); this.held = new Set(); }
+        get value() { return x.ms_adsr_value(this.ptr); }
+        panic() { this.held.clear(); super.panic(); }
+        message(m) {
+            if (m.type === 'noteOn') {
+                const first = this.held.size === 0;
+                this.held.add(m.id);
+                x.ms_adsr_note(this.ptr, first, m.velocity);
+            } else if (m.type === 'noteOff') {
+                if (this.held.delete(m.id) && !this.held.size) x.ms_adsr_gate(this.ptr, false, 1);
+            } else if (m.type === 'allOff') {
+                this.held.clear();
+                x.ms_adsr_gate(this.ptr, false, 1);
+            } else if (m.type === 'gate') x.ms_adsr_gate(this.ptr, !!m.on, m.peak ?? 1);
+            else if (m.type === 'reset') x.ms_adsr_reset(this.ptr);
+            else super.message(m);
+        }
+    };
+    kernels.envelope = class extends kernels.envelope {
+        static modulator = true;
+        static meter = true;
+        constructor(opts) {
+            super(opts);
+            this.held = new Set();
+            this.tablePtr = x.ms_data(this.ptr, 0, 1024);
+            this.upload(defaultEnvelope());
+        }
+        get value() { const v = x.ms_env_value(this.ptr); return Number.isNaN(v) ? null : v; }
+        get meter() { return x.ms_env_meter(this.ptr); }
+        get mode() { return x.ms_env_mode(this.ptr); }
+        upload(curve) { heap.f32(this.tablePtr, 1024).set(curveSamples(curve)); }
+        panic() { this.held.clear(); super.panic(); }
+        message(m) {
+            if (m.type === 'curve') this.upload(m.curve);
+            else if (m.type === 'noteOn') {
+                const first = this.held.size === 0;
+                this.held.add(m.id);
+                x.ms_env_held(this.ptr, true);
+                if (this.mode === 0 || first) x.ms_env_start(this.ptr, Number.isFinite(m.phase) ? m.phase : 0);
+            } else if (m.type === 'noteOff') {
+                if (this.held.delete(m.id) && !this.held.size) x.ms_env_held(this.ptr, false);
+            } else if (m.type === 'allOff') {
+                this.held.clear();
+                x.ms_env_held(this.ptr, false);
+            } else if (m.type === 'gate') x.ms_env_start(this.ptr, 0);
+            else if (m.type === 'reset') this.panic();
+            else super.message(m);
+        }
+    };
+    kernels.input = class extends kernels.input {
+        static external = true;
+        static meter = true;
+        constructor(opts) {
+            super(opts);
+            this.slot = -1;
+            this.inputPtr = x.ms_data(this.ptr, 0, 256);
+            this.buffer = null;
+            this.live = false;
+        }
+        get meter() { return x.ms_input_meter(this.ptr); }
+        message(m) {
+            if (m.type === 'slot') this.slot = Number.isInteger(m.slot) ? m.slot : -1;
+            else super.message(m);
+        }
+        prepareInput() {
+            const src = this.slot >= 0 ? this.graph?.ext?.[this.slot] : null;
+            const live = !!src?.length;
+            if (live !== this.live) { this.live = live; x.ms_input_live(this.ptr, live); }
+            if (!live) return;
+            if (this.buffer !== heap.memory.buffer) {
+                this.buffer = heap.memory.buffer;
+                this.channels = [heap.f32(this.inputPtr, 128), heap.f32(this.inputPtr + 128 * 4, 128)];
+            }
+            this.channels[0].set(src[0]);
+            this.channels[1].set(src[1] ?? src[0]);
+        }
+        process(inputs, outputs) {
+            this.prepareInput();
+            return super.process(inputs, outputs);
+        }
+    };
+    kernels.audioClip = class extends kernels.audioClip {
+        static external = true;
+        constructor(opts) {
+            super(opts);
+            this.inputPtr = x.ms_data(this.ptr, 0, 256);
+            this.buffer = null;
+            this._live = false;
+        }
+        views() {
+            if (this.buffer === heap.memory.buffer) return;
+            this.buffer = heap.memory.buffer;
+            this.channels = [heap.f32(this.inputPtr, 128), heap.f32(this.inputPtr + 128 * 4, 128)];
+        }
+        get left() { this.views(); return this.channels[0]; }
+        get right() { this.views(); return this.channels[1]; }
+        get live() { return this._live; }
+        set live(value) {
+            const live = !!value;
+            if (this._live !== live) { this._live = live; x.ms_clip_live(this.ptr, live); }
+        }
+    };
     kernels.waveshaper = waveshaperClass(kernels.waveshaper, x, heap);
     kernels.formant = class extends kernels.formant {
         message(m) {

@@ -18,6 +18,12 @@
 #include "sampler.h"
 #include "wavetable.h"
 #include "spectra.h"
+#include "sound2ctl.h"
+#include "compressor.h"
+#include "external.h"
+#include "lfo.h"
+#include "control.h"
+#include "control_envelopes.h"
 
 // no libc++: plain malloc-backed new/delete
 void* operator new(__SIZE_TYPE__ n) { return malloc(n); }
@@ -28,10 +34,10 @@ void operator delete(void* p, __SIZE_TYPE__) noexcept { free(p); }
 
 using namespace ms;
 
-enum Kind { KIND_OSC = 1, KIND_FILTER = 2, KIND_REVERB = 3, KIND_WAVESHAPER = 4, KIND_BUS = 5, KIND_AMP = 6, KIND_OUT = 7, KIND_DCBLOCK = 8, KIND_EQ = 9, KIND_DELAY = 10, KIND_ECHO = 11, KIND_MODULATOR = 12, KIND_OPERATOR = 13, KIND_IMAGESAMPLER = 14, KIND_DISTORTION = 15, KIND_VIBRATO = 16, KIND_SAMPLER = 17, KIND_WAVETABLE = 18, KIND_FEEDBACK = 19, KIND_SPECTRA = 20, KIND_FORMANT = 21 };
+enum Kind { KIND_OSC = 1, KIND_FILTER = 2, KIND_REVERB = 3, KIND_WAVESHAPER = 4, KIND_BUS = 5, KIND_AMP = 6, KIND_OUT = 7, KIND_DCBLOCK = 8, KIND_EQ = 9, KIND_DELAY = 10, KIND_ECHO = 11, KIND_MODULATOR = 12, KIND_OPERATOR = 13, KIND_IMAGESAMPLER = 14, KIND_DISTORTION = 15, KIND_VIBRATO = 16, KIND_SAMPLER = 17, KIND_WAVETABLE = 18, KIND_FEEDBACK = 19, KIND_SPECTRA = 20, KIND_FORMANT = 21, KIND_SOUND2CTL = 22, KIND_COMPRESSOR = 23, KIND_INPUT = 24, KIND_AUDIO_CLIP = 25, KIND_LFO = 26, KIND_VELOCITY2CTL = 27, KIND_PHASE2CTL = 28, KIND_PITCH2CTL = 29, KIND_MULTICTL = 30, KIND_ADSR = 31, KIND_ENVELOPE = 32 };
 
 // Bumped when the API changes; src/dsp/wasm.js refuses other versions.
-EXPORT(ms_version) int ms_version() { return 25; }
+EXPORT(ms_version) int ms_version() { return 31; }
 
 EXPORT(ms_param_count) int ms_param_count(int kind) {
     switch (kind) {
@@ -56,6 +62,15 @@ EXPORT(ms_param_count) int ms_param_count(int kind) {
         case KIND_DELAY: return Delay::PARAMS;
         case KIND_ECHO: return Echo::PARAMS;
         case KIND_MODULATOR: return Modulator::PARAMS;
+        case KIND_SOUND2CTL: return Sound2Ctl::PARAMS;
+        case KIND_COMPRESSOR: return Compressor::PARAMS;
+        case KIND_INPUT: return Input::PARAMS;
+        case KIND_AUDIO_CLIP: return AudioClip::PARAMS;
+        case KIND_LFO: return Lfo::PARAMS;
+        case KIND_VELOCITY2CTL: case KIND_PHASE2CTL: case KIND_PITCH2CTL: return NoteControl::PARAMS;
+        case KIND_MULTICTL: return MultiControl::PARAMS;
+        case KIND_ADSR: return AdsrControl::PARAMS;
+        case KIND_ENVELOPE: return DrawnEnvelope::PARAMS;
     }
     return 0;
 }
@@ -87,6 +102,19 @@ EXPORT(ms_create) Kernel* ms_create(int kind, double sampleRate, int salt, uint3
         case KIND_DELAY: return new Delay(sampleRate);
         case KIND_ECHO: return new Echo(sampleRate);
         case KIND_MODULATOR: return new Modulator(sampleRate);
+        case KIND_SOUND2CTL: return new Sound2Ctl(sampleRate);
+        case KIND_COMPRESSOR: {
+            auto* k = new Compressor(sampleRate);
+            if (!k->valid()) { delete k; return nullptr; }
+            return k;
+        }
+        case KIND_INPUT: return new Input(sampleRate);
+        case KIND_AUDIO_CLIP: return new AudioClip(sampleRate);
+        case KIND_LFO: return new Lfo(sampleRate, seed);
+        case KIND_VELOCITY2CTL: case KIND_PHASE2CTL: case KIND_PITCH2CTL: return new NoteControl(sampleRate);
+        case KIND_MULTICTL: return new MultiControl(sampleRate);
+        case KIND_ADSR: return new AdsrControl(sampleRate);
+        case KIND_ENVELOPE: return new DrawnEnvelope(sampleRate);
     }
     return nullptr;
 }
@@ -122,6 +150,31 @@ EXPORT(ms_image_create) ImagePyramid* ms_image_create(int w, int h, const uint8_
 EXPORT(ms_image_free) void ms_image_free(ImagePyramid* image) { delete image; }
 EXPORT(ms_image_set) void ms_image_set(ImageSampler* k, ImagePyramid* image) { k->setImage(image); }
 EXPORT(ms_formant_point) void ms_formant_point(Formant* k, int i, double x, double y) { k->point(i, x, y); }
+EXPORT(ms_sound2ctl_value) double ms_sound2ctl_value(Sound2Ctl* k) { return k->value; }
+EXPORT(ms_compressor_meter) double ms_compressor_meter(Compressor* k) { return k->meter; }
+EXPORT(ms_input_meter) double ms_input_meter(Input* k) { return k->meter; }
+EXPORT(ms_input_live) void ms_input_live(Input* k, int live) { k->live = live; }
+EXPORT(ms_clip_live) void ms_clip_live(AudioClip* k, int live) { k->live = live; }
+EXPORT(ms_lfo_value) double ms_lfo_value(Lfo* k) { return k->value; }
+EXPORT(ms_lfo_meter) double ms_lfo_meter(Lfo* k) { return k->meter; }
+EXPORT(ms_lfo_mode) int ms_lfo_mode(Lfo* k) { return k->mode; }
+EXPORT(ms_lfo_audio_value) double ms_lfo_audio_value(Lfo* k) { return k->audioValue; }
+EXPORT(ms_lfo_pitch) void ms_lfo_pitch(Lfo* k, double pitch) { k->pitch = pitch; k->updateRate(); }
+EXPORT(ms_lfo_restart) void ms_lfo_restart(Lfo* k, double phase) { k->restart(phase); }
+EXPORT(ms_lfo_song_start) void ms_lfo_song_start(Lfo* k) { if (k->wave < 4) k->restart(0); }
+EXPORT(ms_note_ctl_value) double ms_note_ctl_value(NoteControl* k) { return k->value; }
+EXPORT(ms_note_ctl_set) void ms_note_ctl_set(NoteControl* k, double value) { k->set(value); }
+EXPORT(ms_note_ctl_release) void ms_note_ctl_release(NoteControl* k) { k->release(); }
+EXPORT(ms_multi_ctl_value) double ms_multi_ctl_value(MultiControl* k) { return k->value; }
+EXPORT(ms_adsr_value) double ms_adsr_value(AdsrControl* k) { return k->value; }
+EXPORT(ms_adsr_note) void ms_adsr_note(AdsrControl* k, int first, double velocity) { k->noteOn(first, velocity); }
+EXPORT(ms_adsr_gate) void ms_adsr_gate(AdsrControl* k, int on, double peak) { k->gate(on, peak); }
+EXPORT(ms_adsr_reset) void ms_adsr_reset(AdsrControl* k) { k->stage = AdsrControl::IDLE; k->level = 0; }
+EXPORT(ms_env_value) double ms_env_value(DrawnEnvelope* k) { return k->value; }
+EXPORT(ms_env_meter) double ms_env_meter(DrawnEnvelope* k) { return k->meter; }
+EXPORT(ms_env_mode) int ms_env_mode(DrawnEnvelope* k) { return k->mode; }
+EXPORT(ms_env_held) void ms_env_held(DrawnEnvelope* k, int held) { k->held = held; if (!held && k->mode) k->stop(); }
+EXPORT(ms_env_start) void ms_env_start(DrawnEnvelope* k, double phase) { k->start(phase); }
 EXPORT(ms_param) void ms_param(Kernel* k, int id, double v) { k->param(id, v); }
 EXPORT(ms_bpm) void ms_bpm(Kernel* k, double value) { k->tempo(value); }
 EXPORT(ms_note) void ms_note(Kernel* k, int type, double id, double pitch, double vel, double phase) { k->note(type, id, pitch, vel, phase); }
