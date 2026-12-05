@@ -23,8 +23,18 @@ assert.equal(colorOf({ def: { isOutput: true }, color: null }), null, 'Output ke
 assert.equal(colorOf({ def: { isOutput: true }, color: '#102030' }), '#102030');
 assert.equal(MODULE_COLOR_PALETTE.length, 128);
 assert.equal(new Set(MODULE_COLOR_PALETTE).size, 128, 'palette colors are unique');
+const hue = ([r, g, b]) => {
+    const max = Math.max(r, g, b), delta = max - Math.min(r, g, b);
+    if (!delta) return 0;
+    return ((max === r ? (g - b) / delta : max === g ? 2 + (b - r) / delta : 4 + (r - g) / delta) * 60 + 360) % 360;
+};
 for (let i = 0; i < MODULE_COLOR_PALETTE.length; i++) {
     assert.equal(nearestModuleColorIndex(MODULE_COLOR_PALETTE[i]), i, 'palette swatches map back to themselves');
+    const rgb = hexToRgb(MODULE_COLOR_PALETTE[i]);
+    const next = hexToRgb(MODULE_COLOR_PALETTE[(i + 1) % MODULE_COLOR_PALETTE.length]);
+    assert.ok(Math.hypot(...rgb.map((v, j) => v - next[j])) < 90, 'adjacent colors, including the wraparound, stay similar');
+    const hueDifference = Math.abs(hue(rgb) - hue(next));
+    assert.ok(Math.min(hueDifference, 360 - hueDifference) < 20, 'adjacent hues flow around the wheel');
     const [r, g, b] = hexToRgb(MODULE_COLOR_PALETTE[i]).map((v) => {
         const c = v / 255;
         return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
