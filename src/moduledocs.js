@@ -187,6 +187,7 @@ export const DOCS = {
             '<b>Colour mix:</b> each speaker has its own + / − amount of red, green and blue and plays their sum, scaled down when the amounts add up to more than 100 % (all three at +100 % play their average), so no setting clips. A negative amount inverts that colour, so e.g. red +100 % and blue −100 % on one side play the colour <i>difference</i>, which cancels the brightness both share; the same colour at + on the left and − on the right gives a wide stereo image. In natural photos red, green and blue mostly follow the brightness, so flipping signs is a quick way to search for very different sounds. The amounts glide, so an LFO on them is click-free.',
             'The average colour along the scanner is removed (no DC offset), and high notes play a smoothed copy of the waveform, so they do not alias harshly. When the scanner or Resolution changes while notes sound, the old and new waveform crossfade, so moving it is click-free.',
             `<b>ADSR editor</b> (below the photo): ${ADSR_EDITOR}`,
+            '<b>Waveform</b> (above the photo): two side-by-side cycles of the current scanner, left speaker on the left (L) and right speaker on the right (R), both in the module colour. Follows scanner movement, Resolution and colour amounts; the Propellor follows the angle shown on the photo. This is the source wave before the envelope, Gain and each note\'s pitch-dependent smoothing or phase offset.',
         ],
     },
 

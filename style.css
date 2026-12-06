@@ -356,7 +356,7 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 .spectra-tools input { width: 66px; }
 .eq-view { height: 192px; margin-bottom: 10px; }
 .dist-view canvas { cursor: pointer; }
-.adsr-view { margin-top: 6px; height: 84px; }
+.adsr-view, .image-wave-view { margin-top: 6px; height: 84px; }
 .adsr-view canvas { touch-action: none; }
 .adsr-view.adsr-solo { margin-top: 10px; height: 96px; }
 /* PITCH2CTL: key map editor, one column per MIDI key */

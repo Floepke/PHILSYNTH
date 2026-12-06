@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { loadKernel } from './kernelproc.mjs';
 import def from '../src/modules/imagesampler.js';
-import { pyramid, tableLevels } from '../src/modules/imagesampler.dsp.js';
+import ImageSamplerKernel, { pyramid, tableLevels, createImageWaveform } from '../src/modules/imagesampler.dsp.js';
 import { SCAN, SCAN_TYPES, TRI, scanCenter, lineSpan, scanEnds, unit, colorWeights, ovalAxes, ovalPoint, ovalPerimeter, rectCorners, triCorners, polyPath, resPoints } from '../src/modules/imagescan.js';
 import { imageFromFile, fitImage, dragEnd, dragCenter, dragOval, dragCorner, moveTriangle } from '../src/modules/imageview.js';
 import { curveEnv, curveStart, curveTick, curveRelease } from '../src/modules/poly.dsp.js';
@@ -101,6 +101,44 @@ assert.deepEqual(def.normalizeState({ imageId: 3 }), { imageId: null, name: '' }
     assert.deepEqual(lv.map((l) => [l.w, l.h]), [[3, 3], [2, 2], [1, 1]]);
     close(lv[1].c[0], unit(40), 1e-6, 'average of 0, 20, 60, 80');
     close(lv[1].c[3 * 3 + 2], unit(160), 1e-6, 'edge copy: the one pixel (blue too)');
+}
+
+// ---- source waveform preview: all scanner types, resolution, stereo mix and DC removal ----
+{
+    const image = { width: 17, height: 13, rgb: Uint8Array.from({ length: 17 * 13 * 3 }, (_, i) => (i * 37) % 256) };
+    const preview = createImageWaveform(image);
+    const values = Object.fromEntries(def.params.map(p => [p.id, p.default]));
+    const compact = pyramid(image.width, image.height, image.rgb, true);
+    const full = pyramid(image.width, image.height, image.rgb);
+    assert.equal(compact[0].c, image.rgb, 'preview does not duplicate the full-size RGB image');
+    for (let i = 1; i < full.length; i++) assert.deepEqual(compact[i].c, full[i].c, 'compact preview mipmaps match DSP averaging exactly');
+    const kernel = new ImageSamplerKernel();
+    kernel.levels = full;
+    for (const type of Object.values(SCAN)) for (const resolution of [2, 7, 64]) {
+        const p = { ...values, scanType: type, resolution, rotation: 27, ovalRotation: -19, greenRight: -60 };
+        const deg = type === SCAN.PROPELLOR ? 63 : [SCAN.OVAL, SCAN.RECTANGLE].includes(type) ? p.ovalRotation : p.rotation;
+        const c = scanCenter(p.x, p.y, p.length, image.width, image.height, type === SCAN.LINE ? deg : undefined);
+        const axes = ovalAxes(p.ovalWidth, p.ovalHeight, image.width, image.height);
+        const corners = type === SCAN.TRIANGLE ? triCorners(p, image.width, image.height)
+            : type === SCAN.RECTANGLE ? rectCorners(c.cx, c.cy, axes.a, axes.b, deg) : null;
+        const path = corners ? polyPath(corners.xs, corners.ys) : null;
+        kernel.build({ type, ...c, ...axes, deg, path }, resolution, path ? path.length : type === SCAN.OVAL ? ovalPerimeter(axes.a, axes.b) : c.len);
+        const weights = colorWeights(p);
+        const result = preview(p, 63);
+        for (const side of ['L', 'R']) {
+            assert.equal(result[side].length, resolution + 1);
+            for (let i = 0; i < resolution; i++) {
+                const expected = weights[side].reduce((sum, weight, channel) => sum + weight * kernel.cur.buf[i * 3 + channel], 0);
+                close(result[side][i], expected, 1e-6, `${type}, resolution ${resolution}, ${side}: preview matches DSP`);
+            }
+            assert.equal(result[side][resolution], result[side][0], 'the waveform closes at the cycle wrap');
+        }
+    }
+    const before = preview(values).L.slice();
+    const changed = preview({ ...values, y: 10, redLeft: -100 }).L;
+    assert.notDeepEqual(changed, before, 'scanner and colour changes update the waveform');
+    const silent = preview({ ...values, redLeft: 0, greenLeft: 0, blueLeft: 0 });
+    assert.ok(silent.L.every(value => value === 0), 'muted colour weights produce a flat trace');
 }
 
 // ---- curved envelope (the OSC curves) ----

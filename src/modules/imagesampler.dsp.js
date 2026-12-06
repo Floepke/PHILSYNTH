@@ -93,11 +93,11 @@ export function tableLevels(T) {
     T.count = l + 1;
 }
 
-// Half-size copies down to 1 x 1: [{ w, h, c }], c = interleaved r, g, b (-1..1) per pixel
-export function pyramid(width, height, rgb) {
-    const c = new Float32Array(width * height * 3);
-    for (let i = 0; i < c.length; i++) c[i] = unit(rgb[i]);
-    const levels = [{ w: width, h: height, c }];
+// Half-size copies down to 1 x 1: interleaved RGB floats (-1..1), or original bytes at compact level zero.
+export function pyramid(width, height, rgb, compact = false) {
+    const c = compact ? rgb : new Float32Array(width * height * 3);
+    if (!compact) for (let i = 0; i < c.length; i++) c[i] = unit(rgb[i]);
+    const levels = [{ w: width, h: height, c, bytes: compact }];
     for (let a = levels[0]; a.w > 1 || a.h > 1; a = levels[levels.length - 1]) {
         const w = Math.ceil(a.w / 2);
         const h = Math.ceil(a.h / 2);
@@ -109,7 +109,7 @@ export function pyramid(width, height, rgb) {
                 for (let j = 2 * y; j < Math.min(a.h, 2 * y + 2); j++) {
                     for (let i = 2 * x; i < Math.min(a.w, 2 * x + 2); i++) {
                         const o = (j * a.w + i) * 3;
-                        s[0] += a.c[o]; s[1] += a.c[o + 1]; s[2] += a.c[o + 2];
+                        for (let k = 0; k < 3; k++) s[k] += a.bytes ? Math.fround(unit(a.c[o + k])) : a.c[o + k];
                         n++;
                     }
                 }
@@ -123,6 +123,45 @@ export function pyramid(width, height, rgb) {
 }
 
 const images = imageCache(pyramid);
+
+// Source cycle before the per-voice envelope, gain and pitch-dependent filtering.
+// The panel keeps the original RGB bytes rather than making another full-size Float32 image.
+export function createImageWaveform(image) {
+    const kernel = new ImageSamplerKernel();
+    kernel.levels = pyramid(image.width, image.height, image.rgb, true);
+    let L = new Float32Array(0);
+    let R = new Float32Array(0);
+    return (values, angle = 0) => {
+        const type = values.scanType | 0;
+        const deg = type === SCAN.PROPELLOR ? angle : Number(sized(type) ? values.ovalRotation : values.rotation) || 0;
+        const c = scanCenter(values.x, values.y, values.length, image.width, image.height, type === SCAN.LINE ? deg : undefined);
+        const axes = ovalAxes(values.ovalWidth, values.ovalHeight, image.width, image.height);
+        let path = null;
+        if (type === SCAN.TRIANGLE) {
+            const t = triCorners(values, image.width, image.height);
+            path = polyPath(t.xs, t.ys);
+        } else if (type === SCAN.RECTANGLE) {
+            const t = rectCorners(c.cx, c.cy, axes.a, axes.b, deg);
+            path = polyPath(t.xs, t.ys);
+        }
+        const points = resPoints(values.resolution);
+        const span = path ? path.length : type === SCAN.OVAL ? ovalPerimeter(axes.a, axes.b) : c.len;
+        kernel.build({ type, ...c, ...axes, deg, path }, points, span);
+        if (L.length !== points + 1) {
+            L = new Float32Array(points + 1);
+            R = new Float32Array(points + 1);
+        }
+        const weights = colorWeights(values);
+        const b = kernel.cur.buf;
+        for (let i = 0; i < points; i++) {
+            L[i] = weights.L[0] * b[i * 3] + weights.L[1] * b[i * 3 + 1] + weights.L[2] * b[i * 3 + 2];
+            R[i] = weights.R[0] * b[i * 3] + weights.R[1] * b[i * 3 + 1] + weights.R[2] * b[i * 3 + 2];
+        }
+        L[points] = L[0];
+        R[points] = R[0];
+        return { L, R };
+    };
+}
 
 export default class ImageSamplerKernel extends PolyKernel {
     constructor() {
@@ -192,8 +231,12 @@ export default class ImageSamplerKernel extends PolyKernel {
         const i10 = (y1 * a.w + x0) * 3;
         const i11 = (y1 * a.w + x1) * 3;
         for (let k = 0; k < 3; k++) {
-            const t0 = c[i00 + k] + (c[i01 + k] - c[i00 + k]) * fx;
-            const t1 = c[i10 + k] + (c[i11 + k] - c[i10 + k]) * fx;
+            const c00 = a.bytes ? Math.fround(unit(c[i00 + k])) : c[i00 + k];
+            const c01 = a.bytes ? Math.fround(unit(c[i01 + k])) : c[i01 + k];
+            const c10 = a.bytes ? Math.fround(unit(c[i10 + k])) : c[i10 + k];
+            const c11 = a.bytes ? Math.fround(unit(c[i11 + k])) : c[i11 + k];
+            const t0 = c00 + (c01 - c00) * fx;
+            const t1 = c10 + (c11 - c10) * fx;
             out[k] = t0 + (t1 - t0) * fy;
         }
     }

@@ -1,6 +1,6 @@
 // Panel display of the IMAGE SAMPLER (below the controllers): Load Image (+ Stock Image, back to the
-// built-in stock picture of imagestock.js, shown while an own picture is loaded), what is loaded, the photo
-// with the scanner on it, and the ADSR editor (adsrview.js, as OSC). The scanner editor moves the
+// built-in stock picture of imagestock.js, shown while an own picture is loaded), what is loaded, the current
+// stereo waveform, the photo with the scanner on it, and the ADSR editor (adsrview.js, as OSC). The scanner editor moves the
 // real controllers (api.setParam, stepped like the sliders; one undo step per drag):
 //   drag the centre dot, or anywhere on the photo   X / Y (the centre jumps there)
 //   drag the scanner (an end, or anywhere on it)    Length (+ Rotation for the Line scanner); a
@@ -24,6 +24,7 @@ import { FONT, WEIGHT, FONT_SCALE, fontSize } from '../font.js';
 import { addImage, getImage, onSample, MAX_IMAGE } from '../samples.js';
 import { stockImageId, STOCK_NAME } from './imagestock.js';
 import { createAdsrView, stepValue } from './adsrview.js';
+import { createImageWaveform } from './imagesampler.dsp.js';
 import { hasMediaDialog, openMediaFile } from '../filedialog.js';
 import { errorText } from '../filepicker.js';
 import { SCAN, TRI, sized, scanCenter, scanEnds, angleTo, diagonal, lineSpan, ovalAxes, ovalPoint, rectCorners, triCorners, polyPath, wrapDeg, resPoints } from './imagescan.js';
@@ -172,20 +173,86 @@ export function createImageView(entry, api) {
     cv.className = 'image-scan';
     box.append(cv);
     const adsr = createAdsrView({ color: api.color, values: entry.values, params: entry.def.params, ...api });
-    el.append(buttons, input, info, box, adsr.el);
+    const waveBox = document.createElement('div');
+    waveBox.className = 'wave-view image-wave-view';
+    waveBox.setAttribute('data-editor-title', 'Waveform');
+    const waveCanvas = document.createElement('canvas');
+    waveCanvas.setAttribute('role', 'img');
+    waveCanvas.setAttribute('aria-label', 'Image sampler source waveforms, left channel on the left and right channel on the right');
+    waveBox.append(waveCanvas);
+    el.append(buttons, input, info, waveBox, box, adsr.el);
     const g = cv.getContext('2d');
+    const waveG = waveCanvas.getContext('2d');
     const params = Object.fromEntries(entry.def.params.map((p) => [p.id, p]));
     let values = { ...entry.values };
     let fontScale = FONT_SCALE;
     let spin = 0; // propellor angle of the picture (degrees)
     let last = 0;
     let raf = 0;
+    let waveImage = null;
+    let waveform = null;
+    let destroyed = false;
 
     const own = () => entry.state?.imageId ?? null;
     const imageId = () => own() ?? stockImageId();
     const shownName = () => (own() ? entry.state.name : STOCK_NAME);
     const image = () => getImage(imageId());
     const angle = () => ((values.scanType | 0) === SCAN.PROPELLOR ? spin : values.rotation ?? 0);
+
+    const drawWave = () => {
+        if (destroyed) return;
+        const dpr = window.devicePixelRatio || 1;
+        const w = waveCanvas.clientWidth;
+        const h = waveCanvas.clientHeight;
+        if (!w || !h) return;
+        if (waveCanvas.width !== Math.round(w * dpr) || waveCanvas.height !== Math.round(h * dpr)) {
+            waveCanvas.width = Math.round(w * dpr);
+            waveCanvas.height = Math.round(h * dpr);
+        }
+        waveG.setTransform(dpr, 0, 0, dpr, 0, 0);
+        waveG.clearRect(0, 0, w, h);
+        const img = image();
+        if (img !== waveImage) {
+            waveImage = img;
+            waveform = img ? createImageWaveform(img) : null;
+        }
+        if (!waveform) {
+            waveCanvas.setAttribute('aria-label', 'Image sampler waveform unavailable: image data missing');
+            return;
+        }
+        const { L, R } = waveform(values, angle());
+        let peak = 1;
+        for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+        const mid = h / 2;
+        const amp = (mid - 6) / peak;
+        const half = w / 2;
+        waveG.strokeStyle = '#2c2c32';
+        waveG.lineWidth = 1;
+        waveG.beginPath();
+        waveG.moveTo(0, Math.round(mid) + 0.5);
+        waveG.lineTo(w, Math.round(mid) + 0.5);
+        waveG.moveTo(Math.round(half) + 0.5, 0);
+        waveG.lineTo(Math.round(half) + 0.5, h);
+        waveG.stroke();
+        for (const [side, channel] of [L, R].entries()) {
+            const start = side * half + 6;
+            waveG.strokeStyle = api.color;
+            waveG.lineWidth = 2;
+            waveG.lineJoin = 'round';
+            waveG.beginPath();
+            for (let i = 0; i < channel.length; i++) {
+                const x = start + i / (channel.length - 1) * (half - 12);
+                const y = mid - channel[i] * amp;
+                if (i) waveG.lineTo(x, y); else waveG.moveTo(x, y);
+            }
+            waveG.stroke();
+        }
+        waveG.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
+        waveG.fillStyle = '#fff';
+        waveG.fillText('L', 6, 13);
+        waveG.fillText('R', half + 6, 13);
+        waveCanvas.setAttribute('aria-label', 'Image sampler source waveforms, left channel on the left and right channel on the right');
+    };
 
     const describe = () => {
         info.classList.remove('error');
@@ -273,6 +340,7 @@ export function createImageView(entry, api) {
     };
 
     const draw = () => {
+        drawWave();
         const dpr = window.devicePixelRatio || 1;
         const w = cv.clientWidth;
         const h = cv.clientHeight;
@@ -479,7 +547,7 @@ export function createImageView(entry, api) {
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(animate); };
 
-    const show = () => { describe(); size(); draw(); kick(); };
+    const show = () => { if (!destroyed) { describe(); size(); draw(); kick(); } };
 
     const set = (changes) => {
         for (const [id, v] of Object.entries(changes)) {
@@ -630,7 +698,10 @@ export function createImageView(entry, api) {
         e.preventDefault();
         load(file);
     });
-    new ResizeObserver(() => { size(); draw(); }).observe(box);
+    const imageResize = new ResizeObserver(() => { size(); draw(); });
+    imageResize.observe(box);
+    const waveResize = new ResizeObserver(drawWave);
+    waveResize.observe(waveCanvas);
     let unsub = null;
     unsub = onSample((id) => {
         if (!el.isConnected) { unsub(); return; }
@@ -641,12 +712,24 @@ export function createImageView(entry, api) {
 
     return {
         el,
+        destroy() {
+            if (destroyed) return;
+            destroyed = true;
+            if (raf) cancelAnimationFrame(raf);
+            raf = 0;
+            imageResize.disconnect();
+            waveResize.disconnect();
+            unsub?.();
+            waveform = null;
+            waveImage = null;
+        },
         refresh(v) {
             const was = values;
             values = { ...v };
             adsr.refresh(v);
             if (['x', 'y', 'length', 'rotation', 'scanType', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation', ...TRI].some((id) => v[id] !== was[id])) { draw(); kick(); }
             else if (fontScale !== FONT_SCALE) draw();
+            else if (['resolution', 'redLeft', 'greenLeft', 'blueLeft', 'redRight', 'greenRight', 'blueRight'].some(id => v[id] !== was[id])) drawWave();
             fontScale = FONT_SCALE;
         },
     };

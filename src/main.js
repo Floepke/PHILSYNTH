@@ -1394,6 +1394,7 @@ function showMidiTarget() {
     });
 }
 
+let panelView = null;
 function select(s) {
     rememberPanelScroll();
     guideVisible = false;
@@ -1405,6 +1406,8 @@ function select(s) {
     document.querySelectorAll('.module:not(.ghost)').forEach((el) => el.classList.toggle('selected', chosen.has(el)));
     showMidiTarget();
     drawCables();
+    panelView?.destroy?.();
+    panelView = null;
     panel.replaceChildren();
     panelScroller.scrollTop = 0;
     panel.classList.toggle('no-selection', !s); // larger help text when nothing is selected
@@ -1555,6 +1558,7 @@ function select(s) {
         }),
     }) ?? null;
     if (view) {
+        panelView = view;
         if (entry.def.viewAboveControllers) panel.insertBefore(view.el, header.nextSibling);
         else panel.append(view.el);
     }
