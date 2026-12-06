@@ -2,19 +2,24 @@
 // Also used in-process by the Electron app (electron/main.mjs) through start().
 //  - serves the app with caching disabled (worklet edits are picked up on reload)
 //  - GET/PUT /api/autosave  stores the project in projects/autosave.json (previous copy kept as autosave.prev.json)
+//  - GET/PUT /api/autosave/samples/<id>  stores immutable media once in projects/autosave-samples/
 //  - /api/live              server-sent events: reloads the page when code changes, hot-swaps CSS
 // MODSYNTH_PROJECTS moves the projects folder (the packaged PHILSYNTH.app keeps it in its
 // Application Support folder, the bundle itself is read-only); MODSYNTH_NO_WATCH=1 turns live reload off.
 import http from 'node:http';
 import { watch } from 'node:fs';
-import { readFile, writeFile, rename, mkdir, copyFile, stat } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, copyFile, stat, link, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isProject, jsonFileText } from './src/fileformat.js';
+import { decodeLegacySample } from './src/samples.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PROJECTS = process.env.MODSYNTH_PROJECTS || join(ROOT, 'projects');
 const AUTOSAVE = join(PROJECTS, 'autosave.json');
+const AUTOSAVE_SAMPLES = join(PROJECTS, 'autosave-samples');
+const sampleFile = (id) => join(AUTOSAVE_SAMPLES, `${Buffer.from(id).toString('hex')}.json`);
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '127.0.0.1';
 const MAX_BODY = 50 * 1024 * 1024;
@@ -82,6 +87,10 @@ async function handleAutosave(req, res) {
         // serialize writes; write to a temp file and rename so a crash never leaves a half-written file
         writeQueue = writeQueue.catch(() => {}).then(async () => {
             await mkdir(PROJECTS, { recursive: true });
+            if (data.sampleRefs !== undefined) {
+                if (!Array.isArray(data.sampleRefs) || data.sampleRefs.some(id => typeof id !== 'string')) throw new Error('Invalid autosave media references');
+                for (const id of data.sampleRefs) await stat(sampleFile(id));
+            }
             await copyFile(AUTOSAVE, join(PROJECTS, 'autosave.prev.json')).catch(() => {}); // keep one backup
             const tmp = `${AUTOSAVE}.${process.pid}.tmp`;
             await writeFile(tmp, jsonFileText(data));
@@ -96,6 +105,47 @@ async function handleAutosave(req, res) {
         return;
     }
     send(res, 405, 'Method not allowed');
+}
+
+async function handleAutosaveSample(req, res, encodedId) {
+    let id;
+    try {
+        id = decodeURIComponent(encodedId);
+        if (!id || Buffer.byteLength(id) > 100) throw new Error('Invalid autosave media ID');
+    } catch (err) {
+        send(res, 400, err.message);
+        return;
+    }
+    const file = sampleFile(id);
+    if (req.method === 'GET') {
+        try { send(res, 200, await readFile(file, 'utf8'), MIME['.json']); }
+        catch (err) { send(res, err.code === 'ENOENT' ? 404 : 500, err.message); }
+        return;
+    }
+    if (req.method !== 'PUT') { send(res, 405, 'Method not allowed'); return; }
+    let sample;
+    try {
+        sample = JSON.parse(await readBody(req));
+        decodeLegacySample(sample);
+    } catch (err) {
+        send(res, 400, err.message);
+        return;
+    }
+    try {
+        await mkdir(AUTOSAVE_SAMPLES, { recursive: true });
+        const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+        await writeFile(tmp, JSON.stringify(sample));
+        try {
+            await link(tmp, file); // publish atomically without overwriting an immutable asset
+        } catch (err) {
+            if (err.code !== 'EEXIST') throw err;
+        } finally {
+            await unlink(tmp);
+        }
+        send(res, 200, '{"ok":true}', MIME['.json']);
+    } catch (err) {
+        send(res, 500, err.message);
+    }
 }
 
 function handleLive(req, res) {
@@ -128,6 +178,7 @@ async function handleStatic(req, res) {
 const server = http.createServer((req, res) => {
     const { pathname } = new URL(req.url, 'http://x');
     if (pathname === '/api/autosave') return handleAutosave(req, res);
+    if (pathname.startsWith('/api/autosave/samples/')) return handleAutosaveSample(req, res, pathname.slice('/api/autosave/samples/'.length));
     if (pathname === '/api/live') return handleLive(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     return handleStatic(req, res);

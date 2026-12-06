@@ -111,6 +111,28 @@ for (const type of ['LFO', 'VIBRATO']) {
     assert.equal(value, p.max, 'Drift cannot increase above 1200 cents');
 }
 {
+    const p = getModule('IMAGESAMPLER').params.find((x) => x.id === 'resolution');
+    let value = p.default;
+    const ctl = createController(p, {
+        index: 0, value, format: p.format,
+        onInput: (v) => { value = p.normalize(v); ctl.show(value); },
+    });
+    const [down, up] = ctl.el.children.find((el) => el.className === 'ctl-buttons').children;
+    fire(up, 'click');
+    assert.equal(value, 65, 'Resolution increases by one point');
+    fire(down, 'click');
+    assert.equal(value, 64, 'Resolution decreases by one point');
+    for (const [start, button, expected] of [
+        [p.min, down, p.min], [p.min, up, p.min + 1],
+        [p.max, up, p.max], [p.max, down, p.max - 1],
+    ]) {
+        value = start;
+        ctl.show(value);
+        fire(button, 'click');
+        assert.equal(value, expected, 'Resolution steps and clamps at its limits');
+    }
+}
+{
     const p = { label: 'Amount', min: 0, max: 100, default: 50 };
     let value = p.default;
     const ctl = createController(p, { index: 0, value, format: String, onInput: (v) => { value = v; } });

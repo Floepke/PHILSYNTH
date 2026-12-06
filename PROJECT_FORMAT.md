@@ -66,8 +66,18 @@ Open detects the container by its bytes, not its extension. Version 2 stored ZIP
 archives remain readable. Standalone JSON
 is v1 (including older files with no version and the `modsynth` format name).
 Its first save uses **Save As** to preserve the original. Older app versions
-cannot open v2. Undo keeps model snapshots in memory; autosave remains JSON
-with inline Base64 media when needed (`samples`). Autosave also
+cannot open v2. Undo keeps model snapshots in memory; autosave remains JSON.
+Recurring autosaves store only project state and `sampleRefs` (sample-pool IDs),
+not image/audio payloads. Immutable media is stored once per ID in the
+`modsynth-autosave-media` IndexedDB database and, when the server is available,
+as JSON sidecars in `projects/autosave-samples/` (the desktop app's projects
+folder lives in its application-data directory). A sidecar filename is the
+UTF-8 ID encoded as hexadecimal plus `.json`; its contents are the existing
+Base64 sample-pool record. Media must be persisted before the referencing
+autosave replaces the previous model. Sidecars are retained so both current
+and previous autosaves remain restorable. Loading resolves these references
+back to `samples` before constructing modules; legacy autosaves with inline
+`samples` remain readable and migrate on their next autosave. Autosave also
 stores document metadata (`doc`), which is not part of a manual save.
 Preferences are stored separately.
 

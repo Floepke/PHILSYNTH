@@ -56,7 +56,7 @@ export default {
         // Triangle corners
         ...TRI.map((id, i) => ({ id, label: `${i % 2 ? 'Y' : 'X'}${(i >> 1) + 1}`, min: 0, max: 100, default: TRI_DEFAULT[i], step: 0.01, format: percent, visible: (v) => (v.scanType | 0) === SCAN.TRIANGLE })),
         // points read along the scanner per cycle (the waveform is the lines between them)
-        { id: 'resolution', label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
+        { id: 'resolution', label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, wheelStep: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
         ...colorParams(),
         { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.01, step: 0.001 },
         { id: 'decay', label: 'Decay (s)', min: 0.001, max: 10, default: 0.2, step: 0.001 },

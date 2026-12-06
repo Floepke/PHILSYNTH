@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,6 +28,28 @@ try {
     assert.equal(await readFile(join(dir, 'autosave.prev.json'), 'utf8'), first, 'previous autosave remains intact');
     const response = await fetch(url);
     assert.deepEqual(await response.json(), next, 'saved project is still readable');
+
+    const id = 'img1x1-example';
+    const image = { kind: 'image', width: 1, height: 1, data: 'AQID' };
+    const sampleUrl = `${url}/samples/${id}`;
+    const putSample = async (sample) => fetch(sampleUrl, { method: 'PUT', body: JSON.stringify(sample) });
+    assert.equal((await putSample(image)).status, 200);
+    const imageFile = join(dir, 'autosave-samples', `${Buffer.from(id).toString('hex')}.json`);
+    const original = await stat(imageFile);
+    assert.equal((await putSample({ ...image, data: 'BAUG' })).status, 200);
+    assert.deepEqual(await (await fetch(sampleUrl)).json(), image, 'a stored media ID is immutable');
+    assert.equal((await stat(imageFile)).mtimeMs, original.mtimeMs, 'reusing media never rewrites the sidecar');
+    const referenced = { ...next, sampleRefs: [id] };
+    await put(referenced);
+    await put({ ...referenced, name: 'controller edit' });
+    const compact = await readFile(join(dir, 'autosave.json'), 'utf8');
+    assert.ok(!compact.includes(image.data), 'controller autosaves contain no image bytes');
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'autosave.prev.json'), 'utf8')), referenced);
+    assert.deepEqual(await (await fetch(sampleUrl)).json(), image, 'current and previous autosaves retain their media');
+    const missing = await fetch(url, { method: 'PUT', body: JSON.stringify({ ...referenced, sampleRefs: ['missing'] }) });
+    assert.equal(missing.status, 500, 'missing media prevents replacing a restorable autosave');
+    assert.equal(await readFile(join(dir, 'autosave.json'), 'utf8'), compact);
+    assert.equal((await putSample({ ...image, data: 'AA==' })).status, 400, 'invalid image payloads are rejected');
     console.log('compact autosave tests passed');
 } finally {
     if (started) await stop();
