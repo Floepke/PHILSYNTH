@@ -684,6 +684,10 @@ Escape cancels the gesture.
 The automation editor has a vertical scrollbar beside the value grid, matching
 the piano roll. Drag its handle to scroll, or click the track to jump directly
 to that position and keep dragging. Wheel scrolling and time zoom remain available.
+Measure numbers use the piano roll's style, centred in the right margin; time
+signature indicators are omitted. The unmarked wood strip on the left matches
+the divider width and continues through the bottom-left corner. Drag anywhere
+on this strip up/down to zoom time.
 Each MIDI and automation clip remembers its own editor scroll position and zoom.
 These views are saved inside the clips with the project and restored when you
 select a clip again, including clips inside Patch modules.

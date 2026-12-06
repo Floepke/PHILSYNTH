@@ -371,7 +371,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
             ui.ctl.disabled = c.target === null;
         }
         roll.surface.cv.style.display = auto || audio ? 'none' : '';
-        lane.surface.cv.style.display = auto ? '' : 'none';
+        lane.setVisible(auto);
         audioEditor.surface.cv.style.display = audio ? '' : 'none';
     }
 

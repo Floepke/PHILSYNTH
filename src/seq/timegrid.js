@@ -1,4 +1,5 @@
 import { barLines } from '../song.js';
+import { FONT, WEIGHT, fontSize } from '../font.js';
 
 export const GRID_MIN_PX = 30;
 export const TIME_GRID = {
@@ -20,4 +21,23 @@ export function spacedBars(m, from, t0, t1, ppq) {
         if (b.t >= t0 - 1e-7) out.push(b);
     }
     return out;
+}
+
+export function paintMeasureNumbers(g, bars, { yOf, left, right, background }) {
+    g.font = `${WEIGHT} ${fontSize(40)}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let labelY = -Infinity;
+    for (const b of bars) {
+        const y = Math.round(yOf(b.t)) + 0.5;
+        if (y - labelY < 60) continue;
+        labelY = y;
+        const label = String(b.bar + 1);
+        const x = (left + right) / 2;
+        g.strokeStyle = background;
+        g.lineWidth = 3;
+        g.strokeText(label, x, y);
+        g.fillStyle = TIME_GRID.color;
+        g.fillText(label, x, y);
+    }
 }

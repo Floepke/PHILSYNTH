@@ -64,7 +64,7 @@ import { registerShortcutMenu } from '../shortcuts.js';
 import { doublePress } from '../doublepress.js';
 import { NEW_NOTE_POINT_ROUND } from '../curve.js';
 import { wheelNotches } from '../params.js';
-import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars } from './timegrid.js';
+import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars, paintMeasureNumbers } from './timegrid.js';
 import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
 const GRID_LOW = 22; // A#0 (American notation)
@@ -91,7 +91,6 @@ export const TOP_MARGIN = 128;
 const TILT = -Math.PI / 6;
 const HEAD_STRETCH = 1.25; // noteheads are stretched along the time (y) axis
 const SIG_SIZE = 56; // px, time signature digits next to the stave
-const MEASURE_SIZE = 40;
 const SIG_SLANT = Math.PI / 18; // 10°, tilt of the time signature divider
 const VEL_MIN = 0; // the ruler drags the velocity strip between these widths; the grid scales
 const VEL_MAX_SHARE = 0.5; // of the roll width
@@ -676,22 +675,9 @@ export function createPianoRoll(host, ctx) {
                 g.lineDashOffset = 0;
                 g.lineCap = 'butt';
             }
-            g.font = `${WEIGHT} ${fontSize(MEASURE_SIZE)}px ${FONT}`;
-            g.textAlign = 'center';
-            g.textBaseline = 'middle';
-            let labelY = -Infinity;
-            for (const b of barMarks) {
-                const y = Math.round(yOf(b.t - off)) + 0.5;
-                if (y - labelY < SIG_SIZE + 4) continue;
-                labelY = y;
-                const label = String(b.bar + 1);
-                const x = (Math.max(gridX(), gridRight) + w) / 2;
-                g.strokeStyle = BG;
-                g.lineWidth = 3;
-                g.strokeText(label, x, y);
-                g.fillStyle = STAVE;
-                g.fillText(label, x, y);
-            }
+            paintMeasureNumbers(g, barMarks, {
+                yOf: t => yOf(t - off), left: Math.max(gridX(), gridRight), right: w, background: BG,
+            });
             });
             const line = (t, color, lw = 1, cutNotes = false) => {
                 const y = Math.round(yOf(t)) + 0.5;

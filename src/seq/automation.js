@@ -16,7 +16,7 @@
 //   Backspace / Delete           delete the selected points; Escape clears the selection
 //   Space                        toggle song playback from the pointer's snapped time
 //   wheel / middle drag          scroll, Ctrl + wheel zooms time
-//   drag the bar ruler up/down   zoom time around the grab position
+//   drag the left wood strip    zoom time around the grab position
 import { FONT, WEIGHT, fontSize } from '../font.js';
 import { snapStep, snapRound, snapFloor, clean, clipSilent, isIdea, BAR, meter, beatLines, gridBeatEnabled, autoPolyline, pointIndex } from '../song.js';
 import { createSurface, capture, rulerDrag, startPan, onWheel, clamp, snapBands, mutedMark, edgeScroll, RIGHT_HOLD_MS, RIGHT_HOLD_SLOP, SB, SB_TRACK, scrollThumb, scrollValue, paintThumb } from './surface.js';
@@ -26,10 +26,9 @@ import { NEW_POINT_ROUND } from '../curve.js';
 import { doublePress } from '../doublepress.js';
 import { TOP_MARGIN } from './pianoroll.js';
 import { clipResizeBounds } from './clipplacement.js';
-import { TIME_GRID, beatsShown, spacedBars } from './timegrid.js';
+import { TIME_GRID, beatsShown, spacedBars, paintMeasureNumbers } from './timegrid.js';
 import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
-const GUTTER = 36;
 const VALUE_H = 24; // value scale strip at the bottom
 const PAD = 12; // free space left/right of the value range without a Margin Size preference
 const MIN_RANGE = 160; // px the value range keeps when the Margin Size does not fit
@@ -57,19 +56,24 @@ export function createAutomationLane(host, ctx) {
     const presses = doublePress(); // double-click = down-up-DOWN: the new point drags at once
     const menu = (opts) => (ctx.menu ?? showMenu)({ shortcutScope: 'automation', consumeOutsideClick: true, ...opts });
 
+    const rulerWood = document.createElement('div');
+    rulerWood.className = 'splitter roll-wood';
+    host.append(rulerWood);
     const s = createSurface(host, paint);
     const { cv } = s;
-    const laneRight = () => Math.max(GUTTER, s.w - SB);
+    let gutter = 0;
+    const laneRight = () => Math.max(gutter, s.w - SB);
     // the Margin Size preference, smaller when the lane is too narrow for it
-    const margin = () => clamp((laneRight() - GUTTER - MIN_RANGE) / 2, 0, ctx.automationPreferences?.marginSize ?? PAD);
-    const left = () => GUTTER + margin();
+    const margin = () => clamp((laneRight() - gutter - MIN_RANGE) / 2, 0, ctx.automationPreferences?.marginSize ?? PAD);
+    const left = () => gutter + margin();
     const right = () => Math.max(left() + 1, laneRight() - margin());
     const xOf = (v) => left() + v * (right() - left());
     const valueAt = (x) => clamp((x - left()) / (right() - left()), 0, 1);
     const yOf = (t) => t * view.ppq - view.sy;
     const timeAt = (y) => (y + view.sy) / view.ppq;
     const bottom = () => Math.max(0, s.h - VALUE_H);
-    const inLane = (x, y) => x >= GUTTER && x < laneRight() && y >= 0 && y < bottom();
+    const inLane = (x, y) => x >= gutter && x < laneRight() && y >= 0 && y < bottom();
+    const inRuler = (x, y) => x >= 0 && x < gutter && y >= 0 && y < s.h;
     const onScrollbar = (x, y) => x >= laneRight() && y >= 0 && y < bottom();
     const step = () => snapStep(ctx.song().snap);
 
@@ -123,6 +127,8 @@ export function createAutomationLane(host, ctx) {
 
     function paint(g, fullW, h) {
         if (!fullW || !h) return;
+        gutter = rulerWood.getBoundingClientRect().width;
+        Object.assign(rulerWood.style, { left: '0px', top: '0px', height: `${h}px` });
         const w = laneRight();
         limitScroll();
         syncSelection();
@@ -135,13 +141,13 @@ export function createAutomationLane(host, ctx) {
 
         g.save();
         g.beginPath();
-        g.rect(GUTTER, 0, Math.max(0, w - GUTTER), bot);
+        g.rect(gutter, 0, Math.max(0, w - gutter), bot);
         g.clip();
         if (clip) {
             const yEnd = yOf(clip.length);
             if (yEnd < bot) {
                 g.fillStyle = 'rgba(0, 0, 0, 0.22)';
-                g.fillRect(GUTTER, Math.max(0, yEnd), w, bot);
+                g.fillRect(gutter, Math.max(0, yEnd), w, bot);
             }
             const t0 = Math.max(0, timeAt(0));
             const t1 = timeAt(bot);
@@ -175,9 +181,11 @@ export function createAutomationLane(host, ctx) {
                 }
                 g.setLineDash([]);
             }
-            for (const b of spacedBars(m, off, off + t0, off + t1, view.ppq)) {
+            const barMarks = spacedBars(m, off, off + t0, off + t1, view.ppq);
+            for (const b of barMarks) {
                 if (gridBeatEnabled(m, b.t)) line(b.t - off, BAR_LINE);
             }
+            paintMeasureNumbers(g, barMarks, { yOf: t => yOf(t - off), left: R, right: w, background: BG });
             line(0, BOUNDARY);
             line(clip.length, endHover || drag?.kind === 'clipEnd' ? '#607c69' : BOUNDARY, 2);
             // controller range boundaries (0 % and 100 %) from clip start to the bottom of the view
@@ -249,7 +257,7 @@ export function createAutomationLane(host, ctx) {
                 g.fillStyle = '#c3c7d0';
                 g.font = `${WEIGHT} ${fontSize(12)}px ${FONT}`;
                 g.textAlign = 'center';
-                g.fillText('Double-click to insert automation points.', GUTTER + (w - GUTTER) / 2, Math.max(40, yOf(0) + 40));
+                g.fillText('Double-click to insert automation points.', gutter + (w - gutter) / 2, Math.max(40, yOf(0) + 40));
             }
             if (drag?.kind === 'select' && drag.shown) {
                 const x = Math.min(drag.x0, drag.x1);
@@ -262,26 +270,26 @@ export function createAutomationLane(host, ctx) {
                 g.lineWidth = 1;
                 g.strokeRect(x + 0.5, y + 0.5, rw, rh);
             }
-            if (!isIdea(clip) && clipSilent(ctx.song(), clip)) mutedMark(g, GUTTER, 0, w - GUTTER, bot);
+            if (!isIdea(clip) && clipSilent(ctx.song(), clip)) mutedMark(g, gutter, 0, w - gutter, bot);
             const { playing, pos, clipId } = ctx.transport;
             const t = pos - clip.start;
             if (playing && ctx.transport.plays?.(ctx.song()) !== false && (clipId == null || (ctx.transport.loopClip ? ctx.transport.loopClip() === clip : clipId === clip.id)) && t >= 0 && t <= clip.length) {
                 const y = Math.round(yOf(t)) + 0.5;
                 g.strokeStyle = PLAYHEAD;
                 g.lineWidth = 2;
-                g.beginPath(); g.moveTo(GUTTER, y); g.lineTo(w, y); g.stroke();
+                g.beginPath(); g.moveTo(gutter, y); g.lineTo(w, y); g.stroke();
             }
         } else {
             g.fillStyle = '#c3c7d0';
             g.font = `${WEIGHT} ${fontSize(12)}px ${FONT}`;
             g.textAlign = 'center';
-            g.fillText('No clip selected.', GUTTER + (w - GUTTER) / 2, 40);
+            g.fillText('No clip selected.', gutter + (w - gutter) / 2, 40);
         }
         g.restore();
 
         // value scale: controller minimum (left) .. maximum (right), plus the value being pointed at
         g.fillStyle = '#292b31';
-        g.fillRect(0, bot, w, VALUE_H);
+        g.fillRect(gutter, bot, w - gutter, VALUE_H);
         if (clip) {
             g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
             g.textBaseline = 'middle';
@@ -309,55 +317,16 @@ export function createAutomationLane(host, ctx) {
             if (!cur || cur[1] < R - hw) g.fillText(hi, R - hw, ym);
         }
 
-        // bar / beat ruler
-        g.fillStyle = '#292b31';
-        g.fillRect(0, 0, GUTTER, bot);
-        if (clip) {
-            g.save();
-            g.beginPath();
-            g.rect(0, 0, GUTTER, bot);
-            g.clip();
-            g.textAlign = 'right';
-            g.textBaseline = 'top';
-            const m = meter(ctx.song());
-            const off = clip.start;
-            const t0 = off + Math.max(0, timeAt(0));
-            const t1 = off + timeAt(bot);
-            g.strokeStyle = BEAT;
-            g.lineWidth = 2;
-            g.beginPath();
-            if (beatsShown(m, view.ppq)) {
-                for (const t of beatLines(null, t0, t1, m)) { const y = Math.round(yOf(t - off)) + 0.5; g.moveTo(GUTTER - 6, y); g.lineTo(GUTTER, y); }
-            }
-            g.stroke();
-            let lastY = -Infinity;
-            for (const b of spacedBars(m, off, t0, t1, view.ppq)) {
-                const y = Math.round(yOf(b.t - off)) + 0.5;
-                g.strokeStyle = BAR_LINE;
-                g.beginPath(); g.moveTo(0, y); g.lineTo(GUTTER, y); g.stroke();
-                const change = Math.abs(b.t - b.seg.at) < 1e-9;
-                if (y - lastY < (change ? 24 : 13)) continue;
-                lastY = y;
-                g.fillStyle = '#c3c7d0';
-                g.font = `${WEIGHT} ${fontSize(10)}px ${FONT}`;
-                g.fillText(String(b.bar + 1), GUTTER - 4, y + 2);
-                if (change) {
-                    g.fillStyle = '#c4b5f2';
-                    g.font = `${WEIGHT} ${fontSize(9)}px ${FONT}`;
-                    g.fillText(`${b.seg.num}/${b.seg.den}`, GUTTER - 4, y + 13);
-                }
-            }
-            g.restore();
-        }
         g.strokeStyle = '#34363e';
         g.lineWidth = 2;
-        g.beginPath(); g.moveTo(GUTTER, 0); g.lineTo(GUTTER, h); g.moveTo(0, bot); g.lineTo(w, bot); g.stroke();
+        g.beginPath(); g.moveTo(gutter, 0); g.lineTo(gutter, h); g.moveTo(gutter, bot); g.lineTo(w, bot); g.stroke();
         g.fillStyle = SB_TRACK;
         g.fillRect(w, 0, fullW - w, h);
         g.strokeStyle = '#1e1e21';
         g.lineWidth = 1;
         g.beginPath(); g.moveTo(w + 0.5, 0); g.lineTo(w + 0.5, bot); g.stroke();
         paintThumb(g, scrollbar(), true, w, drag?.kind === 'scrollbar' ? 2 : sbHover ? 1 : 0);
+        g.clearRect(0, 0, gutter, h);
     }
 
     function hit(x, y) {
@@ -386,7 +355,7 @@ export function createAutomationLane(host, ctx) {
             cv.style.cursor = 'row-resize';
             cv.title = `Clip end at ${+clip.length.toFixed(4)} quarters — drag to lengthen or shorten the clip`;
         }
-        if (x >= 0 && x < GUTTER && y >= 0 && y < bottom()) {
+        if (inRuler(x, y)) {
             cv.style.cursor = 'ns-resize';
             cv.title = 'Drag up / down to zoom time around this position';
         }
@@ -464,7 +433,7 @@ export function createAutomationLane(host, ctx) {
             state.shown = true;
             clearTimeout(timer);
             state.y0 = yOf(state.t0);
-            state.x1 = clamp(pointer.x, GUTTER, laneRight());
+            state.x1 = clamp(pointer.x, gutter, laneRight());
             state.y1 = clamp(pointer.y, 0, bottom());
             const lo = Math.min(state.x0, state.x1) - 4;
             const hi = Math.max(state.x0, state.x1) + 4;
@@ -588,7 +557,7 @@ export function createAutomationLane(host, ctx) {
         }
         const clip = ctx.clip();
         const { x, y } = pointer;
-        if (e.button === 0 && x >= 0 && x < GUTTER && y >= 0 && y < bottom()) {
+        if (e.button === 0 && inRuler(x, y)) {
             e.preventDefault();
             presses.reset();
             const { sy, ppq } = view;
@@ -820,6 +789,7 @@ export function createAutomationLane(host, ctx) {
 
     return {
         surface: s,
+        setVisible(visible) { cv.style.display = rulerWood.style.display = visible ? '' : 'none'; },
         redraw: s.redraw,
         getPointerTime() {
             const clip = ctx.clip();

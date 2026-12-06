@@ -1524,7 +1524,7 @@ for (const how of ['wheel', 'edge']) {
             });
             flush();
             const cv = lane.surface.cv;
-            const lx = (v) => 48 + v * (420 - ROLL_SB);
+            const lx = (v) => 36 + v * (432 - ROLL_SB);
             const ly = (t) => t * 48 - lane.getView().sy;
             point(cv, 'pointerdown', lx(0.5), ly(2), { buttons: 1 });
             point(cv, 'pointermove', lx(0.5), 1000, { buttons: 1 });
@@ -1574,7 +1574,7 @@ for (const how of ['wheel', 'edge']) {
     });
     lane.setView({ sy: 0 }); flush();
     const cv = lane.surface.cv;
-    const x = v => 48 + v * (420 - ROLL_SB);
+    const x = v => 36 + v * (432 - ROLL_SB);
     const y = t => t * lane.getView().ppq - lane.getView().sy;
     const p = { t: 1, v: 0.5, r: 0 };
     clip.points.push(p);
@@ -1695,6 +1695,41 @@ for (const how of ['wheel', 'edge']) {
     assert.equal(lane.getView().ppq, 6);
     assert.deepEqual(clip.points, points);
     assert.equal(changes, 0, 'ruler zoom creates no undo steps');
+}
+
+// Automation has right-margin measure numbers and a full-height wood divider for time zoom.
+{
+    const song = emptySong();
+    setSig(song, 4, 7, 8);
+    const clip = addAutoClip(song, { length: 32 });
+    const children = [];
+    let changes = 0;
+    const lane = createAutomationLane({ ...host(), append: child => children.push(child) }, {
+        song: () => song, clip: () => clip, color: () => '#e76f51', transport: { playing: false, pos: 0 },
+        changed: () => changes++, autoParam: () => null, automationPreferences: { marginSize: 80 },
+    });
+    flush();
+    const [wood, cv] = children;
+    assert.equal(wood.className, 'splitter roll-wood');
+    assert.equal(wood.style.height, '400px', 'wood includes the bottom-left value-scale corner');
+    assert.ok(cv.drawing.some(([op, x, y, w, h]) => op === 'clearRect' && x === 0 && y === 0 && w === 24 && h === 400),
+        'the full strip reveals wood at the standard divider width');
+    const measures = cv.drawing.filter(([op, text]) => op === 'strokeText' && /^\d+$/.test(text));
+    assert.ok(measures.length > 0);
+    assert.ok(measures.every(([, , x]) => x === 408), 'measure labels are centred in the right margin');
+    assert.equal(measures[0][3], TOP_MARGIN + 0.5, 'measure numbers align with the barlines');
+    assert.ok(!cv.drawing.some(([op, text]) => op === 'fillText' && /^\d+\/\d+$/.test(text)), 'automation draws no time-signature indicator');
+    point(cv, 'pointermove', 12, 388);
+    assert.equal(cv.style.cursor, 'ns-resize', 'the bottom-left corner is part of the zoom strip');
+    drag(cv, 12, 388, 12, 340);
+    assert.ok(lane.getView().ppq > 48);
+    assert.equal(changes, 0, 'zooming the wood strip never edits the clip');
+    lane.setVisible(false);
+    assert.equal(wood.style.display, 'none', 'wood hides alongside the automation canvas');
+    assert.equal(cv.style.display, 'none');
+    lane.setVisible(true);
+    assert.equal(wood.style.display, '');
+    assert.equal(cv.style.display, '');
 }
 
 // Automation and piano-roll time grids use identical strokes, bands, visibility and zoom thinning.
@@ -4329,7 +4364,7 @@ for (const free of [false, true]) {
     });
     flush();
     const cv = lane.surface.cv;
-    const lx = (v) => 48 + v * (420 - ROLL_SB);
+    const lx = (v) => 36 + v * (432 - ROLL_SB);
     const ly = (t) => t * 48 - lane.getView().sy; // starts with free space above time 0, like the piano roll
     assert.equal(lane.getView().sy, -TOP_MARGIN, 'starts with the piano roll\'s top margin');
     dbl(cv, lx(0.25), ly(1.1));
@@ -4397,7 +4432,7 @@ for (const free of [false, true]) {
     flush();
     const cv = lane.surface.cv;
     lane.setView({ sy: -20, ppq: 40 }); // times 0..8.9 fit the test canvas
-    const lx = (v) => 36 + 50 + v * (480 - ROLL_SB - 36 - 100);
+    const lx = (v) => 24 + 50 + v * (480 - ROLL_SB - 24 - 100);
     const ly = (t) => t * 40 + 20;
     const ts = () => a.points.map((p) => p.t);
     // the Margin Size sets the value range; a too-wide margin keeps a usable range
@@ -4407,7 +4442,7 @@ for (const free of [false, true]) {
     a.points.unshift({ t: 1, v: 0.2, r: 0 });
     prefs.marginSize = 400;
     lane.redraw(); flush();
-    const narrow = (v) => 36 + 126 + v * 160; // (412 - 160) / 2 px margins
+    const narrow = (v) => 24 + 132 + v * 160; // (424 - 160) / 2 px margins
     click(cv, narrow(0.4), ly(2));
     key(cv, 'Backspace');
     assert.deepEqual(ts(), [1, 3], 'margins shrink so the value range stays 160 px wide');
