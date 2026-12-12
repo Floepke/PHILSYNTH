@@ -6356,7 +6356,7 @@ for (const notes of [
     const changesBeforeStackDrag = viewChanges;
     drag(upper, 300, 310, 900, 310);
     assert.deepEqual(positions(), [0.4, 0.75], 'sideways motion cannot move either horizontal boundary');
-    assert.equal(seq.viewState().panelWidth, 280, 'sideways motion on the upper divider does not resize the controller panel');
+    assert.equal(seq.viewState().panelWidth, 880, 'sideways motion on the upper divider resizes the controller panel');
     drag(upper, 300, 310, 300, 360);
     near(seq.viewState().top, 0.5);
     assert.equal(seq.viewState().bottom, 0.75);
@@ -6508,18 +6508,18 @@ for (const notes of [
     seq.applyView({ layoutVersion: 2, top: 5, bottom: -1 });
     assert.deepEqual(positions(), [1, 1], 'loaded boundaries remain ordered and clamped');
 
-    // Neither horizontal divider controls panel width on diagonal drags.
+    // Both horizontal dividers control panel width as well as their own boundary.
     seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
     drag(lower, 300, 510, 420, 560);
-    assert.equal(seq.viewState().panelWidth, 280, 'diagonal motion on the lower divider does not resize the controller panel');
+    assert.equal(seq.viewState().panelWidth, 400, 'diagonal motion on the lower divider resizes the controller panel');
     near(seq.viewState().bottom, 0.85);
     assert.equal(seq.viewState().top, 0.4);
     drag(upper, 300, 310, 200, 360);
-    assert.equal(seq.viewState().panelWidth, 280, 'diagonal motion on the upper divider does not resize the controller panel');
+    assert.equal(seq.viewState().panelWidth, 300, 'diagonal motion on the upper divider resizes the controller panel');
     near(seq.viewState().top, 0.5);
     near(seq.viewState().bottom, 0.85);
 
-    // Every part of the controller divider changes only panel width, even on diagonal drags.
+    // Each half of the controller divider selects its boundary for the whole drag.
     const controllerY = (offset) => {
         const rect = controller.getBoundingClientRect();
         return rect.top + rect.height / 2 + offset;
@@ -6532,22 +6532,30 @@ for (const notes of [
         assert.deepEqual(positions(), [0.4, 0.75], 'grabbing either half does not jump');
         point(controller, 'pointermove', 412, y + 50);
         assert.equal(seq.viewState().panelWidth, 400, 'both halves also resize controller width');
-        assert.deepEqual(positions(), [0.4, 0.75], 'diagonal motion leaves both horizontal dividers unchanged');
+        if (offset < 0) {
+            near(seq.viewState().top, 0.5);
+            near(seq.viewState().bottom, 0.75);
+        } else {
+            near(seq.viewState().top, 0.4);
+            near(seq.viewState().bottom, 0.85);
+        }
         point(controller, 'pointerup', 412, y + 50);
         assert.equal(viewChanges, before + 1, 'each controller drag saves once');
     }
-    // Vertical motion is ignored; width, collapse and persistence keep working.
+    // Vertical-only motion preserves width; collapse and persistence keep working.
     seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
     assert.equal(seq.viewState().panelWidth, 280, 'legacy layouts keep the original panel width');
     const changesBefore = viewChanges;
     let y = controllerY(-10);
     drag(controller, 292, y, 292, y + 50);
     assert.equal(seq.viewState().panelWidth, 280, 'vertical motion does not change panel width');
-    assert.deepEqual(positions(), [0.4, 0.75], 'vertical motion leaves both horizontal dividers unchanged');
+    near(seq.viewState().top, 0.5);
+    near(seq.viewState().bottom, 0.75);
     y = controllerY(-10);
     drag(controller, 292, y, 412, y);
     assert.equal(seq.viewState().panelWidth, 400);
-    assert.deepEqual(positions(), [0.4, 0.75]);
+    near(seq.viewState().top, 0.5);
+    near(seq.viewState().bottom, 0.75);
     assert.equal(viewChanges, changesBefore + 2);
     drag(controller, 412, y, 0, y);
     assert.equal(seq.viewState().panelWidth, 0);
@@ -6561,7 +6569,7 @@ for (const notes of [
     drag(controller, 292, y, 1000, y);
     assert.equal(seq.viewState().panelWidth, 976, 'controller handle remains on screen');
     drag(upper, 988, 310, 988, 310);
-    assert.deepEqual(positions(), [0.4, 0.75], 'grabbing a horizontal divider does not jump after controller resizing');
+    assert.deepEqual(positions(), [0.5, 0.75], 'grabbing a horizontal divider does not jump after controller resizing');
     seq.applyView({ layoutVersion: 2, top: 0, bottom: 1, panelWidth: 280 });
     y = controllerY(-10);
     drag(controller, 292, y, 1000, y);
@@ -6584,12 +6592,13 @@ for (const notes of [
     y = controllerY(-10);
     drag(controller, 292, y, 392, y + 250);
     assert.equal(seq.viewState().panelWidth, 380);
-    assert.deepEqual(positions(), [0.4, 0.75], 'large diagonal drags cannot push either horizontal divider');
+    assert.deepEqual(positions(), [0.9, 0.9], 'the upper half pushes the lower boundary on collision');
     seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 2000 });
     drag(lower, 300, 510, 300, 560);
     assert.equal(seq.viewState().panelWidth, 2000, 'vertical motion preserves a saved width clamped by the viewport');
     drag(lower, 300, 560, 200, 560);
-    assert.equal(seq.viewState().panelWidth, 2000, 'sideways motion on the lower divider does not resize the controller panel');
+    assert.equal(seq.viewState().panelWidth, 876, 'horizontal motion starts from the rendered panel width');
+    seq.applyView({ panelWidth: 2000 });
     y = controllerY(0);
     drag(controller, 988, y, 888, y);
     assert.equal(seq.viewState().panelWidth, 876, 'horizontal drag starts from the rendered, clamped controller width');

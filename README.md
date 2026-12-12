@@ -87,10 +87,10 @@ for sustained rendering slower than real time.
 The controller-panel and velocity-strip dividers have the same fixed thickness:
 half the horizontal dividers (24 CSS px versus 48 CSS px). Their size is defined
 in code, not Preferences, and app scaling applies to both.
-Dragging the vertical controller-panel divider changes only the panel width;
-vertical pointer movement does not move either horizontal divider.
-Both horizontal dividers change only pane heights.
-Divider cursors show left/right or up/down movement accordingly.
+Dragging the vertical controller-panel divider changes the panel width and moves
+the upper or lower horizontal divider, depending on which half is grabbed.
+Dragging either horizontal divider also changes the controller-panel width.
+Their four-arrow cursors indicate movement in both directions.
 Interface > Global Font Scaling scales HTML and canvas text independently of
 Electron zoom. The default is 1; values above 1 enlarge text and values below 1
 shrink it (range 0.25–4). Changes preview immediately; OK saves and Cancel restores.

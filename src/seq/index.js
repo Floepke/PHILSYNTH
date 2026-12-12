@@ -668,12 +668,15 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
     // too; a click on one does not focus or open its field.
     const grabs = (target) => !!target?.closest?.('.seq-grab');
     lower.addEventListener('click', (e) => { if (grabs(e.target)) e.preventDefault(); });
-    for (const [handle, boundary] of [[controller, 'top'], [upper, 'top'], [lower, 'bottom']]) {
+    for (const [handle, defaultBoundary] of [[controller, 'top'], [upper, 'top'], [lower, 'bottom']]) {
         handle.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 || (!grabs(e.target) && e.target.closest?.('button, input, select, label, .spinbox'))) return;
             e.preventDefault();
             const space = room();
             const panelHandle = controller.getBoundingClientRect();
+            const boundary = handle === controller
+                ? (e.clientY < panelHandle.top + panelHandle.height / 2 ? 'top' : 'bottom')
+                : defaultBoundary;
             const patcher = $('patcher').getBoundingClientRect();
             const available = Math.max(0, patcher.width - panelHandle.width);
             const panelStart = panelHandle.left - patcher.left;
@@ -688,8 +691,8 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
             };
             capture(handle, e, (ev) => {
                 const dx = ev.clientX - x0;
-                if (handle === controller) layout.panelWidth = dx ? clamp(panelStart + dx, 0, available) : start.panelWidth;
-                if (handle !== controller && space > 0) moveBoundary(boundary, start[boundary] + (ev.clientY - y0) / space);
+                layout.panelWidth = dx ? clamp(panelStart + dx, 0, available) : start.panelWidth;
+                if (space > 0) moveBoundary(boundary, start[boundary] + (ev.clientY - y0) / space);
                 // Keep every boundary collision, but lay out the DOM only once per frame.
                 if (!pending) {
                     pending = true;
@@ -703,8 +706,8 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
             e.preventDefault();
             const start = { ...layout };
             const step = e.shiftKey ? 0.1 : 0.02;
-            const value = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : layout[boundary] + (e.key === 'ArrowUp' ? -step : step);
-            moveBoundary(boundary, value);
+            const value = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : layout[defaultBoundary] + (e.key === 'ArrowUp' ? -step : step);
+            moveBoundary(defaultBoundary, value);
             applyLayout();
             saveLayout(start);
         });

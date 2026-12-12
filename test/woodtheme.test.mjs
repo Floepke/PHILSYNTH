@@ -228,7 +228,7 @@ app.whenReady().then(async () => {
       })()`);
             assert.equal(positions.clockParent, 'seq-hsplit', 'wall clock is on the lower divider');
             assert.equal(positions.timeParent, 'seq-split', 'playhead time is on the upper divider');
-            assert.deepEqual(positions.cursors, ['ew-resize', 'ns-resize', 'ns-resize', 'ns-resize', 'default'], 'divider cursors match their axes without overriding toolbar buttons');
+            assert.deepEqual(positions.cursors, ['move', 'move', 'move', 'move', 'default'], 'divider cursors indicate both axes without overriding toolbar buttons');
             assert.deepEqual(positions.upper, ['crumbs', 'seq-transport', 'seq-time'], 'upper divider holds the patch path and transport');
             assert.deepEqual(positions.lower, ['brand', 'seq-bar', 'clock'], 'lower divider holds the menu and clip controls');
             assert.deepEqual(await run("Array.from(document.getElementById('workspace').children, el => el.id)"),
