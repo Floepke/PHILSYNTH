@@ -38,7 +38,7 @@ export const SPECS = {
     spectra: { kind: 20, params: ['polyphony', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain', 'sampleLength'] },
     wavetable: { kind: 18, params: ['polyphony', 'block', 'position', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain', 'atkCurve', 'decCurve', 'relCurve'] },
     bus: { kind: 5, params: [], passive: true },
-    amp: { kind: 6, params: ['amp', 'inverse', 'pan', 'fine'], passive: true },
+    amp: { kind: 6, params: ['amp', 'inverse', 'pan', 'fine', 'multiply', 'dcOffset'] },
     feedback: { kind: 19, params: ['feedback'], passive: true },
     out: { kind: 7, params: ['volume', 'bpm'], passive: true },
     dcblock: { kind: 8, params: [] },
@@ -192,7 +192,7 @@ function kernelClass(name, spec, x, heap, sr) {
             return true;
         }
 
-        get dormant() { return name === 'operator' && !!x.ms_dormant(this.ptr); }
+        get dormant() { return (name === 'operator' || name === 'amp') && !!x.ms_dormant(this.ptr); }
 
         destroy() {
             if (this.ptr) x.ms_destroy(this.ptr);

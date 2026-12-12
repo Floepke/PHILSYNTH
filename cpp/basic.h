@@ -19,30 +19,33 @@ struct Bus : Kernel {
 };
 
 struct Amp : Kernel {
-    enum { AMP, INVERSE, PAN, FINE, PARAMS };
+    enum { AMP, INVERSE, PAN, FINE, MULTIPLY, DC_OFFSET, PARAMS };
     static constexpr double SMOOTH_S = 0.005;
-    double amp = 1, inverse = 0, pan = 0, fine = 1;
+    double amp = 1, inverse = 0, pan = 0, fine = 1, multiply = 1, dcOffset = 0, dc = 0;
     double t[2] = {1, 1}, g[2] = {1, 1};
     double k;
     bool started = false;  // the first sound (after load / panic) starts at the target: no glide from 1
 
     explicit Amp(double sampleRate) : Kernel(sampleRate) { k = 1 - exp(-1 / (SMOOTH_S * sr)); }
     void panic() override { started = false; }
+    bool dormant() const override { return dcOffset == 0 && (!started || dc == 0); }
 
     void param(int id, double v) override {
         if (id == AMP) amp = v;
         else if (id == INVERSE) inverse = v;
         else if (id == PAN) pan = v;
         else if (id == FINE) fine = v;
+        else if (id == MULTIPLY) multiply = v;
+        else if (id == DC_OFFSET) dcOffset = v;
         else return;
-        const double a = amp * fine * (inverse >= 0.5 ? -1 : 1);
+        const double a = amp * multiply * fine * (inverse >= 0.5 ? -1 : 1);
         t[0] = a * mind(1, 1 - pan);
         t[1] = a * mind(1, 1 + pan);
     }
 
     int process(const float* inL, const float* inR, float* outL, float* outR, int n) override {
-        if (!inL) return 0;
-        if (!started) { g[0] = t[0]; g[1] = t[1]; started = true; }
+        if (!inL && dormant()) return 0;
+        if (!started) { g[0] = t[0]; g[1] = t[1]; dc = dcOffset; started = true; }
         const float* src[2] = {inL, inR ? inR : inL};
         float* dst[2] = {outL, outR};
         const int chans = outR != outL ? 2 : 1;
@@ -51,15 +54,21 @@ struct Amp : Kernel {
             float* d = dst[c];
             const double tc = t[c];
             double gc = g[c];
-            if (gc == tc) {
+            double dcg = dc;
+            if (s && gc == tc && dcg == 0 && dcOffset == 0) {
                 const float gf = (float)gc;
                 // float × double rounded to float: the same as JS when the gain is exactly a float
                 if ((double)gf == gc) for (int i = 0; i < n; i++) d[i] = s[i] * gf;
                 else for (int i = 0; i < n; i++) d[i] = (float)(s[i] * gc);
             } else {
-                for (int i = 0; i < n; i++) { gc += (tc - gc) * k; d[i] = (float)(s[i] * gc); }
-                g[c] = fabs(gc - tc) < 1e-6 ? tc : gc;
+                for (int i = 0; i < n; i++) {
+                    gc += (tc - gc) * k;
+                    dcg += (dcOffset - dcg) * k;
+                    d[i] = (float)((s ? s[i] * gc : 0) + dcg);
+                }
             }
+            g[c] = fabs(gc - tc) < 1e-6 ? tc : gc;
+            if (c == chans - 1) dc = fabs(dcg - dcOffset) < 1e-6 ? dcOffset : dcg;
         }
         return 1;
     }

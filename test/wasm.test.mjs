@@ -1338,6 +1338,11 @@ compare('amp', {
     input: signal, blocks: 40,
     script: [[0, param('amp', 2.5)], [5, param('pan', -0.4)], [10, param('inverse', 1)], [20, param('pan', 0.7)], [30, param('amp', 0.25)]],
 });
+compare('amp', {
+    input: signal, gaps: b => b >= 10 && b < 30, blocks: 80,
+    script: [[0, param('multiply', 128)], [0, param('dcOffset', -0.5)],
+        [5, param('multiply', 2)], [15, param('dcOffset', 0)], [40, param('dcOffset', 0.25)]],
+});
 compare('out', { input: signal, blocks: 30, script: [[0, param('volume', 0.5)], [10, param('volume', 0.9)], [20, param('bpm', 140)]] });
 compare('out', { input: signal, blocks: 10 }); // no volume message yet: starts at the target
 compare('dcblock', { input: (b, i, ch) => signal(b, i, ch) + 0.3, blocks: 60, tol: 1e-6 });
@@ -1653,6 +1658,47 @@ for (const [name, K] of [['JS', KERNELS.amp], ['C++', WASM.amp]]) {
     k.param('amp', 0.75);
     k.panic();
     assert.equal(run(k)[0][0], 0.75, `${name}: after a panic the next sound starts at the set gain`);
+}
+
+// Multiply and DC offset affect both channels; DC continues without an input and fades to silence.
+for (const [name, K] of [['JS', KERNELS.amp], ['C++', WASM.amp]]) {
+    const k = new K({});
+    const out = [new Float32Array(128), new Float32Array(128)];
+    const input = [new Float32Array(128).fill(0.01), new Float32Array(128).fill(-0.02)];
+    assert.equal(k.process([[]], [out]), false, `${name}: default is silent without input`);
+    k.param('multiply', 128);
+    k.param('dcOffset', 0.25);
+    k.process([input], [out]);
+    assert.ok(Math.abs(out[0][0] - (input[0][0] * 128 + 0.25)) < 1e-6);
+    assert.ok(Math.abs(out[1][0] - (input[1][0] * 128 + 0.25)) < 1e-6);
+    k.process([[]], [out]);
+    assert.equal(out[0][0], 0.25, `${name}: DC offset works without input`);
+    assert.equal(out[1][0], 0.25);
+    k.param('dcOffset', 0);
+    k.process([[]], [out]);
+    assert.ok(out[0][0] > 0 && out[0][0] < 0.25, `${name}: offset changes are smoothed`);
+    for (let i = 0; i < 80; i++) k.process([[]], [out]);
+    assert.equal(k.process([[]], [out]), false, `${name}: no offset or input becomes dormant`);
+    k.param('pan', 1);
+    k.param('dcOffset', -1);
+    k.panic();
+    k.process([input], [out]);
+    assert.equal(out[0][0], -1, `${name}: pan is applied before offset`);
+    assert.ok(Math.abs(out[1][0] - (input[1][0] * 128 - 1)) < 1e-6);
+    k.destroy?.();
+}
+
+for (const opts of [{}, { kernels: WASM, heap }, { kernels: WASM, heap, native: false }]) {
+    const h = dspTestHost(opts);
+    const amp = h.dsp.create('amp');
+    amp.connect(h.dsp.destination);
+    assert.equal(h.render().L[0], 0, 'unconnected AMP is silent at default');
+    amp.param('dcOffset', -0.25);
+    assert.equal(h.render().L[0], -0.25, 'DC offset reaches the graph output without input');
+    amp.param('dcOffset', 0);
+    h.render(100);
+    assert.equal(h.render().L[0], 0, 'graph returns to silence after DC offset fades out');
+    amp.destroy();
 }
 
 console.log('wasm tests passed');

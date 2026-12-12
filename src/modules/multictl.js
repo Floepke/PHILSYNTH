@@ -225,7 +225,7 @@ function routesView(entry, api) {
                         onInput: (v) => api.setParam(id, v),
                     });
                     ctl.el.classList.add('mc-mini');
-                    ctl.el.title = `${p.label} (controller ${index}) — this route's part of its controller's range; drag sideways or use ◀ / ▶ (right-drag/Shift: fine, Alt: extra fine), right-click or double-click: reset`;
+                    ctl.el.title = `${p.label} (controller ${index}) — this route's part of its controller's range; drag sideways or use ◀ / ▶ (right-drag/Shift: fine, Alt: extra fine), right-click: reset, double-click: enter value`;
                     minis.push({ id, show: ctl.show });
                     row.append(ctl.el);
                 }

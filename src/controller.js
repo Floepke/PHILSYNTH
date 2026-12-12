@@ -4,18 +4,19 @@
 //   ◀ / ▶ buttons     move one fine step (0.01 % for a 0..100 range); hold to repeat
 // Controllers with p.snapValues(values) (fixed values depending on the other controllers, e.g. a
 // synced LFO Frequency) snap drags and button clicks to them and show a tick at each.
-//   right-click / double-click      reset to the default
+//   right-click       reset to the default; double-click enters a value
 // Bipolar ranges (min < 0 < max) fill from the zero point. Option lists show a tick per entry.
 // The element never takes keyboard focus, so keyboard shortcuts keep working.
 import { toNorm, fromNorm, nudge, snapNearest, snapStep } from './params.js';
 import { controllerColor } from './controllercolors.js';
+import { controllerValueDialog } from './dialogs.js';
 
 const FINE_DRAG = 0.1; // right-drag / Shift-drag speed relative to normal
 const EXTRA_FINE_DRAG = 0.01; // Alt/Option-drag
 const RIGHT_DRAG_THRESHOLD = 3;
 const REPEAT_DELAY = 350;
 const REPEAT_INTERVAL = 50;
-export const ctlTitle = (p) => `${p.label} — drag sideways (right-drag or Shift + left-drag: fine, Alt/Option: extra fine), use or hold ◀ / ▶ to step, right-click or double-click: reset`;
+export const ctlTitle = (p) => `${p.label} — drag sideways (right-drag or Shift + left-drag: fine, Alt/Option: extra fine), use or hold ◀ / ▶ to step, right-click: reset, double-click: enter value`;
 
 export function createController(p, { index, value, onInput, format, onBegin, onEnd, values }) {
     const el = document.createElement('div');
@@ -213,7 +214,24 @@ export function createController(p, { index, value, onInput, format, onBegin, on
     el.addEventListener('pointercancel', end);
     el.addEventListener('lostpointercapture', end);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('dblclick', () => set(p.default ?? p.min));
+    const manualValue = (entered) => {
+        updateSnaps();
+        const next = p.max === p.min ? p.min : p.scale === 'log' ? entered : fromNorm(p, toNorm(p, entered));
+        return snaps ? snapNearest(p, snaps, next) : next;
+    };
+    el.addEventListener('dblclick', async (e) => {
+        if (e.button !== 0 || p.disabled) return;
+        const entered = await controllerValueDialog(p, v, n => format(manualValue(n)));
+        if (entered === null || !Number.isFinite(entered) || entered < p.min || entered > p.max || p.disabled || !el.isConnected) return;
+        const next = manualValue(entered);
+        if (next === v) return;
+        onBegin?.();
+        try {
+            set(next);
+        } finally {
+            onEnd?.();
+        }
+    });
 
     return { el, show }; // show(v): a driven value (LFO, automation, …) moved the controller
 }

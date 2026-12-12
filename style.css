@@ -980,7 +980,8 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
       and spin arrows are raised (the beam's rounded shading), the value fields are sunk into the wood */
 #seq-bar :is(select, .spin-buttons button),
 #seq-transport .seq-play,
-#sig-dialog :is(select, .spin-buttons button) {
+#sig-dialog :is(select, .spin-buttons button),
+#controller-value-dialog .spin-buttons button {
     border-color: var(--wood-border);
     background-color: var(--wood-raised);
     background-image:
@@ -1001,7 +1002,8 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 }
 #seq-bar :is(select, .spin-buttons button):hover:not(:disabled),
 #seq-transport .seq-play:hover:not(:disabled),
-#sig-dialog :is(select, .spin-buttons button):hover:not(:disabled) { filter: brightness(1.18); }
+#sig-dialog :is(select, .spin-buttons button):hover:not(:disabled),
+#controller-value-dialog .spin-buttons button:hover:not(:disabled) { filter: brightness(1.18); }
 #seq-transport .seq-play.playing { background: #30473b; border-color: #607c69; color: #d7e3da; text-shadow: none; }
 #seq-transport #seq-record { color: #ff4b4b; }
 #seq-transport #seq-record.armed { animation: record-pulse 0.5s steps(1, end) infinite; }
@@ -1236,6 +1238,9 @@ legend {
     text-shadow: 0 1px 1px rgba(7, 7, 7, 0.8);
 }
 dialog h3 { margin: 0 0 14px; font-size: calc(14px * var(--font-scale)); font-weight: var(--font-weight); }
+#controller-value-dialog label { display: block; margin-bottom: 6px; }
+#controller-value-input { width: 100%; box-sizing: border-box; }
+#controller-value-input:focus { outline: none; }
 #version-author { margin-top: 12px; }
 #version-art { margin-top: 18px; }
 dialog select {

@@ -62,6 +62,40 @@ export async function exportLevelDialog() {
     return result === 'original' || result === 'normalize' ? result : null;
 }
 
+export async function controllerValueDialog(p, value, format) {
+    const dialog = $('controller-value-dialog');
+    const input = $('controller-value-input');
+    $('controller-value-title').textContent = `Set ${p.label}`;
+    $('controller-value-range').textContent = `Raw range: ${p.min} to ${p.max}`;
+    input.min = p.min;
+    input.max = p.max;
+    input.value = value;
+    const preview = () => {
+        const n = input.valueAsNumber;
+        $('controller-value-preview').textContent = Number.isFinite(n) && n >= p.min && n <= p.max
+            ? `Display: ${format(n)}` : `Enter a number from ${p.min} to ${p.max}.`;
+    };
+    const keys = (e) => {
+        if (!['Enter', 'Escape'].includes(e.key) || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        if (e.key === 'Escape') dialog.close();
+        else input.form.requestSubmit(dialog.querySelector('button[value="ok"]'));
+    };
+    input.addEventListener('input', preview);
+    dialog.addEventListener('keydown', keys, true);
+    preview();
+    const result = run(dialog);
+    input.select();
+    try {
+        return (await result) === 'ok' ? input.valueAsNumber : null;
+    } finally {
+        input.removeEventListener('input', preview);
+        dialog.removeEventListener('keydown', keys, true);
+    }
+}
+
 // Ask for a time signature. Resolves with { num, den, gridBeats }, 'delete', or null (cancelled).
 export async function sigDialog({ num, den, gridBeats, where = '', title = 'Time signature', canDelete = false }) {
     const n = $('sig-num');

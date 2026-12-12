@@ -375,6 +375,8 @@ export const DOCS = {
             pan: 'Stereo balance: centre leaves both channels untouched; panning left fades the right channel out (and vice versa) without boosting the other side.',
             inverse: 'Flips the polarity of the signal (multiplies it by −1). Useful to cancel or combine signals.',
             fine: 'Extra volume factor, 0–100 % in 2 × 16384 steps (multiplied with Amplification). Automate or modulate it for smooth fades: near silence its steps stay inaudible where Amplification\'s 0.01 steps are heard.',
+            multiply: 'Extra gain factor, 1–128× (default 1×), multiplied with Amplification and Fine Volume. With Amplification at 4× the combined gain can reach 512×.',
+            dcOffset: 'Adds a constant −1 to +1 to each output channel after gain and panning, even without input. Default 0. Large offsets and gains can clip or damage speakers: raise levels carefully.',
         },
         notes: [],
     },

@@ -1,5 +1,5 @@
 // Vertical piano roll. Time runs down; pitch runs left -> right, one column per MIDI note (0..127).
-// From C#1 through A#7 every black key is drawn as a black stave line through
+// From A#0 through A#7 every black key is drawn as a black stave line through
 // the middle of its column, ON TOP of the notes, so black-key notes sit under a line and
 // white-key notes sit between the lines (2- and 3-line groups like a keyboard). Outside the
 // stave, short ledger lines extend the groups around each written notehead.
@@ -67,7 +67,7 @@ import { wheelNotches } from '../params.js';
 import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars, paintMeasureNumbers } from './timegrid.js';
 import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
-const GRID_LOW = 25; // C#1 (American notation)
+const GRID_LOW = 22; // A#0 (American notation)
 const GRID_HIGH = 106; // A#7
 
 // keyboard height: dragged on the cells left / right of the keys, kept on this computer (not in the project)
@@ -268,8 +268,8 @@ export function createPianoRoll(host, ctx) {
             } else if (below) left = -reach;
             else if (above) right = reach;
         }
-        const rx = half / Math.hypot(Math.cos(TILT), 0.72 * Math.sin(TILT));
-        const ry = rx * 0.72;
+        const rx = half / Math.hypot(Math.cos(TILT), 0.75 * Math.sin(TILT));
+        const ry = rx * 0.75;
         const sx = half > 0 ? (right - left) / (2 * half) : 1; // collapsed roll: no width at all
         const dx = (left + right) / 2;
         const up = Math.hypot(rx * Math.sin(TILT), ry * Math.cos(TILT)); // half height, before HEAD_STRETCH

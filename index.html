@@ -160,6 +160,20 @@
         </form>
     </dialog>
 
+    <dialog id="controller-value-dialog" aria-labelledby="controller-value-title">
+        <form method="dialog">
+            <h3 id="controller-value-title">Controller value</h3>
+            <label for="controller-value-input">Raw controller value</label>
+            <input id="controller-value-input" type="number" step="any" required>
+            <p id="controller-value-range" class="dialog-note"></p>
+            <p id="controller-value-preview" class="dialog-note"></p>
+            <menu>
+                <button value="ok" class="primary">OK</button>
+                <button value="cancel" formnovalidate>Cancel</button>
+            </menu>
+        </form>
+    </dialog>
+
     <dialog id="unsaved-dialog">
         <form method="dialog">
             <h3 id="unsaved-title">Save changes?</h3>

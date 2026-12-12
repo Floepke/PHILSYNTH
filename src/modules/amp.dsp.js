@@ -1,4 +1,4 @@
-// AMP kernel: gain (Amplification × Fine Volume × ±1 for Inverse) and balance panning, all smoothed.
+// AMP kernel: gain, balance panning and output DC offset, all smoothed.
 import { Kernel } from '../dsp/kernel.js';
 
 const SMOOTH_S = 0.005; // avoids zipper noise and clicks when sliders move
@@ -7,12 +7,13 @@ const SMOOTH_S = 0.005; // avoids zipper noise and clicks when sliders move
 export const panGains = (pan) => [Math.min(1, 1 - pan), Math.min(1, 1 + pan)];
 
 export default class AmpKernel extends Kernel {
-    static passive = true;
-
     constructor() {
         super();
         this.amp = 1;
         this.fine = 1;
+        this.multiply = 1;
+        this.dcOffset = 0;
+        this.dc = 0;
         this.inverse = 0;
         this.pan = 0;
         this.t = [1, 1]; // target L/R gains
@@ -23,10 +24,12 @@ export default class AmpKernel extends Kernel {
 
     panic() { this.started = false; }
 
+    get dormant() { return this.dcOffset === 0 && (!this.started || this.dc === 0); }
+
     param(id, v) {
-        if (id === 'amp' || id === 'inverse' || id === 'pan' || id === 'fine') this[id] = v;
+        if (id === 'amp' || id === 'inverse' || id === 'pan' || id === 'fine' || id === 'multiply' || id === 'dcOffset') this[id] = v;
         else return;
-        const a = this.amp * this.fine * (this.inverse >= 0.5 ? -1 : 1);
+        const a = this.amp * this.multiply * this.fine * (this.inverse >= 0.5 ? -1 : 1);
         const [l, r] = panGains(this.pan);
         this.t = [a * l, a * r];
     }
@@ -34,19 +37,28 @@ export default class AmpKernel extends Kernel {
     process(inputs, outputs) {
         const i = inputs[0];
         const o = outputs[0];
-        if (!i || !i.length) return false;
-        if (!this.started) { this.g = [...this.t]; this.started = true; }
+        const live = i && i.length;
+        if (!live && this.dormant) return false;
+        if (!this.started) { this.g = [...this.t]; this.dc = this.dcOffset; this.started = true; }
         const k = this.k;
         for (let c = 0; c < 2; c++) {
-            const src = i[c] ?? i[0]; // mono is upmixed
+            const src = live ? (i[c] ?? i[0]) : null; // mono is upmixed
             const dst = o[c];
             const t = this.t[c];
             let g = this.g[c];
-            if (g === t) for (let s = 0; s < dst.length; s++) dst[s] = src[s] * g;
-            else {
-                for (let s = 0; s < dst.length; s++) { g += (t - g) * k; dst[s] = src[s] * g; }
-                this.g[c] = Math.abs(g - t) < 1e-6 ? t : g;
+            let dc = this.dc;
+            if (src && g === t && dc === 0 && this.dcOffset === 0) {
+                for (let s = 0; s < dst.length; s++) dst[s] = src[s] * g;
             }
+            else {
+                for (let s = 0; s < dst.length; s++) {
+                    g += (t - g) * k;
+                    dc += (this.dcOffset - dc) * k;
+                    dst[s] = (src ? src[s] * g : 0) + dc;
+                }
+            }
+            this.g[c] = Math.abs(g - t) < 1e-6 ? t : g;
+            if (c === 1) this.dc = Math.abs(dc - this.dcOffset) < 1e-6 ? this.dcOffset : dc;
         }
         return true;
     }

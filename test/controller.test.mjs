@@ -25,7 +25,26 @@ class Element extends EventTarget {
     hasPointerCapture() { return false; }
     getBoundingClientRect() { return { width: 100 }; }
 }
-globalThis.document = { createElement: () => new Element() };
+const dialogElements = Object.fromEntries([
+    'controller-value-dialog', 'controller-value-title', 'controller-value-input',
+    'controller-value-range', 'controller-value-preview',
+].map((id) => [id, new Element()]));
+const valueInput = dialogElements['controller-value-input'];
+Object.defineProperty(valueInput, 'valueAsNumber', { get() { return this.value === '' ? NaN : Number(this.value); } });
+valueInput.select = () => {};
+const valueDialog = dialogElements['controller-value-dialog'];
+valueDialog.showModal = () => { valueDialog.open = true; };
+valueDialog.close = (result = '') => {
+    valueDialog.open = false;
+    valueDialog.returnValue = result;
+    valueDialog.dispatchEvent(new Event('close'));
+};
+valueDialog.querySelector = () => ({ value: 'ok' });
+valueInput.form = { requestSubmit: () => {
+    const n = valueInput.valueAsNumber;
+    if (Number.isFinite(n) && n >= valueInput.min && n <= valueInput.max) valueDialog.close('ok');
+} };
+globalThis.document = { createElement: () => new Element(), getElementById: (id) => dialogElements[id] };
 globalThis.window = new EventTarget();
 
 const { createController } = await import('../src/controller.js');
@@ -316,5 +335,56 @@ for (const type of ['LFO', 'VIBRATO']) {
     const buttons = ctl.el.children.find((el) => el.className === 'ctl-buttons').children;
     fire(buttons[1], 'click');
     assert.deepEqual(got, [2], 'unlocked slider accepts input again');
+}
+{
+    const p = { label: 'Mix', min: 0, max: 1, step: 0.01, default: 0 };
+    const got = [];
+    let begins = 0, ends = 0;
+    const ctl = createController(p, {
+        index: 0, value: 0.5, format: v => `${v * 100}%`, onInput: v => got.push(v),
+        onBegin: () => begins++, onEnd: () => ends++,
+    });
+    fire(ctl.el, 'dblclick');
+    assert.equal(valueDialog.open, true);
+    assert.equal(valueInput.value, 0.5);
+    assert.equal(dialogElements['controller-value-preview'].textContent, 'Display: 50%');
+    valueInput.value = '0.734';
+    fire(valueInput, 'input');
+    valueDialog.close('ok');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(got, [0.73], 'manual values use controller step quantization');
+    assert.equal(begins, 1);
+    assert.equal(ends, 1, 'manual value is one undo gesture');
+
+    fire(ctl.el, 'dblclick');
+    valueInput.value = '0.2';
+    assert.ok(fire(valueDialog, 'keydown', { key: 'Enter' }).defaultPrevented);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(got, [0.73, 0.2], 'Enter applies the entered value');
+
+    fire(ctl.el, 'dblclick');
+    valueInput.value = '2';
+    fire(valueDialog, 'keydown', { key: 'Enter' });
+    assert.equal(valueDialog.open, true, 'Enter keeps invalid input open');
+    assert.ok(fire(valueDialog, 'keydown', { key: 'Escape' }).defaultPrevented);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(got, [0.73, 0.2], 'Escape cancels without applying invalid input');
+
+    fire(ctl.el, 'dblclick');
+    valueInput.value = '0.4';
+    ctl.el.isConnected = false;
+    valueDialog.close('ok');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(got, [0.73, 0.2], 'a removed controller cannot modify another module');
+}
+{
+    const p = { label: 'Synced', min: 1, max: 8, snapValues: () => [1, 2, 4, 8] };
+    const got = [];
+    const ctl = createController(p, { index: 0, value: 1, format: String, onInput: v => got.push(v) });
+    fire(ctl.el, 'dblclick');
+    valueInput.value = '3.7';
+    valueDialog.close('ok');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(got, [4], 'manual input respects current snap values');
 }
 console.log('controller tests passed');

@@ -480,10 +480,10 @@ assert.equal((await c2.inst.patch.addModule('OSC')).id, 1, 'numbering is per pat
     assert.deepEqual(panGains(0.5), [0.5, 1]);
     const pan = amp.def.params.find((q) => q.id === 'pan');
     assert.deepEqual([pan.format(0), pan.format(-1), pan.format(0.25)], ['Center', '100 % L', '25 % R']);
-    // Fine Volume: last controller, 0..1 in 2 × 16384 steps, multiplied into the gain
+    // Fine Volume: controller 3, 0..1 in 2 × 16384 steps, multiplied into the gain
     {
         const { fromNorm, nudge } = await import('../src/params.js');
-        const fine = amp.def.params.at(-1);
+        const fine = amp.def.params[3];
         assert.equal(fine.id, 'fine');
         assert.equal((fine.max - fine.min) / fine.step, 32768);
         assert.equal(amp.values.fine, 1, 'unity by default');
@@ -499,6 +499,13 @@ assert.equal((await c2.inst.patch.addModule('OSC')).id, 1, 'numbering is per pat
         r.setParam(amp.id, 'inverse', 0);
         r.setParam(amp.id, 'fine', 1);
         assert.deepEqual(k.t, [2, 2]);
+    }
+    {
+        const { fromNorm, toNorm } = await import('../src/params.js');
+        const multiply = amp.def.params.find((p) => p.id === 'multiply');
+        const rounded = [3.49, 3.51].map((v) => fromNorm(multiply, toNorm(multiply, v)));
+        assert.deepEqual(rounded, [3, 4], 'Multiply rounds controller input to whole factors');
+        assert.deepEqual(rounded.map(multiply.format), ['3 ×', '4 ×']);
     }
     // audio: the AMP output is twice its input (after smoothing settles)
     const ga = graph.nodes.get(amp.inst.node.h);
