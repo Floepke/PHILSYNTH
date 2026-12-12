@@ -18,16 +18,18 @@ const SR = 48000;
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 const Proc = await loadKernel('imagesampler.dsp.js', SR);
 
-// ---- controllers: scanner, colour mix, envelope, gain last ----
+// ---- controllers: scanner, colour mix, envelope and interpolation ----
 assert.deepEqual(def.params.map((p) => p.id), [
     'polyphony', 'scanType', 'x', 'y', 'length', 'rotation', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation',
     'triX1', 'triY1', 'triX2', 'triY2', 'triX3', 'triY3', 'resolution',
     'redLeft', 'greenLeft', 'blueLeft', 'redRight', 'greenRight', 'blueRight',
-    'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain',
+    'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain', 'waveInterpolation',
 ]);
 assert.deepEqual(SCAN_TYPES, ['Line', 'Propellor', 'Oval', 'Triangle', 'Rectangle']);
 const P = Object.fromEntries(def.params.map((p) => [p.id, p]));
 assert.equal(P.polyphony.max, 32);
+assert.deepEqual(P.waveInterpolation.options, ['Linear', 'Spline']);
+assert.equal(P.waveInterpolation.default, 0);
 assert.ok(def.acceptsMidi && def.hasOutput && !def.hasInput);
 const shown = (type) => def.params.filter((p) => !p.visible || p.visible({ scanType: type })).map((p) => p.id);
 assert.ok(shown(0).includes('rotation') && !shown(0).includes('speed'), 'Line: Rotation');
@@ -76,6 +78,25 @@ assert.deepEqual(def.normalizeState({ imageId: 3 }), { imageId: null, name: '' }
     const q = f.toCanvas(10, 20);
     const back = f.toImage(q.x, q.y);
     close(back.px, 10, 1e-9, 'round trip x'); close(back.py, 20, 1e-9, 'round trip y');
+}
+
+// Periodic spline interpolation passes through the points and wraps even at two-point resolution.
+{
+    const k = new ImageSamplerKernel();
+    const T = { buf: Float32Array.from([0, 0, 0, 1, 1, 1, 0, 0, 0, -1, -1, -1]),
+        off: [0], len: [4], count: 1 };
+    const out = [0, 0, 0];
+    k.tap(T, 0, 0.0625, out);
+    close(out[0], 0.25, 1e-12, 'default linear interpolation');
+    k.tap(T, 0, 0.0625, out, 1);
+    close(out[0], 0.296875, 1e-12, 'cubic spline interpolation');
+    k.tap(T, 0, 0.25, out, 1);
+    close(out[0], 1, 1e-12, 'spline passes through sample');
+    k.tap(T, 0, 0.9375, out, 1);
+    close(out[0], -0.296875, 1e-12, 'spline wraps around cycle');
+    T.len[0] = 2;
+    k.tap(T, 0, 0.875, out, 1);
+    close(out[0], 0.15625, 1e-12, 'two-point spline wraps both neighbours');
 }
 
 // ---- colour -> speaker weights ----
@@ -135,6 +156,12 @@ assert.deepEqual(def.normalizeState({ imageId: 3 }), { imageId: null, name: '' }
         }
     }
     const before = preview(values).L.slice();
+    const curved = preview({ ...values, resolution: 2, waveInterpolation: 1 });
+    const linear = preview({ ...values, resolution: 2 });
+    assert.equal(curved.L.length, 17);
+    assert.equal(curved.L[16], curved.L[0], 'spline preview closes');
+    close(curved.L[4], (linear.L[0] + linear.L[1]) / 2, 1e-6, 'spline preview preserves midpoint');
+    assert.notEqual(curved.L[2], linear.L[0] + (linear.L[1] - linear.L[0]) / 4, 'spline preview curves between points');
     const changed = preview({ ...values, y: 10, redLeft: -100 }).L;
     assert.notDeepEqual(changed, before, 'scanner and colour changes update the waveform');
     const silent = preview({ ...values, redLeft: 0, greenLeft: 0, blueLeft: 0 });
@@ -518,6 +545,9 @@ const pitch = (hz) => 69 + 12 * Math.log2(hz / 440);
     await rt.load({ modules: [{ id: 1, type: 'IMAGESAMPLER', values: { resolution: 2048 } }], cables: [] });
     const entry = rt.modules.get(1);
     assert.equal(entry.values.resolution, 1024, 'old project values above the new maximum clamp');
+    assert.equal(entry.values.waveInterpolation, 0, 'old projects retain linear interpolation');
+    rt.setParam(1, 'waveInterpolation', 1);
+    assert.equal(rt.toJSON().modules.find((m) => m.id === 1).values.waveInterpolation, 1, 'spline choice is saved');
     rt.setParam(1, 'resolution', 3000);
     assert.equal(entry.values.resolution, 1024, 'programmatic edits cannot exceed the maximum');
     assert.equal(rt.toJSON().modules.find((m) => m.id === 1).values.resolution, 1024);

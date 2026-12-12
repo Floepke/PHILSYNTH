@@ -48,7 +48,7 @@ export default {
     modulator: true,
     audioThrough: true, // Mode selects whether its output carries audio or controller modulation
     params: [
-        { id: 'wave', label: 'Waveform', min: 0, max: 6, default: 0, step: 1, options: ['Sine', 'Triangle', 'Saw', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)'] },
+        { id: 'wave', label: 'Waveform', min: 0, max: 7, default: 0, step: 1, options: ['Sine', 'Triangle', 'Saw1', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)', 'Saw2'] },
         { id: 'unit', label: 'Frequency Unit', min: 0, max: UNITS.length - 1, default: 0, step: 1, options: UNITS },
         { id: 'freq', label: 'Frequency', min: 0.01, max: 50, default: 1, scale: 'log', format: formatFreq, snapValues: freqSnaps },
         { id: 'phase', label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },

@@ -114,7 +114,7 @@ export default class LfoKernel extends Kernel {
     panic() { this.restart(0); }
 
     // play from start: back to Phase, except the Random waves (they would not repeat anyway)
-    songStart() { if (this.wave < 4) this.restart(0); }
+    songStart() { if (this.wave < 4 || this.wave === 7) this.restart(0); }
 
     message(m) {
         if (m.type === 'param') this.param(m.id, m.value);
@@ -155,6 +155,7 @@ export default class LfoKernel extends Kernel {
             case 4: { const k = ph * ph * (3 - 2 * ph); return this.from + (this.to - this.from) * k; } // random smooth ramps
             case 5: return this.to; // random sample-and-hold
             case 6: return this.from + (this.to - this.from) * ph; // random linear ramps
+            case 7: return 1 - ph; // reverse saw
             default: return 0.5 - 0.5 * Math.cos(2 * Math.PI * ph); // sine, starts at the bottom
         }
     }
@@ -167,9 +168,12 @@ export default class LfoKernel extends Kernel {
             const d = ph < 0.5 ? Math.min(ph, 0.5 - ph) : -Math.min(ph - 0.5, 1 - ph);
             return Math.min(1, Math.max(0, 0.5 + d / w));
         }
-        if (w > 0 && this.wave === 2) {
+        if (w > 0 && (this.wave === 2 || this.wave === 7)) {
             const u = ph < 0.5 ? ph : ph - 1; // around the wrap at 0
-            if (Math.abs(u) < w / 2) return 1 - w / 2 + ((u + w / 2) / w) * (w - 1);
+            if (Math.abs(u) < w / 2) {
+                const value = 1 - w / 2 + ((u + w / 2) / w) * (w - 1);
+                return this.wave === 7 ? 1 - value : value;
+            }
         }
         return this.at();
     }

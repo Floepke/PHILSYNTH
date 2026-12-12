@@ -145,7 +145,7 @@ for (const opts of [{}, { kernels: WASM, heap }]) {
 }
 
 // LFO control, tremolo and panning follow the same deterministic waveforms and MIDI pitch.
-for (const wave of [0, 1, 2, 3]) for (const mode of [0, 1, 2]) {
+for (const wave of [0, 1, 2, 3, 7]) for (const mode of [0, 1, 2]) {
     const js = new KERNELS.lfo();
     const wa = new WASM.lfo();
     const send = m => { js.message(m); wa.message(m); };
@@ -161,6 +161,7 @@ for (const wave of [0, 1, 2, 3]) for (const mode of [0, 1, 2]) {
         if (block === 12) send({ type: 'noteOff', id: 'b' });
         if (block === 16) send({ type: 'param', id: 'enabled', value: 0 });
         if (block === 18) send({ type: 'param', id: 'enabled', value: 1 });
+        if (block === 20) { js.songStart(); wa.songStart(); }
         const live = js.process(input, a);
         assert.equal(wa.process(input, b), live, `LFO wave ${wave}, mode ${mode}`);
         if (js.value === null) assert.equal(wa.value, null);
@@ -939,7 +940,7 @@ for (const [width, height] of [[1, 1], [3, 5], [256, 256]]) {
                     [0, param('scanType', scanType)], [0, param('resolution', resolution)], [0, param('polyphony', 3)],
                     [0, imageMessage(width, height)], [0, noteOn(1, 48.37, 0.8, 0.23)],
                     [2, noteOn(2, 72.12, 0.5, -0.3)], [4, noteOn(3, 93)], [5, noteOn(4, 60)],
-                    [6, param('x', 21)], [7, param('y', 80)], [8, param('length', 20)],
+                    [6, param('x', 21)], [7, param('y', 80)], [8, param('length', 20)], [8, param('waveInterpolation', 1)],
                     [9, param('rotation', 179)], [10, param('speed', -3.1)],
                     [11, param('ovalWidth', 30)], [12, param('ovalHeight', 90)], [13, param('ovalRotation', -175)],
                     [13, param('triX1', 3)], [13, param('triY3', 97.5)], [14, param('triX2', 60)],
@@ -947,7 +948,7 @@ for (const [width, height] of [[1, 1], [3, 5], [256, 256]]) {
                     [17, { type: 'noteMod', notes: [[4, 70.34, 0.3]] }],
                     [18, param('atkCurve', -75)], [19, param('decCurve', 100)], [20, param('sustain', 0.2)],
                     [22, param('relCurve', -100)], [23, param('release', 0.01)], [24, { type: 'noteOff', id: 4 }],
-                    [30, param('scanType', (scanType + 1) % 5)], [35, param('resolution', 7)],
+                    [30, param('scanType', (scanType + 1) % 5)], [35, param('resolution', 7)], [36, param('waveInterpolation', 0)],
                     [40, imageMessage(7, 3, 321)], [45, param('polyphony', 1)], [50, 'panic'],
                     [55, noteOn(5, 65.5)], [60, { type: 'allOff' }], [65, noteOn(6, 48)],
                     [70, { type: 'image', width: 0, height: 0, rgb: null }],

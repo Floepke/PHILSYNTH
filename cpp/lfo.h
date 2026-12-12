@@ -22,6 +22,7 @@ struct Lfo : Kernel {
             case 4: return from + (to - from) * (phase * phase * (3 - 2 * phase));
             case 5: return to;
             case 6: return from + (to - from) * phase;
+            case 7: return 1 - phase;
             default: return 0.5 - 0.5 * cos(2 * PI * phase);
         }
     }
@@ -77,9 +78,12 @@ struct Lfo : Kernel {
             double d = phase < 0.5 ? mind(phase, 0.5 - phase) : -mind(phase - 0.5, 1 - phase);
             return clampd(0.5 + d / w, 0, 1);
         }
-        if (w > 0 && wave == 2) {
+        if (w > 0 && (wave == 2 || wave == 7)) {
             double u = phase < 0.5 ? phase : phase - 1;
-            if (fabs(u) < w / 2) return 1 - w / 2 + ((u + w / 2) / w) * (w - 1);
+            if (fabs(u) < w / 2) {
+                double v = 1 - w / 2 + ((u + w / 2) / w) * (w - 1);
+                return wave == 7 ? 1 - v : v;
+            }
         }
         return at();
     }

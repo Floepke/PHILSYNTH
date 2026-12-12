@@ -4,7 +4,7 @@
 //   2 Spline  4-point cubic Hermite (Catmull-Rom) through the neighbours, as in MODULATOR
 export const INTERP_NAMES = ['Off', 'Linear', 'Spline'];
 
-const cubic = (y0, y1, y2, y3, f) =>
+export const cubic = (y0, y1, y2, y3, f) =>
     ((0.5 * (-y0 + 3 * y1 - 3 * y2 + y3) * f + y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3) * f + 0.5 * (y2 - y0)) * f + y1;
 
 // buf read at fractional index x; samples outside 0..len-1 are silence (one-shot sample).

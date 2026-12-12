@@ -4,6 +4,7 @@
 // them and kept until the instance is destroyed.
 #pragma once
 #include "osc.h"
+#include "samplepoly.h"
 
 namespace ms {
 
@@ -52,7 +53,7 @@ struct ImageSampler : Osc {
     enum { POLY, SCAN_TYPE, X, Y, LENGTH, ROTATION, SPEED, OVAL_WIDTH, OVAL_HEIGHT, OVAL_ROTATION,
                   RESOLUTION, RED_LEFT, GREEN_LEFT, BLUE_LEFT, RED_RIGHT, GREEN_RIGHT, BLUE_RIGHT,
                   IMG_ATTACK, IMG_DECAY, IMG_SUSTAIN, IMG_RELEASE, IMG_ATK_CURVE, IMG_DEC_CURVE, IMG_REL_CURVE, IMG_GAIN,
-                  TRI_X1, TRI_Y1, TRI_X2, TRI_Y2, TRI_X3, TRI_Y3, PARAMS };
+                  TRI_X1, TRI_Y1, TRI_X2, TRI_Y2, TRI_X3, TRI_Y3, WAVE_INTERPOLATION, PARAMS };
     enum { LINE, PROPELLOR, OVAL, TRIANGLE, RECTANGLE };
     static constexpr int RES_MAX = 1024, MAX_LEVELS = 16;
     struct Table {
@@ -69,6 +70,7 @@ struct ImageSampler : Osc {
     double px[5] = {}, py[5] = {}, cum[6] = {};
     int corners = 0;
     bool built = false, wasActive = false, haveG = false, haveWeights = false;
+    double interpolation = 0;
     // per voice: the Propellor's turn from the note's phase (degrees) and its own tables (2, or null)
     struct Own { Table tables[2]; int current; double key[15]; bool built; };
     double spin[MAX_VOICES] = {};
@@ -135,25 +137,30 @@ struct ImageSampler : Osc {
             for (int c = 0; c < 3; c++) out[c] += (t[c] - out[c]) * f;
         }
     }
-    static void tapLevel(const Table& t, int l, double u, double* out) {
+    static void tapLevel(const Table& t, int l, double u, double* out, double spline) {
         const int m = t.len[l];
         const double x = u * m;
         int i0 = (int)x;
         const double f = x - i0;
         if (i0 >= m) i0 -= m;
         const int i1 = i0 + 1 == m ? 0 : i0 + 1;
+        const int im = i0 ? i0 - 1 : m - 1, i2 = i1 + 1 == m ? 0 : i1 + 1;
         for (int c = 0; c < 3; c++) {
             const double a = t.buf[(t.off[l] + i0) * 3 + c], b = t.buf[(t.off[l] + i1) * 3 + c];
             out[c] = a + (b - a) * f;
+            if (spline) {
+                const double curve = sampleCubic(t.buf[(t.off[l] + im) * 3 + c], a, b, t.buf[(t.off[l] + i2) * 3 + c], f);
+                out[c] = spline == 1 ? curve : out[c] + (curve - out[c]) * spline;
+            }
         }
     }
-    static void tap(const Table& t, double lt, double u, double* out) {
+    static void tap(const Table& t, double lt, double u, double* out, double spline) {
         const int l = (int)lt;
-        tapLevel(t, l, u, out);
+        tapLevel(t, l, u, out, spline);
         const double f = lt - l;
         if (f > 1e-4 && l + 1 < t.count) {
             double other[3];
-            tapLevel(t, l + 1, u, other);
+            tapLevel(t, l + 1, u, other, spline);
             for (int c = 0; c < 3; c++) out[c] += (other[c] - out[c]) * f;
         }
     }
@@ -254,6 +261,9 @@ struct ImageSampler : Osc {
         const int type = toInt32(q[SCAN_TYPE]);
         const bool oval = type == OVAL, box = type == OVAL || type == RECTANGLE, tri = type == TRIANGLE;
         const bool line = type == LINE || type == PROPELLOR, rest = !wasActive;
+        const double interpTarget = q[WAVE_INTERPOLATION] >= 0.5 ? 1 : 0;
+        const double interpStart = rest ? interpTarget : interpolation;
+        interpolation = interpTarget;
         const double target[11] = {q[X], q[Y], q[LENGTH], q[OVAL_WIDTH], q[OVAL_HEIGHT],
             q[TRI_X1], q[TRI_Y1], q[TRI_X2], q[TRI_Y2], q[TRI_X3], q[TRI_Y3]};
         for (int i = 0; i < 11; i++) g[i] = glide(!rest && haveG ? g[i] : target[i], target[i], k);
@@ -380,9 +390,10 @@ struct ImageSampler : Osc {
                 if (!v.stage) break;
                 vel += velStep;
                 double out[3];
-                tap(*vc, lc, v.phase, out);
+                const double spline = interpStart + (interpTarget - interpStart) * (i + 1.0) / n;
+                tap(*vc, lc, v.phase, out, spline);
                 if (vf) {
-                    double t[3]; tap(*vp, lp, v.phase, t);
+                    double t[3]; tap(*vp, lp, v.phase, t, spline);
                     const double x = (i + 1.0) / n;
                     for (int c = 0; c < 3; c++) out[c] = t[c] + (out[c] - t[c]) * x;
                 }

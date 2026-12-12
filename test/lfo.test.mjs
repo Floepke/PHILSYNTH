@@ -7,7 +7,7 @@ const SR = 48000;
 const Proc = await loadKernel('lfo.dsp.js', SR);
 
 // On/Off pauses both control-rate and audio-rate LFOs without losing phase or random state.
-for (const mode of [0, 1, 2]) for (const wave of [0, 1, 2, 3, 4, 5, 6]) {
+for (const mode of [0, 1, 2]) for (const wave of [0, 1, 2, 3, 4, 5, 6, 7]) {
     const k = new Proc();
     k.param('mode', mode);
     const m = (data) => k.port.onmessage({ data });
@@ -157,8 +157,8 @@ assert.ok(Math.max(...r) - Math.min(...r) > 0.6, 'random targets spread over the
 assert.ok(new Set(ends.map((v) => v.toFixed(3))).size > 30, 'keeps moving to new targets');
 
 {
-    assert.deepEqual(lfo.params[0].options, ['Sine', 'Triangle', 'Saw', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)']);
-    assert.equal(lfo.params[0].max, 6, 'append new waveforms without changing saved indices');
+    assert.deepEqual(lfo.params[0].options, ['Sine', 'Triangle', 'Saw1', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)', 'Saw2']);
+    assert.equal(lfo.params[0].max, 7, 'append new waveforms without changing saved indices');
     const k = new Proc();
     k.param('wave', 4);
     k.from = 0.2; k.to = 0.8;
@@ -186,6 +186,23 @@ assert.ok(new Set(ends.map((v) => v.toFixed(3))).size > 30, 'keeps moving to new
     k.param('amp', 50); k.param('outMin', 20); k.param('outMax', 60);
     k.process([], [[new Float32Array(128)]]);
     assert.ok(Math.abs(k.meter - (20 + 40 * (0.5 + (target - 0.5) * 0.5))) < 1e-10, 'plot reports actual mapped DSP output');
+}
+
+// Saw2 reverses Saw1 in both control and smoothed audio modes, and restarts on song start.
+{
+    const k = new Proc();
+    for (const phase of [0, 0.001, 0.25, 0.75, 0.999]) {
+        k.phase = phase;
+        k.param('wave', 2);
+        const control = k.at(), audio = k.smoothAt(0.01);
+        k.param('wave', 7);
+        assert.ok(Math.abs(k.at() - (1 - control)) < 1e-12);
+        assert.ok(Math.abs(k.smoothAt(0.01) - (1 - audio)) < 1e-12);
+    }
+    k.startPhase = 0.25;
+    k.phase = 0.8;
+    k.songStart();
+    assert.equal(k.phase, 0.25);
 }
 
 // Live plot receives actual graph reports, stays bounded, and unsubscribes when the panel closes.
@@ -495,7 +512,7 @@ for (const mode of [1, 2]) {
 }
 
 // play from start: periodic waves restart at Phase, Random waves keep running
-for (const wave of [0, 1, 2, 3, 4, 5, 6]) {
+for (const wave of [0, 1, 2, 3, 4, 5, 6, 7]) {
     const k = new Proc();
     const m = (data) => k.port.onmessage({ data });
     m({ type: 'param', id: 'wave', value: wave });
@@ -504,7 +521,7 @@ for (const wave of [0, 1, 2, 3, 4, 5, 6]) {
     for (let i = 0; i < 100; i++) k.process([], output);
     const before = k.phase;
     k.songStart();
-    if (wave < 4) assert.equal(k.phase, 0.25, `wave ${wave} restarts at Phase`);
+    if (wave < 4 || wave === 7) assert.equal(k.phase, 0.25, `wave ${wave} restarts at Phase`);
     else assert.equal(k.phase, before, `Random wave ${wave} is not reset`);
 }
 

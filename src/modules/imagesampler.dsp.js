@@ -16,7 +16,7 @@
 // X / Y / Length / Rotation / the size / the corners glide per block while voices sound (no zipper
 // noise when modulated).
 // Resolution: the scanner is read at that many points (point j at progress j / points), once per
-// block and shared by every voice; the waveform is the straight lines between them (a wavetable).
+// block and shared by every voice; the waveform interpolates between them (a wavetable).
 // Few points = a coarse, jumpy wave; many = every detail. Each point reads the image copy that
 // averages its stretch of the scanner. The table is rebuilt only when the scanner (or the image)
 // changes, then crossfaded from the old one over the block, so moving the scanner stays smooth.
@@ -31,6 +31,7 @@
 import { PolyKernel, curveEnv, curveStart, curveRelease, curveBlock, curveTick } from './poly.dsp.js';
 import { SCAN, TRI, sized, scanCenter, ovalAxes, ovalPerimeter, rectCorners, triCorners, polyPath, unit, colorWeights, wrapDeg, resPoints, RES_MAX, RES_DEFAULT } from './imagescan.js';
 import { imageCache } from '../dsp/imagecache.js';
+import { cubic } from './interp.js';
 
 const SMOOTH_S = 0.01;
 const MAX_TLEVELS = 16;
@@ -41,8 +42,8 @@ function table() {
     return { buf: new Float32Array((2 * RES_MAX + 2 * MAX_TLEVELS) * 3), off: new Int32Array(MAX_TLEVELS), len: new Int32Array(MAX_TLEVELS), count: 0 };
 }
 
-// level `l` of table T at progress u (0..1, periodic), linear between the points -> out[0..2]
-function tapLevel(T, l, u, out) {
+// level `l` of table T at progress u (0..1, periodic); blend linear and spline -> out[0..2]
+function tapLevel(T, l, u, out, spline = 0) {
     const m = T.len[l];
     const x = u * m;
     let i0 = x | 0;
@@ -52,9 +53,19 @@ function tapLevel(T, l, u, out) {
     const b = T.buf;
     const a0 = (T.off[l] + i0) * 3;
     const a1 = (T.off[l] + i1) * 3;
-    out[0] = b[a0] + (b[a1] - b[a0]) * f;
-    out[1] = b[a0 + 1] + (b[a1 + 1] - b[a0 + 1]) * f;
-    out[2] = b[a0 + 2] + (b[a1 + 2] - b[a0 + 2]) * f;
+    if (!spline) {
+        out[0] = b[a0] + (b[a1] - b[a0]) * f;
+        out[1] = b[a0 + 1] + (b[a1 + 1] - b[a0 + 1]) * f;
+        out[2] = b[a0 + 2] + (b[a1 + 2] - b[a0 + 2]) * f;
+    } else {
+        const am = (T.off[l] + (i0 ? i0 - 1 : m - 1)) * 3;
+        const a2 = (T.off[l] + (i1 + 1 === m ? 0 : i1 + 1)) * 3;
+        for (let c = 0; c < 3; c++) {
+            const linear = b[a0 + c] + (b[a1 + c] - b[a0 + c]) * f;
+            const curve = cubic(b[am + c], b[a0 + c], b[a1 + c], b[a2 + c], f);
+            out[c] = spline === 1 ? curve : linear + (curve - linear) * spline;
+        }
+    }
 }
 
 // Fills the halved copies of T from its level 0: each point is the average of the level above at
@@ -147,18 +158,21 @@ export function createImageWaveform(image) {
         const points = resPoints(values.resolution);
         const span = path ? path.length : type === SCAN.OVAL ? ovalPerimeter(axes.a, axes.b) : c.len;
         kernel.build({ type, ...c, ...axes, deg, path }, points, span);
-        if (L.length !== points + 1) {
-            L = new Float32Array(points + 1);
-            R = new Float32Array(points + 1);
+        const spline = values.waveInterpolation >= 0.5 ? 1 : 0;
+        const samples = points * (spline ? 8 : 1);
+        if (L.length !== samples + 1) {
+            L = new Float32Array(samples + 1);
+            R = new Float32Array(samples + 1);
         }
         const weights = colorWeights(values);
-        const b = kernel.cur.buf;
-        for (let i = 0; i < points; i++) {
-            L[i] = weights.L[0] * b[i * 3] + weights.L[1] * b[i * 3 + 1] + weights.L[2] * b[i * 3 + 2];
-            R[i] = weights.R[0] * b[i * 3] + weights.R[1] * b[i * 3 + 1] + weights.R[2] * b[i * 3 + 2];
+        const out = kernel.o;
+        for (let i = 0; i < samples; i++) {
+            tapLevel(kernel.cur, 0, i / samples, out, spline);
+            L[i] = weights.L[0] * out[0] + weights.L[1] * out[1] + weights.L[2] * out[2];
+            R[i] = weights.R[0] * out[0] + weights.R[1] * out[1] + weights.R[2] * out[2];
         }
-        L[points] = L[0];
-        R[points] = R[0];
+        L[samples] = L[0];
+        R[samples] = R[0];
         return { L, R };
     };
 }
@@ -167,13 +181,14 @@ export default class ImageSamplerKernel extends PolyKernel {
     constructor() {
         super({ atkCurve: 0, decCurve: 0, relCurve: 0, scanType: SCAN.LINE, x: 50, y: 50, length: 100, rotation: 0, speed: 0.5,
             ovalWidth: 60, ovalHeight: 60, ovalRotation: 0, triX1: 50, triY1: 15, triX2: 15, triY2: 85, triX3: 85, triY3: 85, resolution: RES_DEFAULT,
-            redLeft: 100, greenLeft: 50, blueLeft: 0, redRight: 0, greenRight: 50, blueRight: 100 });
+            redLeft: 100, greenLeft: 50, blueLeft: 0, redRight: 0, greenRight: 50, blueRight: 100, waveInterpolation: 0 });
         this.levels = null;
         this.imageEntry = null;
         this.g = null; // smoothed scanner: { x, y, length } (controller units), angle in degrees
         this.angle = 0;
         this.w = null; // smoothed colour -> speaker weights (colorWeights)
         this.wasActive = false;
+        this.interpolation = 0;
         this.o = [0, 0, 0]; // last read colour (sample(), tap())
         this.t = [0, 0, 0];
         this.u = [0, 0, 0];
@@ -255,13 +270,13 @@ export default class ImageSamplerKernel extends PolyKernel {
     }
 
     // table T at progress u, table copy `lt` (fractional: the two nearest blended) -> out[0..2]
-    tap(T, lt, u, out) {
+    tap(T, lt, u, out, spline = 0) {
         const l0 = lt | 0;
-        tapLevel(T, l0, u, out);
+        tapLevel(T, l0, u, out, spline);
         const f = lt - l0;
         if (f > 1e-4 && l0 + 1 < T.count) {
             const t = this.u;
-            tapLevel(T, l0 + 1, u, t);
+            tapLevel(T, l0 + 1, u, t, spline);
             for (let k = 0; k < 3; k++) out[k] += (t[k] - out[k]) * f;
         }
     }
@@ -329,6 +344,9 @@ export default class ImageSamplerKernel extends PolyKernel {
         const oval = type === SCAN.OVAL;
         const box = sized(type); // Oval / Rectangle: Width, Height, Rotation
         const rest = !this.wasActive;
+        const interpolation = p.waveInterpolation >= 0.5 ? 1 : 0;
+        const interpolationStart = rest ? interpolation : this.interpolation;
+        this.interpolation = interpolation;
         const g0 = !rest && this.g ? this.g : { x: p.x, y: p.y, length: p.length, ow: p.ovalWidth, oh: p.ovalHeight, tri: TRI.map((id) => p[id]) };
         const glide = (a, b) => (Math.abs(b - a) < 1e-6 ? b : a + (b - a) * k);
         const g1 = { x: glide(g0.x, p.x), y: glide(g0.y, p.y), length: glide(g0.length, p.length), ow: glide(g0.ow, p.ovalWidth), oh: glide(g0.oh, p.ovalHeight),
@@ -428,9 +446,10 @@ export default class ImageSamplerKernel extends PolyKernel {
                 const lvl = curveTick(v, E);
                 if (!v.stage) break;
                 vel += velStep;
-                this.tap(vc, lc, v.pos, o);
+                const spline = interpolationStart + (interpolation - interpolationStart) * (i + 1) / n;
+                this.tap(vc, lc, v.pos, o, spline);
                 if (vf) {
-                    this.tap(vp, lp, v.pos, t);
+                    this.tap(vp, lp, v.pos, t, spline);
                     const x = (i + 1) / n;
                     o[0] = t[0] + (o[0] - t[0]) * x; o[1] = t[1] + (o[1] - t[1]) * x; o[2] = t[2] + (o[2] - t[2]) * x;
                 }

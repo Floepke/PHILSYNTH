@@ -729,7 +729,7 @@ export function createImageView(entry, api) {
             adsr.refresh(v);
             if (['x', 'y', 'length', 'rotation', 'scanType', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation', ...TRI].some((id) => v[id] !== was[id])) { draw(); kick(); }
             else if (fontScale !== FONT_SCALE) draw();
-            else if (['resolution', 'redLeft', 'greenLeft', 'blueLeft', 'redRight', 'greenRight', 'blueRight'].some(id => v[id] !== was[id])) drawWave();
+            else if (['resolution', 'waveInterpolation', 'redLeft', 'greenLeft', 'blueLeft', 'redRight', 'greenRight', 'blueRight'].some(id => v[id] !== was[id])) drawWave();
             fontScale = FONT_SCALE;
         },
     };

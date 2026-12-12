@@ -115,8 +115,7 @@ export function polyPath(xs, ys) {
     };
 }
 
-// Resolution: the number of points read along the scanner per cycle (the waveform is the straight
-// lines between them). Point j sits at progress j / points.
+// Resolution: the number of points read along the scanner per cycle. Point j sits at progress j / points.
 export const RES_MIN = 2;
 export const RES_MAX = 1024;
 export const RES_DEFAULT = 64;

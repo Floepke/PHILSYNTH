@@ -6,7 +6,7 @@
 // Propellor Speed, Width / Height / Rotation of the Oval and Rectangle, the Triangle's corners
 // X1 / Y1 … X3 / Y3) follow them and show for that type (fixed numbers, hidden when another type
 // is chosen). Resolution: how many points along the scanner make the waveform (2..1024, the
-// straight lines between them; few = coarse and jumpy). Then the colour amounts per speaker (Left, then Right), the envelope with its curves, and Gain last.
+// interpolation between them; few = coarse and jumpy). Then the colour amounts per speaker (Left, then Right) and the envelope.
 // Load Image (or drop a picture on the photo): original pixels (up to 8192 px per side) saved with the
 // project (sample pool, src/samples.js). Without a picture of its own (imageId null) the module
 // plays the stock wavetable picture (imagestock.js; built in, not saved). ADSR with stage curves and the ADSR editor as OSC.
@@ -55,7 +55,7 @@ export default {
         { id: 'ovalRotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => sized(v.scanType | 0) },
         // Triangle corners
         ...TRI.map((id, i) => ({ id, label: `${i % 2 ? 'Y' : 'X'}${(i >> 1) + 1}`, min: 0, max: 100, default: TRI_DEFAULT[i], step: 0.01, format: percent, visible: (v) => (v.scanType | 0) === SCAN.TRIANGLE })),
-        // points read along the scanner per cycle (the waveform is the lines between them)
+        // points read along the scanner per cycle
         { id: 'resolution', label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, wheelStep: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
         ...colorParams(),
         { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.01, step: 0.001 },
@@ -64,6 +64,7 @@ export default {
         { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.3, step: 0.001 },
         ...curveParams(),
         { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+        { id: 'waveInterpolation', label: 'Waveform Interpolation', min: 0, max: 1, default: 0, step: 1, options: ['Linear', 'Spline'] },
     ],
     linked: linkDecayRelease,
     defaultState: () => imageState(null),

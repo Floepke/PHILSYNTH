@@ -62,7 +62,7 @@ export const SPECS = {
         'polyphony', 'scanType', 'x', 'y', 'length', 'rotation', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation', 'resolution',
         'redLeft', 'greenLeft', 'blueLeft', 'redRight', 'greenRight', 'blueRight',
         'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain',
-        'triX1', 'triY1', 'triX2', 'triY2', 'triX3', 'triY3',
+        'triX1', 'triY1', 'triX2', 'triY2', 'triX3', 'triY3', 'waveInterpolation',
     ] },
 };
 
