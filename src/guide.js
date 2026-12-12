@@ -114,7 +114,7 @@ export const GUIDE = [
                 title: 'Move and arrange',
                 items: [
                     'Drag a module (or any module of a selection) to move it or the whole selection. Near / past the edge of the patcher the view pans along (also while duplicating, Shift-wiring or drawing a selection rectangle).',
-                    '<b>Snap to Grid</b> (right-click menu, a checkbox): moved and duplicated modules snap with their left edge and top to an invisible 20 px grid (half a module high), the same step sideways. Remembered on this computer.',
+                    '<b>Snap to Grid</b> (right-click menu, a checkbox): moved modules snap by their center to an invisible 20 px grid (half a module high), the same step sideways. When duplicating a selection, the grabbed module snaps and the others keep their offsets. Remembered on this computer.',
                     `${k('Shift')} + move the pointer without clicking pans the canvas, including over modules; ${k('Shift')} + drag on empty canvas or ${k('Middle mouse')} + drag also pans. The mouse wheel zooms around the pointer; macOS two-finger trackpad scrolling pans in both directions. Pinch or ${k(CMD)} + wheel zooms.`,
                 ],
             },

@@ -35,7 +35,7 @@ import { openMapDialog, patchControllersView } from './mapdialog.js';
 import { defaultName, moduleName } from './modname.js';
 import { MAX_NAME, runtimesAt, songLayers } from './patch.js';
 import { showMenu, closeMenu, shortcut } from './seq/menu.js';
-import { snapToGrid } from './grid.js';
+import { snapModuleAxis } from './grid.js';
 import { createNoiseBackground } from './noisebg.js';
 import { renderGuide, guideState } from './guide.js';
 import { createHistory } from './history.js';
@@ -753,8 +753,9 @@ function createBox(entry) {
             if (!last) return;
             const w = clientToWorld(last.clientX, last.clientY);
             for (const { m, x, y } of start) {
-                m.x = snapToGrid(x + w.x - w0.x, snapGrid);
-                m.y = snapToGrid(y + w.y - w0.y, snapGrid);
+                const { width, height } = m.el.getBoundingClientRect();
+                m.x = snapModuleAxis(x + w.x - w0.x, width / cam().z, snapGrid);
+                m.y = snapModuleAxis(y + w.y - w0.y, height / cam().z, snapGrid);
                 m.el.style.left = `${m.x}px`;
                 m.el.style.top = `${m.y}px`;
             }
@@ -799,7 +800,7 @@ function createBox(entry) {
 
 // ---- Alt + drag: duplicate ----
 let suppressAltUp = false;
-// with Snap to Grid the grabbed module (anchor) lands on the grid; the others keep their offsets
+// With Snap to Grid the grabbed module's center lands on the grid; the others keep their offsets.
 function startDuplicate(e, entries, anchor = entries[0]) {
     const patch = current();
     const ghosts = entries.map((m) => {
@@ -817,8 +818,9 @@ function startDuplicate(e, entries, anchor = entries[0]) {
     const place = () => {
         if (!last) return;
         const w = clientToWorld(last.clientX, last.clientY);
-        dx = snapToGrid(anchor.x + w.x - w0.x, snapGrid) - anchor.x;
-        dy = snapToGrid(anchor.y + w.y - w0.y, snapGrid) - anchor.y;
+        const { width, height } = anchor.el.getBoundingClientRect();
+        dx = snapModuleAxis(anchor.x + w.x - w0.x, width / cam().z, snapGrid) - anchor.x;
+        dy = snapModuleAxis(anchor.y + w.y - w0.y, height / cam().z, snapGrid) - anchor.y;
         for (const { m, g } of ghosts) {
             g.style.left = `${m.x + dx}px`;
             g.style.top = `${m.y + dy}px`;
@@ -840,13 +842,27 @@ function startDuplicate(e, entries, anchor = entries[0]) {
         const done = () => ghosts.forEach(({ g }) => g.remove());
         if (ev.type === 'pointercancel' || (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4)) { done(); return; }
         try {
-            const copies = undoHistory
-                ? await undoHistory.group(() => patch.duplicateMany(entries.map((m) => m.id), dx, dy))
-                : await patch.duplicateMany(entries.map((m) => m.id), dx, dy);
-            if (patch === current()) {
+            const duplicate = async () => {
+                const copies = await patch.duplicateMany(entries.map((m) => m.id), dx, dy);
+                if (patch !== current()) return copies;
                 render();
+                if (snapGrid) {
+                    const index = [...entries].sort((a, b) => a.id - b.id).indexOf(anchor);
+                    const copy = copies[index];
+                    const { width, height } = copy.el.getBoundingClientRect();
+                    const cx = snapModuleAxis(copy.x, width / cam().z) - copy.x;
+                    const cy = snapModuleAxis(copy.y, height / cam().z) - copy.y;
+                    for (const m of copies) {
+                        m.x += cx; m.y += cy;
+                        m.el.style.left = `${m.x}px`;
+                        m.el.style.top = `${m.y}px`;
+                    }
+                    drawCables();
+                }
                 selectEntries(copies);
-            }
+                return copies;
+            };
+            const copies = undoHistory ? await undoHistory.group(duplicate) : await duplicate();
             $('status').textContent = copies.length === 1
                 ? `Duplicated ${entries[0].def.type} #${entries[0].id} → #${copies[0].id}`
                 : `Duplicated ${copies.length} modules → ${copies.map((c) => `#${c.id}`).join(' ')}`;
@@ -1196,7 +1212,7 @@ try { snapGrid = localStorage.getItem(SNAP_GRID_KEY) === '1'; } catch { /* stora
 function setSnapGrid(on) {
     snapGrid = on;
     try { localStorage.setItem(SNAP_GRID_KEY, on ? '1' : '0'); } catch { /* storage blocked */ }
-    $('status').textContent = on ? 'Snap to Grid on: moved modules snap to the grid by their left edge.' : 'Snap to Grid off.';
+    $('status').textContent = on ? 'Snap to Grid on: moved modules snap to the grid by their center.' : 'Snap to Grid off.';
 }
 
 // Set Color… (right-click menu): one colour for every selected module, previewed on the one
