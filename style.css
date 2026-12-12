@@ -251,7 +251,8 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
     box-shadow: inset 3px 0 0 var(--mod-color);
 }
 .panel-header h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0; font-size: calc(13px * var(--font-scale)); font-weight: var(--font-weight); letter-spacing: 0.02em; }
-.panel-header span { flex-shrink: 0; white-space: nowrap; color: var(--text-faint); font: var(--font-weight) calc(12px * var(--font-scale)) var(--mono); }
+.panel-header span { flex-shrink: 0; white-space: nowrap; }
+.panel-header span:not(.ctl-num) { color: var(--text-faint); font: var(--font-weight) calc(12px * var(--font-scale)) var(--mono); }
 .panel-editor-title {
     margin: 14px 0 8px;
     overflow: hidden;

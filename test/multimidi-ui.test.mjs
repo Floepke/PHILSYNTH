@@ -55,6 +55,18 @@ app.whenReady().then(async () => {
       window.velocityState = () => engine.root.modules.get(window.velocityId).state;
     })()`);
         await wait();
+        const moduleBadge = await run(`(() => {
+      const badge = document.querySelector('.panel-header .ctl-num');
+      const controller = document.querySelector('#panel .ctl .ctl-num');
+      const style = el => {
+        const s = getComputedStyle(el);
+        return [s.backgroundColor, s.color, s.fontSize, s.borderRadius, s.padding];
+      };
+      return { text: badge?.textContent, title: badge?.getAttribute('data-tip') ?? badge?.title, badge: style(badge), controller: style(controller) };
+    })()`);
+        assert.equal(moduleBadge.text, String(await run('window.velocityId')), 'module number has no hash');
+        assert.equal(moduleBadge.title, `Module ${moduleBadge.text}`);
+        assert.deepEqual(moduleBadge.badge, moduleBadge.controller, 'module number uses the controller number badge style');
         assert.equal(await run(`(() => {
       const panel = document.getElementById('panel');
       const rows = [...panel.querySelectorAll('.ctl')];

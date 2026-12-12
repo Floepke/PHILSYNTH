@@ -1362,7 +1362,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---- controller panel ----
-function panelHeader(title, sub, color) {
+function panelHeader(title, sub, color, moduleNumber = false) {
     const h = document.createElement('div');
     h.className = 'panel-header';
     setColor(h, color);
@@ -1371,6 +1371,10 @@ function panelHeader(title, sub, color) {
     t.title = title;
     const s = document.createElement('span');
     s.textContent = sub;
+    if (moduleNumber) {
+        s.className = 'ctl-num';
+        s.title = `Module ${sub}`;
+    }
     h.append(t, s);
     return h;
 }
@@ -1492,7 +1496,7 @@ function select(s) {
 
     const entry = s.entry;
     panel.dataset.shortcutScope = `panel-${entry.def.type.toLowerCase()}`;
-    const header = panelHeader(entry.def.label, `#${entry.id}`, colorOf(entry));
+    const header = panelHeader(entry.def.label, entry.id, colorOf(entry), true);
     panel.append(header);
     // custom editor of the module's state (e.g. the WAVESHAPER curve), below the controllers
     const editor = entry.def.editor?.(entry, {
