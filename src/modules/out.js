@@ -24,11 +24,11 @@ export default {
     acceptsMidi: false,
     params: [
         // tempo of this patch level; LFO, DELAY and ECHO sync to it
-        { id: 'bpm', label: 'BPM (♩/min)', min: 20, max: 1000, default: 120, step: 0.01, wheelStep: 1, format: (v) => String(+v.toFixed(2)) }, // 1 BPM per wheel click
+        { id: 'bpm', controllerGroup: 9, label: 'BPM (♩/min)', min: 20, max: 1000, default: 120, step: 0.01, wheelStep: 1, format: (v) => String(+v.toFixed(2)) }, // 1 BPM per wheel click
         // per level: shift every note entering this level while it is the current one, see PatchRuntime.pitchOffset
-        { id: 'transpose', dsp: false, label: 'Global Transpose', min: -48, max: 48, default: 0, step: 1, wheelStep: 1, format: (v) => `${v > 0 ? '+' : ''}${v} st` },
-        { id: 'cents', dsp: false, label: 'Global Cents Offset', min: -100, max: 100, default: 0, step: 1, wheelStep: 1, format: (v) => `${v > 0 ? '+' : ''}${v} ct` },
-        { id: 'volume', label: 'Master volume', min: 0, max: 1, default: 0.8, step: 0.01 },
+        { id: 'transpose', controllerGroup: 3, dsp: false, label: 'Global Transpose', min: -48, max: 48, default: 0, step: 1, wheelStep: 1, format: (v) => `${v > 0 ? '+' : ''}${v} st` },
+        { id: 'cents', controllerGroup: 3, dsp: false, label: 'Global Cents Offset', min: -100, max: 100, default: 0, step: 1, wheelStep: 1, format: (v) => `${v > 0 ? '+' : ''}${v} ct` },
+        { id: 'volume', controllerGroup: 6, label: 'Master volume', min: 0, max: 1, default: 0.8, step: 0.01 },
     ],
     defaultState: () => ({ songName: '', creator: '', comment: '' }),
     normalizeState: normalizeComment,

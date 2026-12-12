@@ -252,7 +252,7 @@ export default {
     hasOutput: true,
     modulator: true,
     params: [
-        { id: 'value', label: 'Value', min: 0, max: 100, default: 50, format: pct1 },
+        { id: 'value', controllerGroup: 8, label: 'Value', min: 0, max: 100, default: 50, format: pct1 },
         ...OUT,
     ],
     defaultState: () => ({ routes: [] }),

@@ -48,14 +48,14 @@ export default {
     modulator: true,
     audioThrough: true, // Mode selects whether its output carries audio or controller modulation
     params: [
-        { id: 'wave', label: 'Waveform', min: 0, max: 7, default: 0, step: 1, options: ['Sine', 'Triangle', 'Saw1', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)', 'Saw2'] },
-        { id: 'unit', label: 'Frequency Unit', min: 0, max: UNITS.length - 1, default: 0, step: 1, options: UNITS },
-        { id: 'freq', label: 'Frequency', min: 0.01, max: 50, default: 1, scale: 'log', format: formatFreq, snapValues: freqSnaps },
-        { id: 'phase', label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },
-        { id: 'amp', label: 'Amplitude', min: 0, max: 100, default: 100, step: 0.01, format: pct },
+        { id: 'wave', controllerGroup: 4, label: 'Waveform', min: 0, max: 7, default: 0, step: 1, options: ['Sine', 'Triangle', 'Saw1', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)', 'Saw2'] },
+        { id: 'unit', controllerGroup: 9, label: 'Frequency Unit', min: 0, max: UNITS.length - 1, default: 0, step: 1, options: UNITS },
+        { id: 'freq', controllerGroup: 9, label: 'Frequency', min: 0.01, max: 50, default: 1, scale: 'log', format: formatFreq, snapValues: freqSnaps },
+        { id: 'phase', controllerGroup: 8, label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },
+        { id: 'amp', controllerGroup: 8, label: 'Amplitude', min: 0, max: 100, default: 100, step: 0.01, format: pct },
         ...outParams(),
-        { id: 'enabled', label: 'LFO On/Off', min: 0, max: 1, default: 1, step: 1, options: ['Off', 'On'] },
-        { id: 'mode', label: 'MODE', min: 0, max: 2, default: 0, step: 1,
+        { id: 'enabled', controllerGroup: 0, label: 'LFO On/Off', min: 0, max: 1, default: 1, step: 1, options: ['Off', 'On'] },
+        { id: 'mode', controllerGroup: 0, label: 'MODE', min: 0, max: 2, default: 0, step: 1,
             options: ['Controller Modulation', 'Amp (audio modulation)', 'Panning (audio modulation)'] },
     ],
     view(entry, api) {

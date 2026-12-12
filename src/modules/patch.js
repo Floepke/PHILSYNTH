@@ -96,8 +96,8 @@ export default {
     hasOutput: true,
     params: [
         // default 1: the first module inserted inside (always id 1) gets the input right away
-        { id: 'inputModule', label: 'Input Module', min: 0, max: 1, default: 1, step: 1 },
-        { id: 'instances', label: 'Instances', min: 1, max: MAX_INSTANCES, default: 1, step: 1 },
+        { id: 'inputModule', controllerGroup: 2, label: 'Input Module', min: 0, max: 1, default: 1, step: 1 },
+        { id: 'instances', controllerGroup: 0, label: 'Instances', min: 1, max: MAX_INSTANCES, default: 1, step: 1 },
     ],
     defaultState: () => ({ maps: [] }),
     normalizeState: normalizeMaps,
@@ -346,10 +346,10 @@ export default {
             },
             // slider range follows the highest module id inside; mapped controllers follow
             params: () => [
-                { ...def.params[0], controllerGroup: controllerGroups.inputModule ?? 0, max: Math.max(1, ...patch.modules.keys()) },
+                { ...def.params[0], controllerGroup: controllerGroups.inputModule ?? def.params[0].controllerGroup, max: Math.max(1, ...patch.modules.keys()) },
                 {
                     ...def.params[1],
-                    controllerGroup: controllerGroups.instances ?? 0,
+                    controllerGroup: controllerGroups.instances ?? def.params[1].controllerGroup,
                     get max() { return instanceRestriction() ? 1 : MAX_INSTANCES; },
                     get disabled() { return !!instanceRestriction(); },
                     get disabledReason() { return instanceRestriction(); },

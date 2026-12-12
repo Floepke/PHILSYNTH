@@ -10,10 +10,10 @@ export default {
     hasInput: false,
     hasOutput: true,
     params: [
-        { id: 'strumType', label: 'Strum Type', min: 0, max: 2, default: 0, step: 1,
+        { id: 'strumType', controllerGroup: 0, label: 'Strum Type', min: 0, max: 2, default: 0, step: 1,
             options: ['strum upwards', 'strum downwards', 'strum random order'] },
-        { id: 'duration', label: 'Strum Duration', min: 0, max: 5000, default: 100, step: 1, format: (v) => `${Math.round(v)} ms` },
-        { id: 'humanize', label: 'Timing Humanize', min: 0, max: 1, default: 0, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
+        { id: 'duration', controllerGroup: 9, label: 'Strum Duration', min: 0, max: 5000, default: 100, step: 1, format: (v) => `${Math.round(v)} ms` },
+        { id: 'humanize', controllerGroup: 14, label: 'Timing Humanize', min: 0, max: 1, default: 0, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
     ],
     create(ctx, _def, host, { rand = Math.random } = {}) {
         const ctl = host.dsp.create('none');

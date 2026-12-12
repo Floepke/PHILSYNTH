@@ -167,9 +167,9 @@ export default {
     hasOutput: true,
     viewAboveControllers: true,
     params: [
-        ...BANDS.map((f, i) => ({ id: bandId(i), label: i === 0 ? `Low shelf (${hz(f)})` : i === BANDS.length - 1 ? `High shelf (${hz(f)})` : hz(f), min: -MAX_DB, max: MAX_DB, default: 0, step: 0.1, format: dB })),
-        { id: 'q', label: 'Bandwidth (Q)', min: 0.5, max: 8, default: 2.1, step: 0.01, scale: 'log', format: (v) => v.toFixed(2) },
-        { id: 'level', label: 'Level', min: -24, max: 12, default: 0, step: 0.1, format: dB },
+        ...BANDS.map((f, i) => ({ id: bandId(i), label: i === 0 ? `Low shelf (${hz(f)})` : i === BANDS.length - 1 ? `High shelf (${hz(f)})` : hz(f), controllerGroup: 7, min: -MAX_DB, max: MAX_DB, default: 0, step: 0.1, format: dB })),
+        { id: 'q', controllerGroup: 7, label: 'Bandwidth (Q)', min: 0.5, max: 8, default: 2.1, step: 0.01, scale: 'log', format: (v) => v.toFixed(2) },
+        { id: 'level', controllerGroup: 6, label: 'Level', min: -24, max: 12, default: 0, step: 0.1, format: dB },
     ],
     create(_ctx, _def, host) {
         const node = host.dsp.create('eq');

@@ -23,7 +23,7 @@ export default {
         delayUnitParam(DELAY_NOTE_UNITS),
         delayParam('left', 'Left Delay', 250, timed),
         delayParam('right', 'Right Delay', 250, timed),
-        { id: 'tune', label: 'Loop Tuning', min: 0, max: 1, default: 1, step: 1, options: ['Off', 'On'],
+        { id: 'tune', controllerGroup: 3, label: 'Loop Tuning', min: 0, max: 1, default: 1, step: 1, options: ['Off', 'On'],
             visible: (v) => (v.unit | 0) === NOTE_UNIT },
     ],
     create(ctx, _def, host) {

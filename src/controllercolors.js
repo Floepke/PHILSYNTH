@@ -1,4 +1,8 @@
 // Controller group 0 is the default; module params may set controllerGroup to 0..15.
+// Stock subjects: 0 setup/trigger, 1 envelopes, 2 routing, 3 pitch, 4 waveforms,
+// 5 drive/dynamics, 6 level/polarity, 7 filtering/EQ, 8 modulation/phase/feedback,
+// 9 timing/rate, 10 source position/geometry/room, 11 stereo/channels, 12 velocity,
+// 13 rendering quality, 14 randomness/humanize, 15 mixing.
 export const CONTROLLER_COLORS = Object.freeze([
     { name: 'Slate', color: '#aab4c4' },
     { name: 'Cyan', color: '#40d4e4' },

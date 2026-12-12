@@ -37,8 +37,8 @@ export default {
     hasOutput: true,
     modulator: true,
     params: [
-        { id: 'mode', label: 'Mode', min: 0, max: 2, default: 0, step: 1, options: MODES },
-        { id: 'length', label: 'Envelope Length', min: 0, max: 10000, default: 1000, step: 1, format: ms },
+        { id: 'mode', controllerGroup: 1, label: 'Mode', min: 0, max: 2, default: 0, step: 1, options: MODES },
+        { id: 'length', controllerGroup: 1, label: 'Envelope Length', min: 0, max: 10000, default: 1000, step: 1, format: ms },
         ...outParams(),
     ],
     defaultState: defaultEnvelope,

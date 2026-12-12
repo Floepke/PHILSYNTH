@@ -41,10 +41,10 @@ export default {
     hasInput: false,
     hasOutput: true,
     params: [
-        { id: 'order', label: 'Order', min: 0, max: 3, default: 0, step: 1, options: ORDERS },
-        { id: 'separation', label: 'Note Separation', min: 1, max: 100, default: 32, step: 1, format: (v) => `1/${Math.round(v)}` },
-        { id: 'length', label: 'Note Length', min: 1, max: 100, default: 32, step: 1, format: (v) => `1/${Math.round(v)}` },
-        { id: 'humanize', label: 'Humanize', min: 0, max: 1, default: 0.2, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
+        { id: 'order', controllerGroup: 0, label: 'Order', min: 0, max: 3, default: 0, step: 1, options: ORDERS },
+        { id: 'separation', controllerGroup: 9, label: 'Note Separation', min: 1, max: 100, default: 32, step: 1, format: (v) => `1/${Math.round(v)}` },
+        { id: 'length', controllerGroup: 9, label: 'Note Length', min: 1, max: 100, default: 32, step: 1, format: (v) => `1/${Math.round(v)}` },
+        { id: 'humanize', controllerGroup: 14, label: 'Humanize', min: 0, max: 1, default: 0.2, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
     ],
     create(ctx, _def, host, { rand = Math.random } = {}) {
         const ctl = host.dsp.create('none');

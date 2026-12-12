@@ -17,7 +17,7 @@ export default {
     hasOutput: true,
     modulator: true,
     params: [
-        { id: 'rate', label: 'Audio Rate (Hz)', min: 0.01, max: RATE_MAX, default: RATE_MAX, scale: 'log', format: rateLabel },
+        { id: 'rate', controllerGroup: 13, label: 'Audio Rate (Hz)', min: 0.01, max: RATE_MAX, default: RATE_MAX, scale: 'log', format: rateLabel },
         ...outParams(2),
     ],
     create(_ctx, def, host) {

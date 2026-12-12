@@ -20,7 +20,7 @@ export default {
     hasOutput: true,
     modulator: true,
     params: [
-        { id: 'noteOffAction', label: 'Noteoff Action', min: 0, max: 2, default: 0, step: 1, options: ['Do Nothing', 'Control Down', 'Control Up'] },
+        { id: 'noteOffAction', controllerGroup: 0, label: 'Noteoff Action', min: 0, max: 2, default: 0, step: 1, options: ['Do Nothing', 'Control Down', 'Control Up'] },
         ...outParams(2),
     ],
     create(_ctx, def, host) {

@@ -1,4 +1,4 @@
-export const SPECTRA_SAMPLE_SECONDS = 15;
+export const SPECTRA_SAMPLE_SECONDS = 16;
 export const SPECTRA_PARTIALS = 128;
 export const SPECTRA_RENDER_RATE = 96000;
 export const SPECTRA_CYCLE_FADE_SECONDS = 4;

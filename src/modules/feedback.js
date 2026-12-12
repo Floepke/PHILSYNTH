@@ -13,7 +13,7 @@ export default {
     hasOutput: true,
     feedback: true, // counts toward the FEEDBACK modules a sound loop needs
     params: [
-        { id: 'feedback', label: 'Feedback', min: 0, max: 1, default: 0, step: 0.001, format: (v) => `${v.toFixed(3)} ×` },
+        { id: 'feedback', controllerGroup: 8, label: 'Feedback', min: 0, max: 1, default: 0, step: 0.001, format: (v) => `${v.toFixed(3)} ×` },
     ],
     create(_ctx, _def, host) {
         const node = host.dsp.create('feedback');

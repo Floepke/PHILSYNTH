@@ -38,8 +38,8 @@ export function formatDelay(value, values) {
 }
 
 export const delayParam = (id, label, value = 250, extra = {}) => ({
-    id, label, min: 0, max: 10000, default: value, format: formatDelay, ...extra,
+    id, label, controllerGroup: 9, min: 0, max: 10000, default: value, format: formatDelay, ...extra,
 });
 export const delayUnitParam = (options = DELAY_UNITS) => ({
-    id: 'unit', label: 'Delay Unit', min: 0, max: options.length - 1, default: 0, step: 1, options,
+    id: 'unit', label: 'Delay Unit', controllerGroup: 9, min: 0, max: options.length - 1, default: 0, step: 1, options,
 });

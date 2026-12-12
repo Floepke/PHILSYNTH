@@ -23,12 +23,12 @@ const amountText = (v) => (Math.abs(v) < 0.005 ? 'Off' : `${v > 0 ? '+' : '−'}
 // how much of each colour each speaker plays (+ as it is, − inverted); default red left, green
 // on both, blue right
 const colorParams = () => [
-    { id: 'redLeft', label: 'Red ± Left', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
-    { id: 'greenLeft', label: 'Green ± Left', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
-    { id: 'blueLeft', label: 'Blue ± Left', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
-    { id: 'redRight', label: 'Red ± Right', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
-    { id: 'greenRight', label: 'Green ± Right', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
-    { id: 'blueRight', label: 'Blue ± Right', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
+    { id: 'redLeft', controllerGroup: 15, label: 'Red ± Left', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
+    { id: 'greenLeft', controllerGroup: 15, label: 'Green ± Left', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
+    { id: 'blueLeft', controllerGroup: 15, label: 'Blue ± Left', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
+    { id: 'redRight', controllerGroup: 15, label: 'Red ± Right', min: -100, max: 100, default: 0, step: 0.01, format: amountText },
+    { id: 'greenRight', controllerGroup: 15, label: 'Green ± Right', min: -100, max: 100, default: 50, step: 0.01, format: amountText },
+    { id: 'blueRight', controllerGroup: 15, label: 'Blue ± Right', min: -100, max: 100, default: 100, step: 0.01, format: amountText },
 ];
 
 export const imageState = (s) => ({ imageId: typeof s?.imageId === 'string' ? s.imageId : null, name: String(s?.name ?? '') });
@@ -41,30 +41,30 @@ export default {
     hasInput: false,
     hasOutput: true,
     params: [
-        { id: 'polyphony', label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
-        { id: 'scanType', label: 'Scanner Type', min: 0, max: SCAN_TYPES.length - 1, default: 0, step: 1, options: SCAN_TYPES },
-        { id: 'x', label: 'X', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
-        { id: 'y', label: 'Y', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
-        { id: 'length', label: 'Length', min: 0, max: 100, default: 100, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) <= SCAN.PROPELLOR },
+        { id: 'polyphony', controllerGroup: 0, label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
+        { id: 'scanType', controllerGroup: 10, label: 'Scanner Type', min: 0, max: SCAN_TYPES.length - 1, default: 0, step: 1, options: SCAN_TYPES },
+        { id: 'x', controllerGroup: 10, label: 'X', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
+        { id: 'y', controllerGroup: 10, label: 'Y', min: 0, max: 100, default: 50, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) !== SCAN.TRIANGLE },
+        { id: 'length', controllerGroup: 10, label: 'Length', min: 0, max: 100, default: 100, step: 0.01, format: percent, visible: (v) => (v.scanType | 0) <= SCAN.PROPELLOR },
         // per scanner type (below the shared ones)
-        { id: 'rotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => (v.scanType | 0) === SCAN.LINE },
-        { id: 'speed', label: 'Propellor Speed', min: -20, max: 20, default: 0.5, step: 0.01, format: (v) => `${v > 0 ? '+' : ''}${+v.toFixed(2)} turns/s`, visible: (v) => (v.scanType | 0) === SCAN.PROPELLOR },
+        { id: 'rotation', controllerGroup: 10, label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => (v.scanType | 0) === SCAN.LINE },
+        { id: 'speed', controllerGroup: 10, label: 'Propellor Speed', min: -20, max: 20, default: 0.5, step: 0.01, format: (v) => `${v > 0 ? '+' : ''}${+v.toFixed(2)} turns/s`, visible: (v) => (v.scanType | 0) === SCAN.PROPELLOR },
         // Oval and Rectangle
-        { id: 'ovalWidth', label: 'Width', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
-        { id: 'ovalHeight', label: 'Height', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
-        { id: 'ovalRotation', label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => sized(v.scanType | 0) },
+        { id: 'ovalWidth', controllerGroup: 10, label: 'Width', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
+        { id: 'ovalHeight', controllerGroup: 10, label: 'Height', min: 0, max: 100, default: 60, step: 0.01, format: percent, visible: (v) => sized(v.scanType | 0) },
+        { id: 'ovalRotation', controllerGroup: 10, label: 'Rotation', min: -180, max: 180, default: 0, step: 0.1, format: (v) => `${+v.toFixed(1)}°`, visible: (v) => sized(v.scanType | 0) },
         // Triangle corners
-        ...TRI.map((id, i) => ({ id, label: `${i % 2 ? 'Y' : 'X'}${(i >> 1) + 1}`, min: 0, max: 100, default: TRI_DEFAULT[i], step: 0.01, format: percent, visible: (v) => (v.scanType | 0) === SCAN.TRIANGLE })),
+        ...TRI.map((id, i) => ({ id, label: `${i % 2 ? 'Y' : 'X'}${(i >> 1) + 1}`, controllerGroup: 10, min: 0, max: 100, default: TRI_DEFAULT[i], step: 0.01, format: percent, visible: (v) => (v.scanType | 0) === SCAN.TRIANGLE })),
         // points read along the scanner per cycle
-        { id: 'resolution', label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, wheelStep: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
+        { id: 'resolution', controllerGroup: 13, label: 'Resolution', min: RES_MIN, max: RES_MAX, default: RES_DEFAULT, step: 1, wheelStep: 1, scale: 'log', normalize: resPoints, format: (v) => `${resPoints(v)} points` },
         ...colorParams(),
         { id: 'attack', label: 'Attack (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.01, step: 0.001 },
         { id: 'decay', label: 'Decay (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.2, step: 0.001 },
         { id: 'sustain', label: 'Sustain', controllerGroup: 1, min: 0, max: 1, default: 1, step: 0.01 },
         { id: 'release', label: 'Release (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.3, step: 0.001 },
         ...curveParams(),
-        { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
-        { id: 'waveInterpolation', label: 'Waveform Interpolation', min: 0, max: 1, default: 0, step: 1, options: ['Linear', 'Spline'] },
+        { id: 'gain', controllerGroup: 6, label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+        { id: 'waveInterpolation', controllerGroup: 13, label: 'Waveform Interpolation', min: 0, max: 1, default: 0, step: 1, options: ['Linear', 'Spline'] },
     ],
     linked: linkDecayRelease,
     defaultState: () => imageState(null),
