@@ -1,23 +1,26 @@
 // Panel controller: a tall rectangle whose fill shows the value.
-//   drag sideways     move the value (relative, a click does not jump; Shift while dragging = fine,
+//   drag sideways     move the value (relative, a click does not jump; right-drag or Shift = fine,
 //                     Alt/Option = extra fine)
 //   ◀ / ▶ buttons     move one fine step (0.01 % for a 0..100 range); hold to repeat
 // Controllers with p.snapValues(values) (fixed values depending on the other controllers, e.g. a
 // synced LFO Frequency) snap drags and button clicks to them and show a tick at each.
-//   double-click      reset to the default
+//   right-click / double-click      reset to the default
 // Bipolar ranges (min < 0 < max) fill from the zero point. Option lists show a tick per entry.
 // The element never takes keyboard focus, so keyboard shortcuts keep working.
 import { toNorm, fromNorm, nudge, snapNearest, snapStep } from './params.js';
+import { controllerColor } from './controllercolors.js';
 
-const FINE_DRAG = 0.1; // Shift-drag speed relative to normal
+const FINE_DRAG = 0.1; // right-drag / Shift-drag speed relative to normal
 const EXTRA_FINE_DRAG = 0.01; // Alt/Option-drag
+const RIGHT_DRAG_THRESHOLD = 3;
 const REPEAT_DELAY = 350;
 const REPEAT_INTERVAL = 50;
-export const ctlTitle = (p) => `${p.label} — drag sideways (Shift: fine, Alt/Option: extra fine), use or hold ◀ / ▶ to step, double-click: reset`;
+export const ctlTitle = (p) => `${p.label} — drag sideways (right-drag or Shift + left-drag: fine, Alt/Option: extra fine), use or hold ◀ / ▶ to step, right-click or double-click: reset`;
 
 export function createController(p, { index, value, onInput, format, onBegin, onEnd, values }) {
     const el = document.createElement('div');
     el.className = 'ctl';
+    el.style.setProperty('--controller-color', controllerColor(p.controllerGroup));
     el.setAttribute('role', 'slider');
     el.setAttribute('aria-label', p.label);
     el.setAttribute('aria-valuemin', p.min);
@@ -161,34 +164,45 @@ export function createController(p, { index, value, onInput, format, onBegin, on
     };
     show(value);
 
-    // ---- pointer: relative drag (no jump on click); Shift = fine, Alt/Option = extra fine ----
+    // ---- pointer: relative drag (no jump on click); right / Shift = fine, Alt/Option = extra fine ----
     // Dragging across the controller's width covers the whole range.
     let drag = null;
     el.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || p.disabled) return;
+        if ((e.button !== 0 && e.button !== 2) || p.disabled || drag) return;
         e.preventDefault(); // no text selection, no focus
         el.setPointerCapture(e.pointerId);
         el.classList.add('active');
-        drag = { x: e.clientX, norm: toNorm(p, v), id: e.pointerId };
+        drag = { x: e.clientX, startX: e.clientX, startY: e.clientY, norm: toNorm(p, v), id: e.pointerId, right: e.button === 2, moved: false };
         onBegin?.();
         // a release anywhere (the capture may already be gone) or leaving the window ends the drag
         window.addEventListener('pointerup', end, true);
         window.addEventListener('blur', end);
     });
-    el.addEventListener('pointermove', (e) => {
-        if (!drag) return;
-        // the release can get lost (e.g. outside the window): no button held = the drag is over
-        if (e.pointerType === 'mouse' && !(e.buttons & 1)) { end(); return; }
+    const move = (e) => {
+        if (drag.right && !drag.moved) {
+            if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < RIGHT_DRAG_THRESHOLD) return;
+            drag.moved = true;
+        }
         const width = el.getBoundingClientRect().width || 1;
-        drag.norm = Math.min(1, Math.max(0, drag.norm + ((e.clientX - drag.x) / width) * (e.altKey ? EXTRA_FINE_DRAG : e.shiftKey ? FINE_DRAG : 1)));
+        drag.norm = Math.min(1, Math.max(0, drag.norm + ((e.clientX - drag.x) / width) * (e.altKey ? EXTRA_FINE_DRAG : drag.right || e.shiftKey ? FINE_DRAG : 1)));
         drag.x = e.clientX;
         const nv = fromNorm(p, drag.norm);
         set(snaps ? snapNearest(p, snaps, nv) : nv);
+    };
+    el.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        // the release can get lost (e.g. outside the window): no button held = the drag is over
+        if (e.pointerType === 'mouse' && !(e.buttons & (drag.right ? 2 : 1))) { end(); return; }
+        move(e);
     });
-    function end() {
-        if (!drag) return;
+    function end(e) {
+        if (!drag || (e?.pointerId !== undefined && e.pointerId !== drag.id)) return;
         window.removeEventListener('pointerup', end, true);
         window.removeEventListener('blur', end);
+        if (drag.right && e?.type === 'pointerup') {
+            move(e);
+            if (!drag.moved) set(p.default ?? p.min);
+        }
         const { id } = drag;
         drag = null;
         if (el.hasPointerCapture?.(id)) el.releasePointerCapture(id);
@@ -198,6 +212,7 @@ export function createController(p, { index, value, onInput, format, onBegin, on
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
     el.addEventListener('lostpointercapture', end);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('dblclick', () => set(p.default ?? p.min));
 
     return { el, show }; // show(v): a driven value (LFO, automation, …) moved the controller

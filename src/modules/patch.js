@@ -22,7 +22,8 @@
 // STRUM) go out over this module's cables to MIDI modules, and modulators cabled into the inner
 // Output (LFO, ADSR, ENVELOPE, ...) drive controller Out Controller of the modules this module is
 // cabled to. A Patch can so be a custom MIDI or modulation module built from stock modules.
-import { paramsOf } from '../params.js';
+import { paramsOf, controllerAt, controllerNumber } from '../params.js';
+import { validControllerGroup } from '../controllercolors.js';
 
 const RELEASE_KEEP_MS = 10000;
 const MAX_INSTANCES = 16;
@@ -30,20 +31,38 @@ const MAP_KEY = /^map\d+$/;
 export const FIRST_MAPPED_CONTROLLER = 11;
 export const INSTANCE_LIMIT_MESSAGE = 'Only one multiple-instance PATCH is allowed along each nesting path.\n\nEach instance copies the entire patch, including all nested modules. Nesting 16 instances inside 16 instances creates 256 copies of the inner patch. This multiplies memory use and can greatly increase DSP processing, slowing the app or causing audio dropouts.\n\nKeep Instances at 1 on either the containing PATCH or the nested PATCH. Single-instance folders can nest freely.';
 
-// state: { maps: [{ key: 'map1', module: inner module id, param: inner controller id, label }] }
+// state: { maps: [{ key, module, param, label, controllerGroup? }], controllerGroups?: { inputModule?, instances? } }
+// `param` is a stable ID in memory and a displayed controller number when saved, if resolvable.
 export function normalizeMaps(state) {
     const seen = new Set();
     const maps = [];
     for (const m of Array.isArray(state?.maps) ? state.maps : []) {
         const key = String(m?.key ?? '');
         const module = Number(m?.module);
-        const param = typeof m?.param === 'string' ? m.param : '';
-        if (!MAP_KEY.test(key) || seen.has(key) || !Number.isInteger(module) || module < 0 || !param) continue;
+        const param = m?.param;
+        const validParam = (typeof param === 'string' && param.length > 0) || (Number.isSafeInteger(param) && param >= 0);
+        if (!MAP_KEY.test(key) || seen.has(key) || !Number.isInteger(module) || module < 0 || !validParam) continue;
         if (maps.some((x) => x.module === module && x.param === param)) continue;
         seen.add(key);
-        maps.push({ key, module, param, label: typeof m.label === 'string' ? m.label.slice(0, 40) : '' });
+        maps.push({
+            key, module, param, label: typeof m.label === 'string' ? m.label.slice(0, 40) : '',
+            ...(validControllerGroup(m.controllerGroup) ? { controllerGroup: m.controllerGroup } : {}),
+        });
     }
-    return { maps };
+    const controllerGroups = {};
+    for (const id of ['inputModule', 'instances']) {
+        if (validControllerGroup(state?.controllerGroups?.[id])) controllerGroups[id] = state.controllerGroups[id];
+    }
+    return Object.keys(controllerGroups).length ? { maps, controllerGroups } : { maps };
+}
+
+// Runtime references use stable IDs; files may contain displayed controller numbers.
+export function mappedController(patch, map) {
+    const t = patch.modules.get(map.module);
+    if (!t) return null;
+    const params = paramsOf(t);
+    const p = typeof map.param === 'number' ? controllerAt(params, map.param) : params.find((q) => q.id === map.param);
+    return p ? { t, p } : null;
 }
 
 // unused key for a new mapping (keys stay put when others are removed or reordered)
@@ -62,9 +81,10 @@ function applyValues(rt, data) {
         const e = rt.modules.get(m.id);
         if (!e) continue;
         for (const [k, v] of Object.entries(m.values)) if (e.values[k] !== v) rt.setParam(m.id, k, v);
-        if (m.state && JSON.stringify(m.state) !== JSON.stringify(e.state)) rt.setState(m.id, m.state);
+        if (m.state && JSON.stringify(m.state) !== JSON.stringify(e.inst.serializeState?.() ?? e.state)) rt.setState(m.id, m.state);
         if (m.patch && e.inst.patch) applyValues(e.inst.patch, m.patch);
     }
+    for (const e of rt.modules.values()) e.inst.resolveMaps?.();
 }
 
 export default {
@@ -118,6 +138,7 @@ export default {
         let target = 0;
         let instances = 1;
         let maps = []; // state.maps
+        let controllerGroups = {};
         let entry = null; // this module in its parent patch (attach)
         let owner = null; // the parent patch runtime
 
@@ -240,18 +261,14 @@ export default {
 
         // ---- mapped controllers ----
         const mapOf = (key) => maps.find((m) => m.key === key);
-        const innerParam = (m) => {
-            const t = patch.modules.get(m.module);
-            const p = t && paramsOf(t).find((q) => q.id === m.param);
-            return p ? { t, p } : null;
-        };
+        const innerParam = (m) => mappedController(patch, m);
         // entry.values[key] always shows the inner controller's (saved) value
         const mirror = () => {
             if (!entry) return;
             for (const k of Object.keys(entry.values)) if (MAP_KEY.test(k) && !mapOf(k)) delete entry.values[k];
             for (const m of maps) {
-                const t = patch.modules.get(m.module);
-                if (t && m.param in t.values) entry.values[m.key] = t.values[m.param];
+                const r = innerParam(m);
+                if (r && r.p.id in r.t.values) entry.values[m.key] = r.t.values[r.p.id];
                 else delete entry.values[m.key];
             }
         };
@@ -262,6 +279,7 @@ export default {
             return {
                 id: m.key,
                 label: m.label || p.label,
+                controllerGroup: m.controllerGroup ?? 0,
                 min: p.min,
                 get max() { return p.max; },
                 get disabled() { return p.disabled; },
@@ -276,15 +294,15 @@ export default {
                 ...(p.snapValues ? { snapValues: () => p.snapValues(t.values) } : {}),
                 format: (v) => (p.format ? p.format(v, t.values) : p.options ? p.options[v] : String(+(+v).toFixed(3))),
                 map: m,
-                routes: () => runtimes().flatMap((rt) => rt.routesTo(m.module, m.param)),
+                routes: () => runtimes().flatMap((rt) => rt.routesTo(m.module, p.id)),
             };
         };
         // a modulator in our parent patch drives a mapped controller (it is applied on the inner kernels)
-        patch.drivenFromOutside = (tid, pid) => maps.some((m) => m.module === tid && m.param === pid && owner?.isDriven(entry.id, m.key, true));
+        patch.drivenFromOutside = (tid, pid) => maps.some((m) => m.module === tid && innerParam(m)?.p.id === pid && owner?.isDriven(entry.id, m.key, true));
         // a driven inner controller moved: ours follows (and so on up), without an undo step
         patch.forward = (tid, pid, v) => {
             for (const m of maps) {
-                if (m.module !== tid || m.param !== pid || !entry || entry.values[m.key] === v) continue;
+                if (m.module !== tid || innerParam(m)?.p.id !== pid || !entry || entry.values[m.key] === v) continue;
                 entry.values[m.key] = v;
                 owner?.engine.onDrive?.(entry, m.key, v);
                 owner?.forward?.(entry.id, m.key, v);
@@ -319,7 +337,8 @@ export default {
             validateParam(id, v) {
                 const m = mapOf(id);
                 if (m) {
-                    patch.modules.get(m.module)?.inst.validateParam?.(m.param, v);
+                    const r = innerParam(m);
+                    r?.t.inst.validateParam?.(r.p.id, v);
                 } else if (id === 'instances' && v > 1) {
                     const reason = instanceRestriction();
                     if (reason) throw new Error(`PATCH Instances: ${reason}.\n\n${INSTANCE_LIMIT_MESSAGE}`);
@@ -327,9 +346,10 @@ export default {
             },
             // slider range follows the highest module id inside; mapped controllers follow
             params: () => [
-                { ...def.params[0], max: Math.max(1, ...patch.modules.keys()) },
+                { ...def.params[0], controllerGroup: controllerGroups.inputModule ?? 0, max: Math.max(1, ...patch.modules.keys()) },
                 {
                     ...def.params[1],
+                    controllerGroup: controllerGroups.instances ?? 0,
                     get max() { return instanceRestriction() ? 1 : MAX_INSTANCES; },
                     get disabled() { return !!instanceRestriction(); },
                     get disabledReason() { return instanceRestriction(); },
@@ -346,13 +366,38 @@ export default {
             },
             mirror,
             setState(st) {
-                maps = normalizeMaps(st).maps;
+                const normalized = normalizeMaps(st);
+                maps = normalized.maps;
+                controllerGroups = normalized.controllerGroups ?? {};
                 mirror();
+            },
+            resolveMaps() {
+                if (!entry || !maps.some((m) => typeof m.param === 'number')) return;
+                const resolved = maps.map((m) => {
+                    if (typeof m.param !== 'number') return m;
+                    const r = innerParam(m);
+                    return r ? { ...m, param: r.p.id } : m;
+                });
+                entry.state = normalizeMaps({ ...entry.state, maps: resolved });
+                inst.setState(entry.state);
+            },
+            serializeState() {
+                return {
+                    ...entry.state,
+                    maps: maps.map((m) => {
+                        const r = innerParam(m);
+                        if (!r) return m;
+                        const params = paramsOf(r.t);
+                        const index = params.findIndex((p) => p.id === r.p.id);
+                        return index < 0 ? m : { ...m, param: controllerNumber(params[index], index) };
+                    }),
+                };
             },
             setParam(id, v) {
                 const m = mapOf(id);
                 if (m) {
-                    if (innerParam(m) && patch.modules.get(m.module).values[m.param] !== v) patch.setParam(m.module, m.param, v);
+                    const r = innerParam(m);
+                    if (r && r.t.values[r.p.id] !== v) patch.setParam(m.module, r.p.id, v);
                     return;
                 }
                 if (MAP_KEY.test(id)) return; // a mapping that was just removed
@@ -363,7 +408,10 @@ export default {
             driveParam(id, v) {
                 const m = mapOf(id);
                 if (!m) return MAP_KEY.test(id);
-                runtimes().forEach((rt) => rt.driveId(m.module, m.param, v));
+                runtimes().forEach((rt) => {
+                    const r = mappedController(rt, m);
+                    if (r) rt.driveId(m.module, r.p.id, v);
+                });
                 return true;
             },
             onModulated: (id, v) => apply(id, v),

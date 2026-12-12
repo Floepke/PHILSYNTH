@@ -9,6 +9,7 @@
 //                 quality (Interpolation, Oversample), and the output block last: Mix/Dry/Wet,
 //                 then Level/Gain; modulators end with Out Controller, Out Min, Out Max.
 //                 options: [names]       stepped slider showing a name per value
+//                 controllerGroup: 0..15  controller colour group (default 0)
 //                 scale: 'log'           exponential slider (e.g. Hz); needs min > 0
 //                 format: (v, values) => string  custom value display (values = all controllers)
 //                 visible: (values) => bool  hide the slider depending on other params
@@ -62,10 +63,10 @@ export default {
         // shapes every waveform (see oscshape.js shape()); half sine uses duty as its bow length;
         // the noise colours are unpitched and have no duty cycle
         { id: 'duty', label: 'Duty Cycle', min: 0, max: 100, default: 50, step: 0.01, format: (v) => `${pctNum(v)} %`, visible: (v) => !isNoise(v.wave) },
-        { id: 'attack', label: 'Attack (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
-        { id: 'decay', label: 'Decay (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
-        { id: 'sustain', label: 'Sustain', min: 0, max: 1, default: 1, step: 0.01 },
-        { id: 'release', label: 'Release (s)', min: 0.001, max: 10, default: 0.001, step: 0.001 },
+        { id: 'attack', label: 'Attack (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.001, step: 0.001 },
+        { id: 'decay', label: 'Decay (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.001, step: 0.001 },
+        { id: 'sustain', label: 'Sustain', controllerGroup: 1, min: 0, max: 1, default: 1, step: 0.01 },
+        { id: 'release', label: 'Release (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.001, step: 0.001 },
         // envelope stage shapes (adsrcurve.js): 0 = linear, +100 = analog RC, negative = mirrored
         ...curveParams(100),
         { id: 'gain', label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },

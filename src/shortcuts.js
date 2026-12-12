@@ -212,6 +212,7 @@ export function initShortcuts({ preferences, root = document, win = window, clos
     }
     const context = (e) => {
         if (e.type === 'pointerdown' && e.button !== 2) return;
+        if (e.target.closest?.('.ctl')) return;
         const button = controlAt(e.target);
         if (!button || button.closest('#shortcut-dialog')) return;
         let action;

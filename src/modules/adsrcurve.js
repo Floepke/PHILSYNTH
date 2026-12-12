@@ -31,7 +31,7 @@ export function curveInv(y, k) {
 // The Attack/Decay/Release Curve controllers (OSC, ADSR, IMAGESAMPLER); `def` = their default (OSC: +100 analog)
 export const formatCurve = (v) => (v === 0 ? 'Linear' : `${v > 0 ? '+' : ''}${pctNum(v)} %${Math.abs(v) === 100 ? (v > 0 ? ' (analog)' : ' (inverse)') : ''}`);
 export const curveParams = (def = 0) => [
-    { id: 'atkCurve', label: 'Attack Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
-    { id: 'decCurve', label: 'Decay Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
-    { id: 'relCurve', label: 'Release Curve', min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
+    { id: 'atkCurve', label: 'Attack Curve', controllerGroup: 1, min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
+    { id: 'decCurve', label: 'Decay Curve', controllerGroup: 1, min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
+    { id: 'relCurve', label: 'Release Curve', controllerGroup: 1, min: -100, max: 100, default: def, step: 0.01, format: formatCurve },
 ];

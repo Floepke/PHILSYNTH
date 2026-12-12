@@ -124,6 +124,13 @@ Module definitions under [`src/modules/`](src/modules/) declare `params` and
 their defaults. Patch creation initializes each value from the saved ID or the
 parameter default. Non-controller data uses a module's `defaultState` and
 `normalizeState`, and is saved as `state`. Nested patches serialize recursively.
+PATCH `state.maps` entries use the inner module ID in `module` and its displayed
+controller number in `param`. Legacy string controller IDs are accepted and
+saved as numbers when the target exists. A missing legacy target keeps its
+string ID so the mapping is not lost. Entries may include `controllerGroup`
+(an integer from 0 to 15) for the mapped controller's color. `state.controllerGroups` optionally
+stores groups for the native `inputModule` and `instances` controllers.
+Older entries without these fields use group 0.
 FORMANT stores its five vowel marker coordinates in
 `state.points: [[x, y], ...]`, in A/E/I/O/U order, normalized to the unit disk.
 Its playback X/Y and sound controls remain in `values`; the editor mode and

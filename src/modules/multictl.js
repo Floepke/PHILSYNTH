@@ -110,8 +110,8 @@ function rangeParams(entry, targets) {
             const name = `#${r.to} ${p?.label ?? r.param}`;
             const [lo, hi] = rangeIds(r.key);
             out.push(
-                { id: lo, label: `${name} Min`, short: 'Min', min: 0, max: 100, default: 0, format: pct1, panel: false, route: r },
-                { id: hi, label: `${name} Max`, short: 'Max', min: 0, max: 100, default: 100, format: pct1, panel: false, route: r },
+                { id: lo, label: `${name} Min`, short: 'Min', controllerGroup: 2, min: 0, max: 100, default: 0, format: pct1, panel: false, route: r },
+                { id: hi, label: `${name} Max`, short: 'Max', controllerGroup: 2, min: 0, max: 100, default: 100, format: pct1, panel: false, route: r },
             );
         }
     } finally {
@@ -225,8 +225,7 @@ function routesView(entry, api) {
                         onInput: (v) => api.setParam(id, v),
                     });
                     ctl.el.classList.add('mc-mini');
-                    ctl.el.title = `${p.label} (controller ${index}) — this route's part of its controller's range; drag sideways or use ◀ / ▶ (Shift/Alt: fine drag), double-click: reset`;
-                    if (colorOf(t)) ctl.el.style.setProperty('--mod-color', colorOf(t));
+                    ctl.el.title = `${p.label} (controller ${index}) — this route's part of its controller's range; drag sideways or use ◀ / ▶ (right-drag/Shift: fine, Alt: extra fine), right-click or double-click: reset`;
                     minis.push({ id, show: ctl.show });
                     row.append(ctl.el);
                 }

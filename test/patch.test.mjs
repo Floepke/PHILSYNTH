@@ -6,6 +6,8 @@ import { patchControllersView } from '../src/mapdialog.js';
 import { createPatchMonitor } from '../src/patchmonitor.js';
 import { paramsOf, controllerAt, controllerNumber, fromNorm, toNorm } from '../src/params.js';
 
+const mod = (j, id) => j.modules.find((m) => m.id === id);
+
 {
     const previousDocument = globalThis.document;
     globalThis.document = {
@@ -171,7 +173,6 @@ const engine = {
     const gain = paramsOf(osc).findIndex((p) => p.id === 'gain');
     const song = { clips: [{ kind: 'auto', target: osc.id, controller: controllerNumber(paramsOf(osc)[gain], gain) }] };
     const { json } = r.editsJSON(song);
-    const mod = (j, id) => j.modules.find((m) => m.id === id);
     const innerJSON = mod(json, folder.id).patch;
     assert.equal('duty' in mod(innerJSON, iosc.id).values, false, 'LFO-driven controller left out');
     assert.equal('wave' in mod(innerJSON, iosc.id).values, true, 'other controllers kept');
@@ -1815,6 +1816,7 @@ const set = (e, x) => { hold(e, x); render(1); };
         assert.equal(r.automate(1, pm.id, n, 0), false, 'reserved slots do not drive mappings');
     }
     assert.equal(mp.label, 'Cutoff', 'named after the inner controller');
+    assert.equal(mp.controllerGroup, 0, 'old mappings default to group 0');
     assert.deepEqual([mp.min, mp.max, mp.scale, mp.default], [20, 20000, 'log', 1000], 'same range as inside');
     assert.equal(mp.format(1000), cutoff.format(1000));
     assert.equal(pm.values.map1, 1000, 'shows the inner value');
@@ -1824,20 +1826,36 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.equal(kf().p.cutoff, 500);
     ip.setParam(flt.id, 'cutoff', 800);
     assert.equal(pm.values.map1, 800, 'editing inside shows outside');
-    r.setState(pm.id, { maps: [{ key: 'map1', module: flt.id, param: 'cutoff', label: 'Brightness' }] });
+    r.setState(pm.id, { maps: [{ key: 'map1', module: flt.id, param: 'cutoff', label: 'Brightness', controllerGroup: 15 }], controllerGroups: { inputModule: 4, instances: 2 } });
     assert.equal(paramsOf(pm)[2].label, 'Brightness', 'custom name');
+    assert.deepEqual(paramsOf(pm).map((p) => p.controllerGroup), [4, 2, 15], 'native and mapped groups are independent');
 
     // saved with the project
     const json = JSON.parse(JSON.stringify(r.toJSON()));
+    assert.equal(mod(json, pm.id).state.maps[0].param, controllerNumber(cutoff, paramsOf(flt).indexOf(cutoff)),
+        'saved mapping uses the displayed controller number');
     const r2 = await PatchRuntime.create(engine, dsp.destination);
     await r2.load(json);
     const pm2 = r2.modules.get(pm.id);
     assert.deepEqual(pm2.state.maps, pm.state.maps);
     assert.equal(paramsOf(pm2)[2].label, 'Brightness');
+    assert.deepEqual(paramsOf(pm2).map((p) => p.controllerGroup), [4, 2, 15], 'groups survive project save and reload');
     assert.deepEqual(paramsOf(pm2).map(controllerNumber), [0, 1, 11], 'old project data gets the new numbers without migration');
     assert.equal(r2.automate(1, pm2.id, 2, 0), false, 'old mapped-controller numbers are not migrated');
     assert.equal(pm2.values.map1, 800, 'loaded value mirrored');
     r2.destroy();
+
+    const legacy = structuredClone(json);
+    mod(legacy, pm.id).state.maps[0].param = 'cutoff';
+    const r3 = await PatchRuntime.create(engine, dsp.destination);
+    await r3.load(legacy);
+    const legacyPatch = r3.modules.get(pm.id);
+    assert.equal(paramsOf(legacyPatch)[2].label, 'Brightness', 'legacy string mapping loads');
+    r3.setParam(pm.id, 'map1', 400);
+    assert.equal(legacyPatch.inst.patch.modules.get(flt.id).values.cutoff, 400, 'legacy mapping still drives its target');
+    assert.equal(mod(r3.toJSON(), pm.id).state.maps[0].param, controllerNumber(cutoff, paramsOf(flt).indexOf(cutoff)),
+        'legacy mappings are saved as numbers');
+    r3.destroy();
 
     // an LFO outside on the mapped controller drives the inner controller for real, shown on both
     const shown = [];
@@ -1933,9 +1951,91 @@ const set = (e, x) => { hold(e, x); render(1); };
         { key: 'map5', module: 1, param: '' },
     ] }).maps, [{ key: 'map1', module: 1, param: 'gain', label: '' }]);
     assert.deepEqual(normalizeMaps(null), { maps: [] });
+    assert.deepEqual(normalizeMaps({ maps: [
+        { key: 'map1', module: 1, param: 0 },
+        { key: 'map2', module: 1, param: -1 },
+        { key: 'map3', module: 1, param: 1.5 },
+    ] }).maps, [{ key: 'map1', module: 1, param: 0, label: '' }], 'controller zero is valid, negative and fractional numbers are not');
+    assert.deepEqual(normalizeMaps({
+        maps: [
+            { key: 'map1', module: 1, param: 'gain', controllerGroup: 0 },
+            { key: 'map2', module: 1, param: 'wave', controllerGroup: 16 },
+            { key: 'map3', module: 1, param: 'attack', controllerGroup: '1' },
+        ],
+        controllerGroups: { inputModule: 15, instances: -1, other: 2 },
+    }), {
+        maps: [
+            { key: 'map1', module: 1, param: 'gain', label: '', controllerGroup: 0 },
+            { key: 'map2', module: 1, param: 'wave', label: '' },
+            { key: 'map3', module: 1, param: 'attack', label: '' },
+        ],
+        controllerGroups: { inputModule: 15 },
+    }, 'only integer groups 0..15 are retained');
     assert.equal(nextMapKey([{ key: 'map1' }, { key: 'map7' }]), 'map8');
     assert.equal(nextMapKey([]), 'map1');
     engine.onDrive = undefined;
+}
+
+// Numeric mappings bind to stable IDs after nested patches finish loading.
+{
+    const r = await PatchRuntime.create(engine, dsp.destination);
+    const outer = await r.addModule('PATCH');
+    const inner = await outer.inst.patch.addModule('PATCH');
+    const osc = await inner.inst.patch.addModule('OSC');
+    outer.inst.patch.setState(inner.id, { maps: [
+        { key: 'map1', module: osc.id, param: 'attack' },
+        { key: 'map2', module: osc.id, param: 'release' },
+    ] });
+    r.setState(outer.id, { maps: [
+        { key: 'map1', module: inner.id, param: 'map2' },
+        { key: 'map2', module: 999, param: 'missingLegacy' },
+        { key: 'map3', module: 998, param: 23 },
+    ] });
+    const saved = r.toJSON();
+    const outerData = mod(saved, outer.id);
+    assert.deepEqual(outerData.state.maps.map((m) => m.param), [12, 'missingLegacy', 23],
+        'nested displayed number and unresolved references are saved without guessing');
+    assert.ok(mod(outerData.patch, inner.id).state.maps.every((m) => Number.isInteger(m.param)));
+    const loaded = await PatchRuntime.create(engine, dsp.destination);
+    await loaded.load(saved);
+    const outer2 = loaded.modules.get(outer.id);
+    const inner2 = outer2.inst.patch.modules.get(inner.id);
+    const osc2 = inner2.inst.patch.modules.get(osc.id);
+    assert.equal(outer2.state.maps[0].param, 'map2', 'numeric references bind to a stable nested ID');
+    outer2.inst.patch.setState(inner2.id, { maps: [...inner2.state.maps].reverse() });
+    loaded.setParam(outer2.id, 'map1', 0.7);
+    assert.equal(osc2.values.release, 0.7, 'reordering nested controllers does not redirect an existing mapping');
+    assert.equal(mod(loaded.toJSON(), outer2.id).state.maps[0].param, 11, 'save uses the new displayed number');
+    const pasted = await loaded.pasteMany(loaded.copyMany([outer2.id]));
+    assert.equal(pasted[0].state.maps[0].param, 'map2', 'copy and paste resolve numeric references after loading');
+    loaded.destroy();
+    r.destroy();
+}
+
+// MULTICTL route controllers use dynamically assigned displayed numbers.
+{
+    const r = await PatchRuntime.create(engine, dsp.destination);
+    const outer = await r.addModule('PATCH');
+    const patch = outer.inst.patch;
+    const control = await patch.addModule('MULTICTL');
+    const osc = await patch.addModule('OSC');
+    patch.connect(control.id, osc.id);
+    patch.setState(control.id, { routes: [{ to: osc.id, param: 'attack', key: 1 }] });
+    r.setState(outer.id, { maps: [{ key: 'map1', module: control.id, param: 'r1Min' }] });
+    const params = paramsOf(control);
+    const index = params.findIndex((p) => p.id === 'r1Min');
+    assert.ok(index >= 0);
+    const saved = r.toJSON();
+    assert.equal(mod(saved, outer.id).state.maps[0].param, controllerNumber(params[index], index));
+    const loaded = await PatchRuntime.create(engine, dsp.destination);
+    await loaded.load(saved);
+    const outer2 = loaded.modules.get(outer.id);
+    const control2 = outer2.inst.patch.modules.get(control.id);
+    assert.equal(outer2.state.maps[0].param, 'r1Min', 'dynamic controller numbers bind to their route ID');
+    loaded.setParam(outer2.id, 'map1', 42);
+    assert.equal(control2.values.r1Min, 42);
+    loaded.destroy();
+    r.destroy();
 }
 
 // Modulation passed out of another Patch also resolves the reserved controller numbering.

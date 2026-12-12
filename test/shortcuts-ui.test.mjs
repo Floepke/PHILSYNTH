@@ -65,6 +65,48 @@ app.whenReady().then(async () => {
         };
         await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
         await setup();
+        const groupDialog = await run(`(async () => {
+          const { openMapDialog } = await import('/src/mapdialog.js');
+          const { normalizeMaps } = await import('/src/modules/patch.js');
+          const innerParam = { id: 'attack', label: 'Attack', min: 0, max: 1, default: 0, controllerGroup: 1 };
+          const inner = { id: 1, def: { type: 'OSC', label: 'Oscillator', params: [innerParam] }, inst: {}, values: { attack: 0 } };
+          const native = [{ id: 'inputModule', label: 'Input Module' }, { id: 'instances', label: 'Instances' }];
+          const entry = { id: 7, def: { type: 'PATCH', params: native }, state: { maps: [] }, inst: { patch: { modules: new Map([[1, inner]]) } } };
+          entry.inst.params = () => [...native.map(p => ({ ...p, controllerGroup: entry.state.controllerGroups?.[p.id] ?? 0 })),
+            ...entry.state.maps.map((m, i) => ({ ...innerParam, id: m.key, number: 11 + i, controllerGroup: m.controllerGroup }))];
+          const closed = openMapDialog(entry, { setState: state => { entry.state = normalizeMaps(state); } });
+          const dialog = document.getElementById('map-dialog');
+          dialog.querySelector('.map-row').click();
+          const inherited = entry.state.maps[0].controllerGroup;
+          const nativeGroup = dialog.querySelector('[aria-label="Color group for Input Module"]');
+          nativeGroup.value = '4'; nativeGroup.dispatchEvent(new Event('change', { bubbles: true }));
+          const mappedGroup = dialog.querySelector('[aria-label="Color group for Attack"]');
+          mappedGroup.value = '15'; mappedGroup.dispatchEvent(new Event('change', { bubbles: true }));
+          const state = structuredClone(entry.state);
+          const color = mappedGroup.closest('.map-item').style.getPropertyValue('--c');
+          dialog.close();
+          await closed;
+          return { inherited, state, color, options: mappedGroup.options.length };
+        })()`);
+        assert.equal(groupDialog.inherited, 1, 'new PATCH mappings inherit the source group');
+        assert.equal(groupDialog.options, 16, 'all controller groups are selectable');
+        assert.equal(groupDialog.state.controllerGroups.inputModule, 4);
+        assert.equal(groupDialog.state.maps[0].controllerGroup, 15);
+        assert.equal(groupDialog.color, '#99ffcc', 'mapped group color updates immediately');
+        const controllerContext = await run(`(() => {
+          const ctl = document.createElement('div');
+          ctl.className = 'ctl';
+          const button = document.createElement('button');
+          button.textContent = 'Controller step';
+          ctl.append(button);
+          document.body.append(ctl);
+          const event = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+          button.dispatchEvent(event);
+          const result = { prevented: event.defaultPrevented, dialog: document.getElementById('shortcut-dialog').open };
+          ctl.remove();
+          return result;
+        })()`);
+        assert.deepEqual(controllerContext, { prevented: false, dialog: false }, 'shortcut learning leaves controller gestures alone');
         const panResults = await run(`(() => {
       const { cam, setCam, fitAll } = window.shortcutTest;
       const canvas = document.getElementById('canvas');

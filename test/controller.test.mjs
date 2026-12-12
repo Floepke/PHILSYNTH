@@ -29,6 +29,7 @@ globalThis.document = { createElement: () => new Element() };
 globalThis.window = new EventTarget();
 
 const { createController } = await import('../src/controller.js');
+const { CONTROLLER_COLORS, controllerColor } = await import('../src/controllercolors.js');
 const { getModule } = await import('../src/modules/index.js');
 const { lfoRateHz, SYNCED_FREQS } = await import('../src/modules/lfo.dsp.js');
 
@@ -36,10 +37,43 @@ const fire = (el, type, props = {}) => {
     const e = new Event(type, { cancelable: true });
     const { timeStamp = 0, ...rest } = props;
     Object.defineProperty(e, 'timeStamp', { value: timeStamp });
-    Object.assign(e, { button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', deltaX: 0, deltaY: 0, deltaMode: 0, shiftKey: false, ctrlKey: false, ...rest });
+    Object.assign(e, { button: 0, buttons: 1, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0, deltaX: 0, deltaY: 0, deltaMode: 0, shiftKey: false, altKey: false, ctrlKey: false, ...rest });
     el.dispatchEvent(e);
     return e;
 };
+
+{
+    const lab = (hex) => {
+        const [r, g, b] = [1, 3, 5].map((i) => {
+            const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+    };
+    assert.equal(CONTROLLER_COLORS.length, 16);
+    for (let i = 0; i < CONTROLLER_COLORS.length; i++) {
+        for (let j = 0; j < i; j++) {
+            const a = lab(CONTROLLER_COLORS[i].color), b = lab(CONTROLLER_COLORS[j].color);
+            assert.ok(Math.hypot(...a.map((v, k) => v - b[k])) >= 0.11, `groups ${i} and ${j} are perceptually separated`);
+        }
+    }
+    const param = { label: 'Color', min: 0, max: 1, controllerGroup: 15 };
+    const ctl = createController(param, { index: 0, value: 0, format: String, onInput() {} });
+    assert.equal(ctl.el.props['--controller-color'], CONTROLLER_COLORS[15].color);
+    assert.equal(controllerColor(undefined), CONTROLLER_COLORS[0].color);
+    assert.equal(controllerColor(16), CONTROLLER_COLORS[0].color);
+    for (const type of ['OSC', 'OPERATOR', 'SAMPLER', 'SPECTRA', 'WAVETABLE', 'IMAGESAMPLER', 'ADSR']) {
+        const params = getModule(type).params;
+        for (const id of ['attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve']) {
+            assert.equal(params.find((p) => p.id === id).controllerGroup, 1, `${type}.${id} belongs to the ADSR group`);
+        }
+    }
+}
 
 {
     const p = getModule('RECORDER').params.find((p) => p.id === 'lane');
@@ -141,6 +175,60 @@ for (const type of ['LFO', 'VIBRATO']) {
     assert.equal(value, 50.01, '0..100 controllers increment by 0.01');
     fire(buttons[0], 'click');
     assert.equal(value, 50);
+}
+{
+    const p = { label: 'Amount', min: 0, max: 100, default: 25, step: 0.01 };
+    let value = 50;
+    let begins = 0;
+    let ends = 0;
+    const ctl = createController(p, {
+        index: 0, value, format: String, onInput: (v) => { value = v; },
+        onBegin: () => begins++, onEnd: () => ends++,
+    });
+    const rightDown = () => fire(ctl.el, 'pointerdown', { button: 2, buttons: 2 });
+    const rightMove = (x, y = 0, extra = {}) => fire(ctl.el, 'pointermove', { button: -1, buttons: 2, clientX: x, clientY: y, ...extra });
+    const rightUp = (x = 0, y = 0) => fire(ctl.el, 'pointerup', { button: 2, buttons: 0, clientX: x, clientY: y });
+
+    rightDown();
+    rightMove(2);
+    assert.equal(value, 50, 'movement below 3 px does not adjust');
+    rightUp(2);
+    assert.equal(value, 25, 'right-click resets on release');
+    assert.equal(begins, 1);
+    assert.equal(ends, 1, 'reset is one undo gesture');
+
+    ctl.show(value = 50);
+    rightDown();
+    rightMove(3);
+    assert.equal(value, 50.3, '3 px starts a fine drag including the initial movement');
+    rightMove(10);
+    rightUp(10);
+    assert.equal(value, 51, 'right-drag does not reset');
+
+    ctl.show(value = 50);
+    rightDown();
+    rightMove(0, 3);
+    rightUp(0, 3);
+    assert.equal(value, 50, 'vertical movement also counts toward the drag threshold');
+    rightDown();
+    rightMove(10, 0, { altKey: true });
+    assert.equal(value, 50.1, 'Alt makes right-drag extra fine');
+    rightUp(10);
+
+    ctl.show(value = 50);
+    rightDown();
+    rightUp(3);
+    assert.equal(value, 50.3, 'release position counts even without a move event');
+    rightDown();
+    fire(ctl.el, 'pointercancel', { button: 2, buttons: 0 });
+    assert.equal(value, 50.3, 'cancel does not reset');
+    rightDown();
+    fire(window, 'blur');
+    assert.equal(value, 50.3, 'blur does not reset');
+    rightDown();
+    rightMove(1, 0, { buttons: 0 });
+    assert.equal(value, 50.3, 'a lost release does not reset');
+    assert.equal(fire(ctl.el, 'contextmenu', { button: 2 }).defaultPrevented, true);
 }
 {
     const originalSetTimeout = globalThis.setTimeout;

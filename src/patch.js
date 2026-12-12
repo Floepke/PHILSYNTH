@@ -1,6 +1,6 @@
 import { getModule } from './modules/index.js';
 import { FEEDBACK_MIN_IN_LOOP } from './modules/feedback.js';
-import { INSTANCE_LIMIT_MESSAGE } from './modules/patch.js';
+import { INSTANCE_LIMIT_MESSAGE, mappedController } from './modules/patch.js';
 import { fromNorm, paramsOf, controllerAt } from './params.js';
 import { normalizeSong } from './song.js';
 import { cleanColor } from './modcolor.js';
@@ -222,7 +222,10 @@ export class PatchRuntime {
         const src = this.modules.get(id);
         if (!src || src.def.isOutput) return null;
         const copy = await this.addModule(src.def.type, { x: x ?? src.x + 30, y: y ?? src.y + 30, values: { ...src.values }, state: src.state, name: src.name, color: src.color });
-        if (src.inst.patch && copy.inst.patch) await copy.inst.patch.load(src.inst.patch.toJSON());
+        if (src.inst.patch && copy.inst.patch) {
+            await copy.inst.patch.load(src.inst.patch.toJSON());
+            copy.inst.resolveMaps?.();
+        }
         return copy;
     }
 
@@ -302,7 +305,10 @@ export class PatchRuntime {
         for (const m of [...data.modules].sort((a, b) => a.id - b.id)) {
             if (!getModule(m.type) || getModule(m.type).isOutput) continue;
             const e = await this.addModule(m.type, { x: Math.round(m.x + dx), y: Math.round(m.y + dy), values: m.values, state: m.state, name: m.name, color: m.color });
-            if (m.patch && e.inst.patch) await e.inst.patch.load(m.patch);
+            if (m.patch && e.inst.patch) {
+                await e.inst.patch.load(m.patch);
+                e.inst.resolveMaps?.();
+            }
             map.set(m.id, e);
         }
         this.remapStates(map);
@@ -695,7 +701,7 @@ export class PatchRuntime {
                 id: e.id, type: e.def.type, x: e.x, y: e.y, values: { ...e.values },
                 color: e.color ?? null,
                 ...(e.name ? { name: e.name } : {}),
-                ...(e.state ? { state: cloneState(e.state) } : {}),
+                ...(e.state ? { state: cloneState(e.inst.serializeState?.() ?? e.state) } : {}),
                 ...(e.inst.patch ? { patch: e.inst.patch.toJSON() } : {}),
             })),
             cables: this.cables.map((c) => ({ ...c })),
@@ -722,7 +728,10 @@ export class PatchRuntime {
             if (m.patch && e?.inst.patch) {
                 const inner = e.inst.patch.editsJSON();
                 m.patch = inner.json;
-                for (const map of e.state?.maps ?? []) if (inner.moving.has(`${map.module} ${map.param}`)) moving.add(`${m.id} ${map.key}`);
+                for (const map of e.state?.maps ?? []) {
+                    const p = mappedController(e.inst.patch, map)?.p;
+                    if (p && inner.moving.has(`${map.module} ${p.id}`)) moving.add(`${m.id} ${map.key}`);
+                }
             }
             for (const pid of Object.keys(m.values)) {
                 if (moving.has(`${m.id} ${pid}`) || this.isDriven(m.id, pid, true)) {
@@ -755,6 +764,7 @@ export class PatchRuntime {
             if (m.patch && e.inst.patch) await e.inst.patch.load(m.patch);
         }
         for (const c of data.cables ?? []) this.connect(c.from, c.to);
+        for (const e of this.modules.values()) e.inst.resolveMaps?.();
     }
 }
 

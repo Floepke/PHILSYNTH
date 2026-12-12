@@ -6,10 +6,10 @@ import { controllerAt, controllerNumber, paramsOf, pctNum } from '../params.js';
 export const pct = (v) => `${pctNum(v)} %`;
 
 export const outParams = (startNumber) => [
-    { id: 'outController', label: 'Out Controller', min: 0, max: 127, default: 0, step: 1 },
-    { id: 'outMin', label: 'Out Min', min: 0, max: 100, default: 0, step: 0.01, format: pct },
-    { id: 'outMax', label: 'Out Max', min: 0, max: 100, default: 100, step: 0.01, format: pct },
-    { id: 'outSmooth', label: 'Out Smooth', min: 0, max: 5000, default: 0, step: 1,
+    { id: 'outController', label: 'Out Controller', controllerGroup: 2, min: 0, max: 127, default: 0, step: 1 },
+    { id: 'outMin', label: 'Out Min', controllerGroup: 2, min: 0, max: 100, default: 0, step: 0.01, format: pct },
+    { id: 'outMax', label: 'Out Max', controllerGroup: 2, min: 0, max: 100, default: 100, step: 0.01, format: pct },
+    { id: 'outSmooth', label: 'Out Smooth', controllerGroup: 2, min: 0, max: 5000, default: 0, step: 1,
         format: (v) => v < 0.5 ? 'Off (jump)' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(2)} s` },
 ].map((p, i) => startNumber === undefined ? p : { ...p, number: startNumber + i });
 

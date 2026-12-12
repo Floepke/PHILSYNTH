@@ -1530,7 +1530,6 @@ function select(s) {
                 refresh();
             },
         });
-        setColor(ctl.el, colorOf(entry));
         const row = ctl.el;
         controllers.appendChild(row);
         rows.push({ p, row, show: ctl.show });

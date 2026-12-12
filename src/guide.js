@@ -60,7 +60,7 @@ export const GUIDE = [
                 title: 'Find your way',
                 items: [
                     'The <b>editors</b> at the top show the pianoroll, automation or audio editor for the selected clip, the <b>patcher</b> in the middle builds instruments, and the <b>TimeLine</b> at the bottom arranges clips. Keyboard shortcuts act on the area you last clicked: for example, Delete removes selected notes in the pianoroll or selected modules in the patcher.',
-                    'Select a module to replace this manual with its controllers, descriptions and usage notes. Your reading position and open / closed chapters are remembered on this device, including after reopening the app, separately from your project.',
+                    'Select a module to replace this manual with its controllers, descriptions and usage notes. Controller colors identify groups of related controls, independently of the module color. Your reading position and open / closed chapters are remembered on this device, including after reopening the app, separately from your project.',
                     `Select text in this panel and press ${k(CMD, 'C')} to copy it, for example to quote the manual when asking a question.`,
                     'Click <b>PHILSYNTH</b> for project commands and <b>Preferences…</b>; see <b>Workspace & files</b>.',
                     '<b>Preferences… > Interface > Global Font Scaling</b> scales all text independently of Electron zoom. 1 is default; higher values enlarge text and lower values shrink it. Changes preview immediately; OK saves and Cancel restores.',
@@ -138,7 +138,7 @@ export const GUIDE = [
             {
                 title: 'Set controllers',
                 items: [
-                    `Drag a controller sideways; ${k('Shift')} makes it finer and ${k('Alt')} / ${k('Option')} extra fine. The ${k('◀')} and ${k('▶')} buttons change its value; hold a button to repeat. ${k('Double-click')} a controller to reset it. Use the wheel to scroll the panel, or scroll over a dropdown to change its selection one option at a time.`,
+                    `Drag a controller sideways; right-drag or ${k('Shift')} makes it finer and ${k('Alt')} / ${k('Option')} extra fine. The ${k('◀')} and ${k('▶')} buttons change its value; hold a button to repeat. Right-click or ${k('Double-click')} a controller to reset it. Right-drag starts after moving 3 px. Use the wheel to scroll the panel, or scroll over a dropdown to change its selection one option at a time.`,
                     'Modulators (LFO, ADSR, ENVELOPE, VELOCITY2CTL, PHASE2CTL, PITCH2CTL, SOUND2CTL) drive a controller of the modules they are cabled to: pick it with <b>Out Controller</b>, trim the range with <b>Out Min</b> / <b>Out Max</b> and soften changes with <b>Out Smooth</b>. PHASE2CTL uses the newest note\'s start phase and the same note-off actions as VELOCITY2CTL. A MULTICTL picks its controllers under <b>Routes</b>.',
                     'OSC / OPERATOR / ADSR: with <b>Sustain</b> at 0, <b>Decay</b> and <b>Release</b> are linked (their Curves too).',
                     'OSC / OPERATOR / ADSR: <b>Attack/Decay/Release Curve</b> bend each stage (0 = linear, +100 % = analog). Or drag the handles of the ADSR graph in the panel: the peak, the decay corner, the release end and the round curve dots. Right-click the graph to <b>Copy ADSR</b> and <b>Paste ADSR</b> it into another module.',
@@ -160,7 +160,7 @@ export const GUIDE = [
                     `Select a Patch and click <b>Edit Patch...</b> beside <b>Controllers…</b> to enter it (or ${k('Double-click')}, press ${k('Enter')}, or right-click → <b>Open patch</b>); ${k('Esc')}, the mouse <b>back</b> button or the patch path (<b>Main</b> / …, left on the upper divider) goes up and selects the Patch module you returned from.`,
                     'While inside an uncabled Patch, its Output is heard directly through the main Output. Once the Patch is cabled, its normal connections are used instead.',
                     'Audio, MIDI and modulation cabled into a Patch go to its <b>Input Module</b> (default <kbd>1</kbd>: the first module inserted inside; <kbd>0</kbd> = straight to the inner Output). <b>Instances</b> plays notes round-robin over copies of the contents.',
-                    '<b>Controllers…</b> (in the panel of a selected Patch) maps controllers of modules inside onto the Patch module, so they can be set, modulated and automated from outside.',
+                    '<b>Controllers…</b> (in the panel of a selected Patch) maps controllers of modules inside onto the Patch module, so they can be set, modulated and automated from outside. Each mapping starts with the inner controller’s color group; choose any of the 16 groups in the dialog to organize both native and mapped Patch controllers.',
                     'Custom MIDI / modulation modules: inside a Patch, cable a MULTIMIDI, STRUM or TRILL into the Output to send notes out of the Patch, or a modulator to send modulation out; cable the Patch module to modules outside to play / drive them.',
                     'Each level has its own sequencer (pianoroll and TimeLine) and its Output its own BPM, <b>Global Transpose</b> and <b>Global Cents Offset</b>. Play always plays the level you are on, so a Patch\'s TimeLine is a sketch pad that never sounds in the main song.',
                 ],

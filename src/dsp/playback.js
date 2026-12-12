@@ -222,6 +222,7 @@ export class Playback {
             if (m.patch) await this.updateTopology(e.inst.patch, m.patch, old?.patch);
         }
         for (const c of data.cables) if (!rt.cables.some((x) => x.from === c.from && x.to === c.to)) rt.connect(c.from, c.to);
+        for (const e of rt.modules.values()) e.inst.resolveMaps?.();
         if (data.tempoStep !== previous?.tempoStep) {
             for (const e of rt.modules.values()) if (e.def.modulator) rt.updateRoutes(e);
         }
@@ -241,6 +242,7 @@ export class Playback {
             const old = previous.modules.find((p) => p.id === m.id);
             this.applyModuleValues(rt, m, old);
             if (m.patch) for (const child of [e.inst.patch, ...e.inst.clones]) this.applyValues(child, m.patch, old.patch);
+            e.inst.resolveMaps?.();
         }
         if (data.tempoStep !== previous.tempoStep) {
             for (const e of rt.modules.values()) if (e.def.modulator) rt.updateRoutes(e);

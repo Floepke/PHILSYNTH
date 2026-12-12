@@ -5,8 +5,9 @@
 // Changes apply immediately; Done (or Esc) closes.
 import { paramsOf, controllerNumber } from './params.js';
 import { colorOf } from './modcolor.js';
-import { nextMapKey, FIRST_MAPPED_CONTROLLER } from './modules/patch.js';
+import { nextMapKey, FIRST_MAPPED_CONTROLLER, mappedController } from './modules/patch.js';
 import { moduleName } from './modname.js';
+import { CONTROLLER_COLORS, controllerColor, validControllerGroup } from './controllercolors.js';
 
 const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -47,7 +48,7 @@ function build() {
     const form = el('form');
     form.method = 'dialog';
     const title = el('h3');
-    const note = el('p', 'map-note', 'Click a controller inside the patch to map it to a controller of this Patch module. A mapped controller shows and sets the inner value; LFOs and automation clips on it drive the inner controller (in every instance). For modules deeper down, map them in that inner Patch first.');
+    const note = el('p', 'map-note', 'Click a controller inside the patch to map it to a controller of this Patch module. Choose a color group for each Patch controller. A mapped controller shows and sets the inner value; LFOs and automation clips on it drive the inner controller (in every instance). For modules deeper down, map them in that inner Patch first.');
     const search = el('input', 'map-search');
     search.type = 'search';
     search.placeholder = 'Filter modules and controllers…';
@@ -92,9 +93,9 @@ export function openMapDialog(entry, { setState }) {
 
     function toggle(m, p) {
         const list = maps();
-        const at = list.findIndex((x) => x.module === m.id && x.param === p.id);
+        const at = list.findIndex((x) => x.module === m.id && mappedController(patch, x)?.p.id === p.id);
         if (at >= 0) store(list.filter((_, i) => i !== at));
-        else store([...list, { key: nextMapKey(list), module: m.id, param: p.id, label: '' }]);
+        else store([...list, { key: nextMapKey(list), module: m.id, param: p.id, label: '', controllerGroup: validControllerGroup(p.controllerGroup) ? p.controllerGroup : 0 }]);
         render();
     }
 
@@ -112,7 +113,7 @@ export function openMapDialog(entry, { setState }) {
             head.append(el('span', 'swatch'), el('b', null, `#${m.id}`), el('span', null, moduleName(m)));
             group.append(head);
             for (const p of params) {
-                const on = list.find((x) => x.module === m.id && x.param === p.id);
+                const on = list.find((x) => x.module === m.id && mappedController(patch, x)?.p.id === p.id);
                 const row = el('button', 'map-row');
                 row.type = 'button';
                 row.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -130,14 +131,47 @@ export function openMapDialog(entry, { setState }) {
         if (!inside.children.length) inside.append(el('p', 'map-empty', q ? 'Nothing matches the filter.' : 'This patch has no controllers.'));
     }
 
+    function colorSelect(label, value, changed) {
+        const group = el('select', 'map-color-group');
+        group.setAttribute('aria-label', `Color group for ${label}`);
+        group.title = 'Controller color group';
+        CONTROLLER_COLORS.forEach(({ name, color }, index) => {
+            const option = el('option', null, `● ${index} · ${name}`);
+            option.value = String(index);
+            option.style.color = color;
+            group.append(option);
+        });
+        group.value = String(validControllerGroup(value) ? value : 0);
+        group.style.color = controllerColor(value);
+        group.onchange = () => {
+            const value = Number(group.value);
+            if (!validControllerGroup(value)) return;
+            changed(value);
+            group.style.color = controllerColor(value);
+        };
+        return group;
+    }
+
     function renderMapped() {
         mapped.replaceChildren();
         const list = maps();
+        for (const p of paramsOf(entry).filter((p) => p.id === 'inputModule' || p.id === 'instances')) {
+            const row = el('div', 'map-item map-native');
+            row.style.setProperty('--c', controllerColor(p.controllerGroup));
+            const num = el('span', 'map-badge', String(numberOf(p.id)));
+            const text = el('span', 'map-text');
+            text.append(el('span', 'map-native-name', p.label), colorSelect(p.label, p.controllerGroup, (value) => {
+                setState({ ...entry.state, controllerGroups: { ...entry.state?.controllerGroups, [p.id]: value } });
+                row.style.setProperty('--c', controllerColor(value));
+            }));
+            row.append(num, text);
+            mapped.append(row);
+        }
         list.forEach((mp, i) => {
             const m = patch.modules.get(mp.module);
-            const p = m && paramsOf(m).find((x) => x.id === mp.param);
+            const p = mappedController(patch, mp)?.p;
             const row = el('div', 'map-item');
-            row.style.setProperty('--c', colorOf(m) ?? '#666');
+            row.style.setProperty('--c', controllerColor(mp.controllerGroup));
             row.classList.toggle('missing', !p);
             const num = el('span', 'map-badge', p ? String(numberOf(mp.key)) : '!');
             num.title = p ? `Controller ${numberOf(mp.key)} of Patch #${entry.id}` : 'Its module or controller no longer exists';
@@ -145,10 +179,14 @@ export function openMapDialog(entry, { setState }) {
             name.type = 'text';
             name.maxLength = 40;
             name.value = mp.label;
-            name.placeholder = p?.label ?? mp.param;
+            name.placeholder = p?.label ?? String(mp.param);
             name.setAttribute('aria-label', 'Controller name (empty: the inner name)');
             name.oninput = () => store(maps().map((x) => (x.key === mp.key ? { ...x, label: name.value } : x)));
             const src = el('span', 'map-src', p ? `#${m.id} ${moduleName(m)} · ${p.label}` : `#${mp.module} · ${mp.param} (missing)`);
+            const group = colorSelect(mp.label || p?.label || mp.param, mp.controllerGroup, (controllerGroup) => {
+                store(maps().map((x) => (x.key === mp.key ? { ...x, controllerGroup } : x)));
+                row.style.setProperty('--c', controllerColor(controllerGroup));
+            });
             const btn = (text, label, fn, disabled = false) => {
                 const b = el('button', 'map-btn', text);
                 b.type = 'button';
@@ -171,7 +209,7 @@ export function openMapDialog(entry, { setState }) {
                 btn('×', 'Remove mapping', () => { store(maps().filter((x) => x.key !== mp.key)); render(); }),
             );
             const text = el('span', 'map-text');
-            text.append(name, src);
+            text.append(name, src, group);
             row.append(num, text, tools);
             mapped.append(row);
         });
