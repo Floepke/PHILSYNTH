@@ -1,8 +1,8 @@
 // Vertical piano roll. Time runs down; pitch runs left -> right, one column per MIDI note (0..127).
-// Inside the 88-key piano range (A0..C8) every black key is drawn as a black stave line through
+// From C#1 through A#7 every black key is drawn as a black stave line through
 // the middle of its column, ON TOP of the notes, so black-key notes sit under a line and
 // white-key notes sit between the lines (2- and 3-line groups like a keyboard). Outside the
-// piano range, short ledger lines extend the groups around each written notehead.
+// stave, short ledger lines extend the groups around each written notehead.
 // The keyboard sits below the stave. Noteheads are left-tilted ovals, white/black by key.
 // Keys held on the MIDI device or computer keyboard (ctx.heldKeys) light up blue (the selection colour).
 // During playback the keys of every playing clip's notes under the playhead light up in that clip's
@@ -52,7 +52,7 @@
 // Both axes act together; double-click resets the width.
 // Free timing bypasses time snapping; the visual grid (base note ÷ divider) stays visible.
 import { FONT, WEIGHT, FONT_SCALE, fontSize } from '../font.js';
-import { basePitch, centsOf, bendPolyline, notePitchAt, BEND_MAX, withCents, centsLabel, isBlack, inPiano, clipSilent, isIdea, snapStep, pianoTimeStep, snapFloor, snapRound, noteName, PIANO_LOW, PIANO_HIGH, PITCH_MAX, BAR, DEFAULT_VEL, withVelEnd, velsForLength, clean, meter, segAt, barLines, beatLines, barLength, gridBeatEnabled } from '../song.js';
+import { basePitch, centsOf, bendPolyline, notePitchAt, BEND_MAX, withCents, centsLabel, isBlack, inPiano, clipSilent, isIdea, snapStep, pianoTimeStep, snapFloor, snapRound, noteName, PITCH_MAX, BAR, DEFAULT_VEL, withVelEnd, velsForLength, clean, meter, segAt, barLines, beatLines, barLength, gridBeatEnabled } from '../song.js';
 import {
     createSurface, capture, rulerDrag, startPan, onWheel, clamp, snapBands, mutedMark, edgeScroll, RIGHT_HOLD_MS, RIGHT_HOLD_SLOP,
     SB, SB_TRACK, scrollThumb, scrollValue, paintThumb, roundRect, SELECT_COLOR as SELECT,
@@ -67,7 +67,7 @@ import { wheelNotches } from '../params.js';
 import { TIME_GRID, beatsShown as gridBeatsShown, spacedBars as gridSpacedBars, paintMeasureNumbers } from './timegrid.js';
 import { POINT_ACTIVE_R, POINT_HIT, POINT_R, ringRadius, roundPoint } from '../points.js';
 
-const GRID_LOW = 22; // A#0 (American notation)
+const GRID_LOW = 25; // C#1 (American notation)
 const GRID_HIGH = 106; // A#7
 
 // keyboard height: dragged on the cells left / right of the keys, kept on this computer (not in the project)
@@ -101,7 +101,7 @@ const NOTE_COLOR = '#7999d1';
 const BLACK_NOTE_COLOR = `color-mix(in srgb, ${NOTE_COLOR} 75%, #000)`;
 const STAVE_WIDTH_MULTIPLIER = 1.25; // Fine-tune all stave and ledger-line widths.
 const isThree = (p) => [6, 8, 10].includes(p % 12);
-const dottedOctave = (p) => {
+const dashedOctave = (p) => {
     const octave = Math.floor(p / 12) - 1;
     return octave % 2 === 0;
 };
@@ -244,8 +244,10 @@ export function createPianoRoll(host, ctx) {
     // the keys play the live MIDI module (preview.key) even without a clip; else the clip's target
     const keysPlay = () => !!(ctx.preview.key || ctx.clip());
     const staveWidth = () => Math.min(keyWidth(), noteW()) * 0.22;
-    const dottedStaveWidth = () => staveWidth() * 1.25;
-    const dottedStaveSpacing = () => staveWidth() * 1.5 * 1.75;
+    const staveDash = () => {
+        const length = staveWidth() * 2.0;
+        return [length, length];
+    };
     const headLine = () => Math.min(3, noteW() * 0.3); // notehead outline
     // Black noteheads keep one size. A white one grows towards each neighbouring black key until its
     // outer edge touches the middle of that stave line (C, F: right; E, B: left); D, G, A get the
@@ -402,26 +404,26 @@ export function createPianoRoll(host, ctx) {
 
     function ledgerLines(g, pitch, y, alpha = 1) {
         const p = basePitch(pitch);
-        if (inPiano(p) && p !== PIANO_HIGH) return;
+        if (p >= GRID_LOW - 1 && p <= GRID_HIGH + 1) return;
         const half = headSize(p).height + 16;
         const cy = headY(y, p);
         if (cy + half < gridTop() || cy - half > gridBottom()) return;
         // C..E belong to the pair, F..B to the triple; always finish the outer group.
         const three = p % 12 >= 5;
         const group = p - p % 12 + (three ? 6 : 1);
-        const low = p < PIANO_LOW ? group : PIANO_HIGH + 1;
-        const high = p < PIANO_LOW ? GRID_LOW : group + (three ? 4 : 2);
+        const low = p < GRID_LOW ? group : GRID_HIGH + 1;
+        const high = p < GRID_LOW ? GRID_LOW - 1 : group + (three ? 4 : 2);
         g.globalAlpha = alpha;
         g.strokeStyle = STAVE;
         g.lineCap = 'round';
         const staveTop = Math.min(gridBottom(), Math.max(0, yOf(0)));
-        for (const dotted of [false, true]) {
-            g.lineWidth = (dotted ? dottedStaveWidth() : staveWidth()) * STAVE_WIDTH_MULTIPLIER;
-            g.setLineDash(dotted ? [0, dottedStaveSpacing()] : []);
-            g.lineDashOffset = dotted ? Math.max(0, view.sy) + cy - half - staveTop : 0;
+        for (const dashed of [false, true]) {
+            g.lineWidth = staveWidth() * STAVE_WIDTH_MULTIPLIER;
+            g.setLineDash(dashed ? staveDash() : []);
+            g.lineDashOffset = dashed ? Math.max(0, view.sy) + cy - half - staveTop : 0;
             g.beginPath();
             for (let key = low; key <= high; key++) {
-                if (!isBlack(key) || dottedOctave(key) !== dotted) continue;
+                if (!isBlack(key) || dashedOctave(key) !== dashed) continue;
                 const x = centerX(key);
                 g.moveTo(x, cy - half);
                 g.lineTo(x, cy + half);
@@ -740,14 +742,14 @@ export function createPianoRoll(host, ctx) {
             g.lineCap = 'round';
             const thin = staveWidth();
             const staveTop = Math.min(bottom, Math.max(0, yOf(0)));
-            const stave = (three, dotted = false) => {
+            const stave = (three, dashed = false) => {
                 g.strokeStyle = STAVE;
-                g.lineWidth = (dotted ? dottedStaveWidth() : thin) * STAVE_WIDTH_MULTIPLIER;
+                g.lineWidth = thin * STAVE_WIDTH_MULTIPLIER;
                 g.beginPath();
-                for (let p = PIANO_LOW; p <= PIANO_HIGH; p++) {
+                for (let p = GRID_LOW; p <= GRID_HIGH; p++) {
                     if (!isBlack(p) || isThree(p) !== three) continue;
-                    const dottedGroup = dottedOctave(p);
-                    if (dottedGroup !== dotted) continue;
+                    const dashedGroup = dashedOctave(p);
+                    if (dashedGroup !== dashed) continue;
                     const x = xOf(p) + kw / 2;
                     g.moveTo(x, staveTop); g.lineTo(x, bottom);
                 }
@@ -755,7 +757,7 @@ export function createPianoRoll(host, ctx) {
             };
             stave(false);
             stave(true);
-            g.setLineDash([0, dottedStaveSpacing()]);
+            g.setLineDash(staveDash());
             g.lineDashOffset = Math.max(0, view.sy);
             stave(false, true);
             stave(true, true);

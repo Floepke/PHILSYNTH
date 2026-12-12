@@ -211,8 +211,8 @@ export const GUIDE = [
                 items: [
                     'The black keys of a piano form a repeating pattern: a group of <b>two</b> (C♯ and D♯) followed by a group of <b>three</b> (F♯, G♯ and A♯). The stave repeats exactly that pattern.',
                     'The group of two marks C, D and E; the group of three marks F, G, A and B. As on the piano, you never count lines, you recognise the groups.',
-                    'Solid and dotted octaves alternate throughout the stave.',
-                    'The <b>central octave</b> (octave 4) has dotted lines, like the other even-numbered octaves; the clef shows where middle C lies. The stave spans an 88-key piano (A0 to C8). Notes below A0 or from C8 upward have short <b>ledger lines</b> around their noteheads, continuing the groups of two and three.',
+                    'Solid and dashed octaves alternate throughout the stave.',
+                    'The <b>central octave</b> (octave 4) has dashed lines, like the other even-numbered octaves; the clef shows where middle C lies. The full-height stave runs from C♯1 to A♯7. Notes below C1 or from C8 upward have short <b>ledger lines</b> around their noteheads, continuing complete groups of two and three with the same solid or dashed style. B0 uses the three ledger lines F♯0, G♯0 and A♯0.',
                 ],
             },
             {

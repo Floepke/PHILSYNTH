@@ -736,7 +736,7 @@ const assertNoOverlap = (song) => {
     clip.notes.push(note(60, 0, 4));
     const expected = y => [
         ['beginPath'],
-        ['moveTo', ROLL_LEFT, y], ['lineTo', nx(22), y],
+        ['moveTo', ROLL_LEFT, y], ['lineTo', nx(25), y],
         ['moveTo', nx(106), y], ['lineTo', ROLL_WIDTH - ROLL_SB, y],
     ];
     assert.deepEqual(move('pointerenter', nx(60), ny(1.4)), expected(60.5));
@@ -4638,7 +4638,7 @@ for (const free of [false, true]) {
             if (op !== 'stroke' || color !== '#111216') continue;
             const to = cv.drawing[i - 1];
             const from = cv.drawing[i - 2];
-            if (from?.[0] !== 'moveTo' || to?.[0] !== 'lineTo' || from[1] < nx(22) || from[2] !== 0.5 || to[2] !== 0.5) continue;
+            if (from?.[0] !== 'moveTo' || to?.[0] !== 'lineTo' || from[1] < nx(25) || from[2] !== 0.5 || to[2] !== 0.5) continue;
             assert.equal(width, 4, 'first barline matches normal barline thickness');
             startLine = true;
         }
@@ -4673,6 +4673,7 @@ for (const free of [false, true]) {
         const from = cv.drawing[i - 3], to = cv.drawing[i - 2];
         assert.equal(from[0], 'moveTo');
         assert.equal(to[0], 'lineTo');
+        assert.equal(cv.drawing[i][2], (ROLL_LEFT + nx(25)) / 2, 'signature is centered in the margin before C#1');
         const lineY = (from[2] + to[2]) / 2;
         const numeratorBottom = cv.drawing[i][3] + metrics(String(num)).actualBoundingBoxDescent;
         const denominatorTop = cv.drawing[i + 1][3] - metrics(String(den)).actualBoundingBoxAscent;
@@ -4730,7 +4731,7 @@ for (const free of [false, true]) {
             const [op, color, width] = cv.drawing[i];
             const to = cv.drawing[i - 1];
             const from = cv.drawing[i - 2];
-            if (op === 'stroke' && color === '#111216' && width === 4 && from[0] === 'moveTo' && to[0] === 'lineTo' && from[2] === to[2] && from[1] >= nx(22) - 20) ys.push(from[2]);
+            if (op === 'stroke' && color === '#111216' && width === 4 && from[0] === 'moveTo' && to[0] === 'lineTo' && from[2] === to[2] && from[1] >= nx(25) - 20) ys.push(from[2]);
         }
         return [...new Set(ys)].sort((a, b) => a - b);
     };
@@ -4958,7 +4959,7 @@ for (const free of [false, true]) {
     assert.equal(clip.notes[0].pitch, 60, 'note hit testing uses the same divider width');
 }
 
-// Uniform stave colors alternate solid and dotted octaves, including octave 4.
+// Uniform stave colors alternate solid and dashed octaves, including octave 4.
 {
     const { roll } = setup();
     const cv = roll.surface.cv;
@@ -4983,14 +4984,15 @@ for (const free of [false, true]) {
                 lines.set(x, [args[0], dashes, args[1]]);
                 lastStave = index;
             }
-            if (prev === 'moveTo' && next === 'lineTo' && x === nx(22) && endX === nx(106)
+            if (prev === 'moveTo' && next === 'lineTo' && x === nx(25) && endX === nx(106)
                 && top === bottom && args[0] === '#111216' && dashes.length === 0) {
                 barStrokes.set(top, index);
             }
         }
     }
-    const first = lines.get(nx(22)); // A#0
-    assert.ok(first, 'the first black key has a stave line');
+    assert.equal(lines.has(nx(22)), false, 'A#0 is no longer a full-height stave line');
+    const first = lines.get(nx(25)); // C#1
+    assert.ok(first, 'C#1 is the first full-height stave line');
     const dark = '#111216';
     const width = lines.get(nx(25))[2];
     assert.equal(first[0], dark);
@@ -5000,18 +5002,18 @@ for (const free of [false, true]) {
     for (const pitch of [73, 75, 78, 80, 82]) {
         assert.deepEqual(lines.get(nx(pitch)), [dark, [], width], 'octave 5 is solid');
     }
-    const dottedWidth = width * 1.25;
-    for (const pitch of [22, 37, 39, 42, 44, 46, 61, 63, 66, 68, 70, 85, 87, 90, 92, 94]) {
+    const dashLength = 14 * 0.22 * 2.0;
+    for (const pitch of [37, 39, 42, 44, 46, 61, 63, 66, 68, 70, 85, 87, 90, 92, 94]) {
         assert.equal(lines.get(nx(pitch))[0], dark);
-        assert.deepEqual(lines.get(nx(pitch))[1], [0, 14 * 0.22 * 1.5 * 1.75], 'dot spacing is independent of the width multiplier');
-        assert.equal(lines.get(nx(pitch))[2], dottedWidth, 'dotted stave lines share the same thickness');
+        assert.deepEqual(lines.get(nx(pitch))[1], [dashLength, dashLength], 'stave uses nonzero dashes and gaps independent of the width multiplier');
+        assert.equal(lines.get(nx(pitch))[2], width, 'dashed stave lines have the same thickness as solid lines');
     }
     assert.ok(barStrokes.get(ny(4) + 0.5) > lastStave, 'the barline is drawn over the stave');
     assert.ok(barStrokes.get(0.5) > lastStave, 'the clip start boundary is drawn over the stave');
 
     const central = cv.drawing.findIndex(([op, x, y]) => op === 'moveTo' && x === nx(61) && y === 0);
     assert.ok(central >= 0);
-    assert.deepEqual(lines.get(nx(61)), lines.get(nx(37)), 'central octave uses exactly the same dotted style as other even octaves');
+    assert.deepEqual(lines.get(nx(61)), lines.get(nx(37)), 'central octave uses exactly the same dashed style as other even octaves');
     assert.deepEqual(cv.drawing.slice(central).find(([op]) => op === 'stroke').slice(0, 2), ['stroke', dark]);
 }
 
@@ -5028,7 +5030,7 @@ for (const free of [false, true]) {
             if (op === 'setLineDash') [dashes] = args;
             if (op === 'moveTo' || op === 'lineTo') path.push([op, ...args]);
             if (op === 'stroke' && args[0] === '#111216') {
-                for (const pitch of [22, 25]) {
+                for (const pitch of [37, 25]) {
                     if (path.some(([kind, x, y], i) => kind === 'moveTo' && x === nx(pitch) && y === 0 &&
                         path[i + 1]?.[0] === 'lineTo' && path[i + 1][1] === x && path[i + 1][2] === 376)) {
                         staveStyles.set(pitch, { width: args[1], dashes });
@@ -5055,8 +5057,11 @@ for (const free of [false, true]) {
         roll.redraw(); flush();
         return drawnLedgers();
     };
-    for (const pitch of [21, 60]) assert.deepEqual(ledgers(pitch), [], 'in-range notes below C8 need no ledgers');
+    for (const pitch of [24, 60, 107]) assert.deepEqual(ledgers(pitch), [], 'C1 through B7 need no ledgers');
     for (const [pitch, expected] of [
+        [23, [18, 20, 22]],
+        [22, [18, 20, 22]],
+        [21, [18, 20, 22]],
         [20, [18, 20, 22]],
         [17, [18, 20, 22]],
         [16, [13, 15, 18, 20, 22]],
@@ -5074,15 +5079,17 @@ for (const free of [false, true]) {
         const headCenter = cv.drawing.slice(0, headIndex).findLast(([op]) => op === 'translate')[2];
         for (const line of lines) {
             const octave = Math.floor(line.pitch / 12) - 1;
-            const stave = staveStyles.get(octave % 2 === 0 ? 22 : 25);
+            const stave = staveStyles.get(octave % 2 === 0 ? 37 : 25);
             assert.equal(line.width, stave.width, 'ledger width matches its stave style');
-            assert.deepEqual(line.dashes, stave.dashes, 'ledger dot pattern matches its stave style');
+            assert.deepEqual(line.dashes, stave.dashes, 'ledger dash pattern matches its stave style');
             assert.ok(line.y0 < ny(1) && line.y1 > ny(1) && line.y1 < ny(2), 'ledgers surround only the notehead, not its duration');
             const above = ny(1) - line.y0;
             const below = line.y1 - (2 * headCenter - ny(1));
             assert.ok(above >= 16 - 1e-9 && Math.abs(above - below) < 1e-9, 'ledger lines extend equally beyond both ends of the notehead');
         }
     }
+    assert.deepEqual(ledgers(23.49).map((l) => l.pitch), [18, 20, 22], 'fine-tuned B0 retains its ledger triple');
+    assert.deepEqual(ledgers(23.5), [], 'micropitch rounding to C1 needs no ledger lines');
     assert.deepEqual(ledgers(108.49).map((l) => l.pitch), [109, 111], 'fine-tuned C8 retains its ledger pair');
     assert.deepEqual(ledgers(108.5).map((l) => l.pitch), [109, 111], 'micropitch uses the notehead base key');
     assert.deepEqual(ledgers(0, -4), [], 'an offscreen head does not draw ledger lines along its visible body');
@@ -5094,15 +5101,16 @@ for (const free of [false, true]) {
     cv.drawing.length = 0;
     point(cv, 'pointermove', nx(113), ny(3));
     assert.deepEqual(drawnLedgers().map((l) => l.pitch), [109, 111], 'only the written note has ledger lines');
-    const unzoomedWidth = ledgers(109)[0].width;
+    const unzoomed = ledgers(109)[0];
     roll.setView({ sy: 0, ppq: 48, hz: 2, hx: 100 }); flush();
     const zoomed = ledgers(109);
     assert.equal(zoomed.length, 2, 'both zoomed ledger lines are detected');
     assert.equal(zoomed[1].pitch - zoomed[0].pitch, 4, 'ledger pitch spacing follows horizontal zoom');
-    assert.equal(zoomed[0].width, unzoomedWidth * 2, 'ledger thickness follows horizontal zoom');
+    assert.equal(zoomed[0].width, unzoomed.width * 2, 'ledger thickness follows horizontal zoom');
+    assert.deepEqual(zoomed[0].dashes, unzoomed.dashes.map(n => n * 2), 'ledger dash lengths and gaps follow horizontal zoom');
 }
 
-// The A#0/A#7 time grid scales with the viewport; saved manual horizontal zoom is ignored.
+// The C#1/A#7 time grid scales with the viewport; saved manual horizontal zoom is ignored.
 for (const width of [240, 480, 1000, 1912, 3000]) {
     const { roll, clip, rollHost } = setup();
     const cv = roll.surface.cv;
@@ -5114,7 +5122,7 @@ for (const width of [240, 480, 1000, 1912, 3000]) {
     flush();
     const gridX = Math.min(VEL_WIDTH, width / 2) + 24;
     const kw = (width - ROLL_SB - gridX) / 128;
-    const left = gridX + 22.5 * kw;
+    const left = gridX + 25.5 * kw;
     const right = gridX + 106.5 * kw;
     const bands = cv.drawing.filter(([op, x, , , , color]) => op === 'fillRect' && color === 'rgba(0, 0, 0, 0.10)' && x >= gridX);
     assert.ok(bands.length > 0);

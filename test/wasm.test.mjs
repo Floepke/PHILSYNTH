@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { PatchRuntime } from '../src/patch.js';
 import { addImage, addSample } from '../src/samples.js';
 import { createRecordingBuffer, RecordingBuffer } from '../src/audioeditor/recordingbuffer.js';
+import { SPECTRA_SAMPLE_SECONDS } from '../src/modules/spectra.sample.js';
 
 globalThis.sampleRate = 48000;
 const { KERNELS } = await import('../src/dsp/kernels.js');
@@ -691,7 +692,7 @@ for (const type of ['SAMPLER', 'WAVETABLE', 'SPECTRA']) {
         const folder = await root.addModule('PATCH');
         const midi = await folder.inst.patch.addModule('MULTIMIDI');
         const nested = await folder.inst.patch.addModule('PATCH');
-        const entry = await nested.inst.patch.addModule('SPECTRA', { values: { sampleLength: 15 } });
+        const entry = await nested.inst.patch.addModule('SPECTRA', { values: { sampleLength: SPECTRA_SAMPLE_SECONDS } });
         nested.inst.patch.connect(entry.id, 0);
         folder.inst.patch.connect(midi.id, nested.id);
         folder.inst.patch.connect(nested.id, 0);
@@ -703,12 +704,12 @@ for (const type of ['SAMPLER', 'WAVETABLE', 'SPECTRA']) {
         assert.equal(copies().length, 16);
         assert.equal(workers.length, 1, 'nested copies share one generation worker');
         assert.equal(workers[0].requests.length, 1);
-        assert.equal(workers[0].requests[0].seconds, 15, 'saved length reaches shared generation');
-        assert.equal(nested.inst.patch.toJSON().modules.find(m => m.id === entry.id).values.sampleLength, 15, 'sample length is serialized as a controller');
+        assert.equal(workers[0].requests[0].seconds, SPECTRA_SAMPLE_SECONDS, 'saved length reaches shared generation');
+        assert.equal(nested.inst.patch.toJSON().modules.find(m => m.id === entry.id).values.sampleLength, SPECTRA_SAMPLE_SECONDS, 'sample length is serialized as a controller');
         assert.equal(counts.banks, 1, '16 native kernels allocate only one initial PCM bank');
         assert.equal(new Set(copies().map(e => h.kernel(e.inst.node).sampleEntry)).size, 1);
         const request = workers[0].requests[0];
-        const data = new Float32Array(96000 * 15).fill(0.1);
+        const data = new Float32Array(96000 * SPECTRA_SAMPLE_SECONDS).fill(0.1);
         const readsBeforeStage = counts.reads;
         const originalImul = Math.imul;
         let hashes = 0;
@@ -716,7 +717,7 @@ for (const type of ['SAMPLER', 'WAVETABLE', 'SPECTRA']) {
         try {
             workers[0].onmessage({ data: { revision: request.revision, mode: request.mode, sample: data } });
         } finally { Math.imul = originalImul; }
-        assert.equal(hashes, 0, 'immutable frames do not hash 1.44M samples per PATCH copy');
+        assert.equal(hashes, 0, 'immutable frames do not hash PCM samples per PATCH copy');
         assert.equal(counts.reads - readsBeforeStage, 1, 'one PCM upload, no per-copy content comparisons');
         assert.equal(counts.banks, 2, 'all copies share one upcoming PCM bank');
         assert.equal(new Set(copies().map(e => h.kernel(e.inst.node).nextEntry)).size, 1);
