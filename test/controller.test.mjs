@@ -48,6 +48,7 @@ globalThis.document = { createElement: () => new Element(), getElementById: (id)
 globalThis.window = new EventTarget();
 
 const { createController } = await import('../src/controller.js');
+const { toNorm } = await import('../src/params.js');
 const { CONTROLLER_COLORS, controllerColor } = await import('../src/controllercolors.js');
 const { getModule } = await import('../src/modules/index.js');
 const { lfoRateHz, SYNCED_FREQS } = await import('../src/modules/lfo.dsp.js');
@@ -127,8 +128,9 @@ for (const type of ['LFO', 'VIBRATO']) {
     assert.equal(el.classes.has('ticked'), true, `${type}: synced shows ticks`);
     assert.equal(el.props['--tick-pos'].split(',').length, SYNCED_FREQS.length);
     fire(el, 'pointerdown', { clientX: 0 });
+    const dragDistance = 100 * (toNorm(p, 0.25) - toNorm(p, values.freq));
     for (let x = 1; x <= 40; x++) {
-        fire(el, 'pointermove', { clientX: -x });
+        fire(el, 'pointermove', { clientX: dragDistance * x / 40 });
         assert.ok(SYNCED_FREQS.includes(values.freq), `${type}: drag snaps (${values.freq})`);
     }
     fire(el, 'pointerup');

@@ -101,10 +101,11 @@ export default class FilterKernel extends Kernel {
         let v = this.lfoLast;
         if (need) switch (p.lfoShape | 0) {
             case 1: v = 1 - 4 * Math.abs(ph - 0.5); break; // triangle
-            case 2: v = 2 * ph - 1; break; // saw
+            case 2: v = 2 * ph - 1; break; // saw1
             case 3: v = ph < 0.5 ? 1 : -1; break; // square
             case 4: v = this.lfoHold; break; // sample & hold
             case 5: { const k = ph * ph * (3 - 2 * ph); v = this.lfoFrom + (this.lfoTo - this.lfoFrom) * k; break; } // random smooth ramps
+            case 6: v = 1 - 2 * ph; break; // saw2
             default: v = Math.sin(2 * Math.PI * ph);
         }
         this.lfoPhase += p.lfoRate / sampleRate;

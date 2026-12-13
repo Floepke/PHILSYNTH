@@ -1179,6 +1179,7 @@ for (let type = 0; type <= 12; type++) {
             [0, param('type', type)], [0, param('resonance', 0.7)], [0, param('slope', type % 4)], [0, param('gain', 9)],
             [0, param('cutoff', 900)], [0, param('vowel', 1.6)], [10, param('drive', 0.5)], [20, param('lfoDepth', 1.5)],
             [20, param('lfoRate', 3)], [40, param('lfoShape', 1)], [60, param('lfoShape', 2)], [80, param('lfoShape', 3)],
+            [85, param('lfoShape', 6)],
             [90, param('cutoff', 4000)], [95, param('mix', 0.6)], [96, param('level', 0.8)],
         ],
     });

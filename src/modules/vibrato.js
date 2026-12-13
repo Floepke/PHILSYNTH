@@ -18,7 +18,7 @@ export default {
     params: [
         { id: 'wave', controllerGroup: 4, label: 'Waveform', min: 0, max: 1, default: 0, step: 1, options: ['Sine', 'Triangle'] },
         { id: 'unit', controllerGroup: 9, label: 'Frequency Unit', min: 0, max: UNITS.length - 1, default: 0, step: 1, options: UNITS },
-        { id: 'freq', controllerGroup: 9, label: 'Frequency', min: 0.01, max: 50, default: 5, scale: 'log', format: formatFreq, snapValues: freqSnaps },
+        { id: 'freq', controllerGroup: 9, label: 'Frequency', min: 0.01, max: 48000, default: 5, scale: 'log', format: formatFreq, snapValues: freqSnaps },
         { id: 'phase', controllerGroup: 8, label: 'Set Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },
         { id: 'amp', controllerGroup: 8, label: 'Amp', min: 0, max: 200, default: 25, step: 1, format: (v) => `±${Math.round(v)} cents` },
     ],

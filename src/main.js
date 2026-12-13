@@ -1554,6 +1554,7 @@ function select(s) {
     });
     // display in the controller panel (e.g. the OSC waveform preview)
     view = entry.def.view?.(entry, {
+        sampleRate: engine.ctx.sampleRate ?? 48000,
         songFacts: () => ({ ...songFacts(songLayers(engine.root, engine.song)), createdAt: engine.createdAt, modifiedAt: engine.modifiedAt }),
         color: colorOf(entry) ?? entry.def.color,
         setParam: (id, v) => { current().setParam(entry.id, id, v); refresh(); }, // e.g. dragging an EQ band

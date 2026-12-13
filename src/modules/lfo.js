@@ -32,7 +32,7 @@ export const freqSnaps = (values) => {
 export function formatFreq(v, values) {
     const unit = values?.unit | 0;
     if (unit === MIDI_UNIT) return 'MIDI pitch (ignored)';
-    if (!unit) return `${v < 1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : v.toFixed(1)} Hz`;
+    if (!unit) return `${v < 1 ? v.toFixed(3) : v < 10 ? v.toFixed(3) : v.toFixed(3)} Hz`;
     const p = syncedPeriod(v);
     return `${FRACTIONS[+p.toFixed(3)] ?? p} × ${UNITS[unit]}`;
 }
@@ -51,7 +51,7 @@ export default {
     params: [
         { id: 'wave', controllerGroup: 4, label: 'Waveform', min: 0, max: 7, default: 0, step: 1, options: ['Sine', 'Triangle', 'Saw1', 'Square', 'Random (smooth step)', 'Random (steps)', 'Random (linear)', 'Saw2'] },
         { id: 'unit', controllerGroup: 9, label: 'Frequency Unit', min: 0, max: UNITS.length - 1, default: 0, step: 1, options: UNITS },
-        { id: 'freq', controllerGroup: 9, label: 'Frequency', min: 0.01, max: 50, default: 1, scale: 'log', format: formatFreq, snapValues: freqSnaps },
+        { id: 'freq', controllerGroup: 9, label: 'Frequency', min: 0.001, max: 48000, default: 1, scale: 'log', format: formatFreq, snapValues: freqSnaps },
         { id: 'phase', controllerGroup: 8, label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },
         { id: 'amp', controllerGroup: 8, label: 'Amplitude', min: 0, max: 100, default: 100, step: 0.01, format: pct },
         ...outParams(),

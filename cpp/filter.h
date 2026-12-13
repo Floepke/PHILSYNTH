@@ -82,6 +82,7 @@ struct Filter : Kernel {
             case 3: v = ph < 0.5 ? 1 : -1; break;
             case 4: v = lfoHold; break;
             case 5: { const double k = ph * ph * (3 - 2 * ph); v = lfoFrom + (lfoTo - lfoFrom) * k; break; }
+            case 6: v = 1 - 2 * ph; break;
             default: v = sin(2 * PI * ph);
         }
         lfoPhase += p[LFO_RATE] / sr;

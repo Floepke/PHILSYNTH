@@ -431,6 +431,7 @@ app.whenReady().then(async () => {
         console.log('Clip color menu, multi-selection, undo, cancel and inheritance UI tests passed');
         for (const [type, titles] of [
             ['OSC', ['Waveform', 'ADSR envelope']],
+            ['FILTER', ['Frequency response']],
             ['ADSR', ['ADSR envelope']],
             ['OPERATOR', ['ADSR envelope']],
             ['ENVELOPE', ['Envelope curve']],

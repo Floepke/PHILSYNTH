@@ -58,7 +58,7 @@ struct Vibrato : Kernel {
             if (ran) corr += depth * (offset(phase, wave) - offset(phase, w));
             wave = w;
         } else if (id == UNIT) unit = (int)clampd(num(jsRound(v), 0), 0, 3);
-        else if (id == FREQ) freq = clampd(num(v, 0.01), 0.01, 50);
+        else if (id == FREQ) freq = clampd(num(v, 0.01), 0.01, 48000);
         else if (id == AMP) amp = clampd(num(v, 0), 0, 200);
         else if (id == PHASE) {
             const double p = num(v, 0);
@@ -112,7 +112,7 @@ struct Vibrato : Kernel {
             corr -= corr * smooth;
             if (silentTail) {
                 phase += inc;
-                if (phase >= 1) phase -= 1;
+                if (phase >= 1) phase -= floor(phase);
                 pos = pos + 1 == size ? 0 : pos + 1;
                 continue;
             }
@@ -136,7 +136,7 @@ struct Vibrato : Kernel {
                 if (y != 0) live = true;
             }
             phase += inc;
-            if (phase >= 1) phase -= 1;
+            if (phase >= 1) phase -= floor(phase);
             pos = pos + 1 == size ? 0 : pos + 1;
         }
         return live ? 1 : 0;

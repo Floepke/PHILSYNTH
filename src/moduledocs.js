@@ -296,13 +296,16 @@ export const DOCS = {
             resonance: 'Emphasis at the cutoff frequency (Q): high values ring or whistle. For the comb filters it sets the feedback, i.e. how long the comb tones ring.',
             gain: 'Boost or cut of the Bell and shelf types, ±24 dB. Only for the EQ types.',
             drive: 'Soft saturation of the input before the filter: warms and thickens the sound (0 = clean).',
-            lfoShape: 'Waveform of the built-in cutoff LFO: Sine, Triangle, Saw, Square, Sample & hold or Random.',
+            lfoShape: 'Waveform of the built-in cutoff LFO: Sine, Triangle, Saw1 (rising), Square, Sample & hold, Random or Saw2 (falling).',
             lfoRate: 'Speed of the built-in LFO, 0.02–20 Hz.',
             lfoDepth: 'How far the LFO moves the cutoff, in octaves (0 = LFO off).',
             mix: 'Balance between the unfiltered (dry) and the filtered (wet) signal.',
             level: 'Output level after the filter (0–2×).',
         },
-        notes: [],
+        notes: [
+            'The frequency-response graph below the controllers uses a logarithmic frequency axis, with labels from 32 Hz to 16 kHz and a −60 to +24 dB range. It follows the selected type, slope, cutoff, resonance, EQ gain, vowel, dry/wet mix and output level.',
+            'This is a static small-signal response, not a live spectrum analyzer. Drive shows its small-signal gain; saturation and the built-in LFO movement are not simulated.',
+        ],
     },
 
     FORMANT: {
@@ -452,7 +455,7 @@ export const DOCS = {
         params: {
             wave: 'Shape the pitch follows. <i>Sine</i> sweeps smoothly and slows down at the top and bottom. <i>Triangle</i> moves the pitch at a constant speed and turns sharply at the top and bottom.',
             unit: '<i>Hz</i>: Frequency is in cycles per second. <i>1/4, 1/8, 1/16</i>: Frequency picks a length in note values, synced to the BPM of this patch\'s Output, like the LFO.',
-            freq: 'Vibrato rate, 0.01–50 Hz (or a synced note length with Frequency Unit; the slider then snaps to the note lengths).',
+            freq: 'Vibrato rate, 0.01–48000 Hz (or a synced note length with Frequency Unit; the slider then snaps to the note lengths).',
             phase: 'Where in its cycle the vibrato starts (0–100 % = 0–360°; 0 % = centre pitch, rising; 25 % = top). Applied when the project loads and after a panic (<kbd>\'</kbd> twice: stop, then panic), so a song always starts the vibrato at the same point. Turning it while running does not jump.',
             amp: 'Pitch depth, 0–200 cents up and about as much down (100 cents = one semitone). The depth stays the same at any Frequency.',
         },
@@ -499,7 +502,7 @@ export const DOCS = {
         params: {
             mode: 'Controller 10. Controller Modulation (default) drives Out Controller of connected modules and ignores incoming audio. Amp (audio modulation) multiplies incoming sound by the wave. Panning (audio modulation) balances incoming stereo sound: Out Min / Out Max set the pan range (0 % left, 50 % center, 100 % right). The center preserves both channels; toward either side the opposite channel is reduced linearly.',
             enabled: 'On (default) runs the LFO. Off pauses it at its current phase and stops changing controllers: you can choose Out Controller or adjust its range without altering connected controllers. In both audio modes, Off passes the original input sound through unchanged, ignoring amplitude and pan settings. On resumes from the remembered phase. Incoming MIDI notes still set Phase plus the note phase while paused; changing the Phase controller alone does not reset an already-running LFO.',
-            freq: 'Speed of the wave: 0.01–50 Hz, or (with a synced Frequency Unit) a cycle length in note values, which the slider snaps to. Ignored with Frequency Unit MIDI Pitch.',
+            freq: 'Speed of the wave: 0.001–48000 Hz, or (with a synced Frequency Unit) a cycle length in note values, which the slider snaps to. Ignored with Frequency Unit MIDI Pitch.',
             unit: 'Hz runs freely; 1/4, 1/8 or 1/16 syncs the cycle to note lengths at the BPM of this patch level\'s Output. <i>MIDI Pitch</i> runs the wave at the frequency of the incoming note (A4 = 440 Hz), following pitch bends; Frequency is ignored. Notes come from a clip sent to the LFO or a MULTIMIDI (or other MIDI module) cabled into it. With no note held it keeps the last pitch; before the first note it stands still.',
             wave: 'Shape of the wave: Sine, Triangle, Saw1 (rising), Saw2 (falling), Square, Random (smooth step) (smoothstep ramps between random values), Random (steps) (holds a random value, choosing a new one each Frequency cycle), or Random (linear) (straight ramps between random values).',
             duty: 'Controller 11, shown only for the Square waveform: the part of each cycle the square stays high (0–100 %). 50 % (default) is the classic square; lower values give short high pulses, higher values long ones. 0 % stays low and 100 % stays high. Other waveforms ignore it.',

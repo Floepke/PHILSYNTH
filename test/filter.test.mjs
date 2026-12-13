@@ -1,6 +1,7 @@
 // Run: node test/filter.test.mjs   (runs the real DSP kernel)
 import assert from 'node:assert/strict';
 import { loadKernel } from './kernelproc.mjs';
+import { filterResponseDb } from '../src/modules/filterview.js';
 
 const SR = 48000;
 const Proc = await loadKernel('filter.dsp.js', SR);
@@ -34,6 +35,15 @@ const near = (v, target, tol, msg) => assert.ok(Math.abs(v - target) <= tol, `${
 const below = (v, max, msg) => assert.ok(v < max, `${msg}: ${v.toFixed(2)} dB (want < ${max})`);
 const fc = 1000;
 const base = { cutoff: fc, resonance: 0.08 };
+
+for (let type = 0; type <= 12; type++) {
+    const params = { ...base, cutoff: 1100, type, slope: 1, gain: 9, vowel: 1.5, mix: 0.7, level: 0.8 };
+    near(gainDb(params, 1500, { amp: 0.0001 }), filterResponseDb(params, 1500, SR), 0.15,
+        `visualizer matches small-signal DSP type ${type}`);
+}
+assert.equal(filterResponseDb({ mix: 0, level: 1 }, 1000), 0, 'dry-only response is flat');
+assert.ok(filterResponseDb({ type: 0, cutoff: 1000, slope: 3 }, 8000) <
+    filterResponseDb({ type: 0, cutoff: 1000, slope: 0 }, 8000), 'visualizer reflects slope');
 
 // Low-pass, all slopes: passband ~0 dB, stopband falls steeper per slope
 const lpStop = [0, 1, 2, 3].map((slope) => {
@@ -140,7 +150,7 @@ Math.random = realRandom;
     const def = (await import('../src/modules/filter.js')).default;
     const shapeParam = def.params.find((p) => p.id === 'lfoShape');
     assert.equal(shapeParam.options[5], 'Random');
-    assert.equal(shapeParam.max, 5);
+    assert.equal(shapeParam.max, 6);
     const ids = def.params.map((p) => p.id);
     assert.ok(ids.indexOf('lfoShape') < ids.indexOf('lfoRate'), 'controller numbering unchanged');
 
@@ -162,6 +172,19 @@ Math.random = realRandom;
     // it modulates the cutoff: output differs from a steady filter
     const g1 = gainDb({ type: 0, cutoff: 500, lfoShape: 5, lfoRate: 8, lfoDepth: 3 }, 1000, { seconds: 1 });
     assert.ok(Number.isFinite(g1));
+}
+
+// Saw2 is the opposite of Saw1, including at the cycle wrap.
+{
+    const rising = make({ lfoShape: 2, lfoRate: 20 });
+    const falling = make({ lfoShape: 6, lfoRate: 20 });
+    for (let i = 0; i <= SR / 20; i++) {
+        const a = rising.lfo();
+        const b = falling.lfo();
+        assert.equal(b, -a, `opposite saw ramps at sample ${i}`);
+        if (i === 0) assert.equal(b, 1, 'Saw2 starts at the positive peak');
+        if (i === SR / 40) assert.ok(Math.abs(b) < 1e-12, 'Saw2 crosses zero halfway through');
+    }
 }
 
 // Cutoff movement reuses settled Q/gain work, but edits and type changes invalidate it.

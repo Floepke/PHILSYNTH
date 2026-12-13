@@ -19,7 +19,7 @@ assert.deepEqual(def.params[1].options, ['Hz', '1/4', '1/8', '1/16'], 'no MIDI P
 assert.equal(def.acceptsMidi, false);
 assert.ok(def.hasInput && def.hasOutput);
 assert.equal(def.params[1].format ?? null, null);
-assert.equal(def.params[2].format(5, { unit: 0 }), '5.00 Hz');
+assert.equal(def.params[2].format(5, { unit: 0 }), '5.000 Hz');
 assert.equal(def.params[3].format(0.25), '25 % (90°)');
 assert.equal(def.params[4].format(25), '±25 cents');
 
@@ -103,6 +103,30 @@ for (const rate of [1, 12]) {
     assert.ok(slow.target <= MAX_DELAY * SR / MAX_OFFSET[0] + 1e-6, 'depth limited to the delay line');
     measure(slow, 0.1); // stays in bounds
 }
+
+// Audio-rate frequencies remain finite and match the native DSP.
+for (const sr of [44100, SR]) for (const freq of [20000, 48000]) for (const wave of [0, 1]) {
+    globalThis.sampleRate = sr;
+    const js = fresh({ freq, wave, amp: 200 });
+    const Native = wasmKernels(instantiateDsp(readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))), sr).kernels.vibrato;
+    const native = new Native({});
+    for (const [id, value] of Object.entries({ freq, wave, amp: 200 })) native.param(id, value);
+    assert.equal(js.rate, freq, 'Hz rate is not clamped to the old maximum');
+    const a = [[new Float32Array(128), new Float32Array(128)]];
+    const b = [[new Float32Array(128), new Float32Array(128)]];
+    for (let block = 0; block < 64; block++) {
+        const input = Float32Array.from({ length: 128 }, (_, i) => Math.sin((block * 128 + i) * 0.1));
+        js.process([[input, input]], a);
+        native.process([[input, input]], b);
+        assert.ok(js.phase >= 0 && js.phase < 1, 'phase wraps even above the sample rate');
+        for (let ch = 0; ch < 2; ch++) for (let i = 0; i < 128; i++) {
+            assert.ok(Number.isFinite(a[0][ch][i]) && Number.isFinite(b[0][ch][i]), 'high-frequency output stays finite');
+            assert.ok(Math.abs(a[0][ch][i] - b[0][ch][i]) < 2e-5, `${freq} Hz wave ${wave}: JS/native parity`);
+        }
+    }
+    native.destroy();
+}
+globalThis.sampleRate = SR;
 
 // Set Phase: applied before the first block and on panic, never jumps while running
 {

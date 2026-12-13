@@ -66,7 +66,7 @@ export default class VibratoKernel extends Kernel {
             if (this.ran) this.corr += this.depth * (vibratoOffset(this.phase, this.wave) - vibratoOffset(this.phase, wave));
             this.wave = wave;
         } else if (id === 'unit') this.unit = Math.min(3, Math.max(0, Math.round(v) || 0));
-        else if (id === 'freq') this.freq = Math.min(50, Math.max(0.01, Number(v) || 0.01));
+        else if (id === 'freq') this.freq = Math.min(48000, Math.max(0.01, Number(v) || 0.01));
         else if (id === 'amp') this.amp = Math.min(200, Math.max(0, Number(v) || 0));
         else if (id === 'phase') {
             this.startPhase = wrap(Number(v) || 0);
@@ -125,7 +125,7 @@ export default class VibratoKernel extends Kernel {
             this.corr -= this.corr * this.smooth;
             if (silentTail) {
                 this.phase += inc;
-                if (this.phase >= 1) this.phase -= 1;
+                if (this.phase >= 1) this.phase -= Math.floor(this.phase);
                 this.pos = this.pos + 1 === size ? 0 : this.pos + 1;
                 continue;
             }
@@ -150,7 +150,7 @@ export default class VibratoKernel extends Kernel {
                 if (y !== 0) live = true;
             }
             this.phase += inc;
-            if (this.phase >= 1) this.phase -= 1;
+            if (this.phase >= 1) this.phase -= Math.floor(this.phase);
             this.pos = this.pos + 1 === size ? 0 : this.pos + 1;
         }
         return live;
