@@ -99,8 +99,11 @@ const Proc = await loadKernel('spectra.dsp.js', SR);
 assert.equal(KERNELS.spectra, Proc.Kernel);
 assert.ok(Object.hasOwn(SPECS, 'spectra'), 'SPECTRA has a native playback twin');
 const kernel = new Proc();
+assert.equal(kernel.dormant, true, 'an empty SPECTRA can be skipped');
 kernel.message({ type: 'sample', rate: SR, data: sample });
+assert.equal(kernel.dormant, true, 'a loaded SPECTRA without voices can be skipped');
 kernel.noteOn('note', 60, 1, 0);
+assert.equal(kernel.dormant, false, 'a note wakes SPECTRA before the next block');
 const left = new Float32Array(128);
 const right = new Float32Array(128);
 const outputs = [[left, right]];
@@ -124,6 +127,13 @@ assert.equal(kernel.oldSample, null, 'old sample is released after the swap');
 kernel.noteOff('note');
 for (let i = 0; i < 3; i++) kernel.process([], outputs);
 assert.equal(kernel.voices[0].stage, 0);
+assert.equal(kernel.dormant, true, 'SPECTRA sleeps again once the release ends');
+kernel.message({ type: 'sample', rate: SR, data: sample });
+assert.equal(kernel.dormant, false, 'an idle sample crossfade keeps SPECTRA awake');
+kernel.process([], outputs);
+kernel.process([], outputs);
+assert.equal(kernel.oldSample, null);
+assert.equal(kernel.dormant, true, 'SPECTRA sleeps after the idle crossfade');
 
 // A constant table isolates the audible envelope and Gain from waveform phase.
 const envKernel = new Proc();

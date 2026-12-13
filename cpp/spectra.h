@@ -91,6 +91,13 @@ struct Spectra : Osc {
         }
     }
 
+    // Idle with no crossfade running: process() would only write silence, so the graph may skip it.
+    bool dormant() const override {
+        if (oldSample || pendingSample) return false;
+        for (int vi = 0; vi < poly; vi++) if (voices[vi].stage) return false;
+        return true;
+    }
+
     double speed(double pitch) const { return (rate / sr) * pow(2, (pitch - 60) / 12); }
 
     void note(int type, double id, double pitch, double vel, double phase) override {

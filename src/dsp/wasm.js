@@ -193,7 +193,7 @@ function kernelClass(name, spec, x, heap, sr) {
             return true;
         }
 
-        get dormant() { return (name === 'operator' || name === 'amp') && !!x.ms_dormant(this.ptr); }
+        get dormant() { return (name === 'operator' || name === 'amp' || name === 'spectra') && !!x.ms_dormant(this.ptr); }
 
         destroy() {
             if (this.ptr) x.ms_destroy(this.ptr);

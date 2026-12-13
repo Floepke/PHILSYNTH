@@ -368,7 +368,10 @@ function compare(kind, { opts = {}, script = [], input = null, gaps = () => fals
         if (outPtrs && outW[0][0].buffer !== heap.memory.buffer) outW[0] = outPtrs.map((p) => heap.f32(p, N));
         const rw = wa.process(ins, outW) !== false;
         if (outPtrs && outW[0][0].buffer !== heap.memory.buffer) outW[0] = outPtrs.map((p) => heap.f32(p, N));
-        if (kind === 'spectra') assert.equal(wa.meter, js.meter, `SPECTRA cycle reports match at block ${b}`);
+        if (kind === 'spectra') {
+            assert.equal(wa.meter, js.meter, `SPECTRA cycle reports match at block ${b}`);
+            assert.equal(wa.dormant, js.dormant, `SPECTRA dormant flags match at block ${b}`);
+        }
         assert.equal(rw, rj, `${kind}: same silent flag at block ${b}`);
         if (!rj) continue; // silent outputs are undefined
         for (let c = 0; c < channels; c++) {

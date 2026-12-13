@@ -73,7 +73,7 @@ export default {
         { id: 'release', label: 'Release (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.001, step: 0.001 },
         // envelope stage shapes (adsrcurve.js): 0 = linear, +100 = analog RC, negative = mirrored
         ...curveParams(100),
-        { id: 'gain', controllerGroup: 6, label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+        { id: 'gain', controllerGroup: 8, label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
     ],
     linked: linkDecayRelease, // Sustain at 0: Decay and Release move together
     // waveform preview + ADSR editor (drags the Attack/Decay/Sustain/Release and Curve controllers)

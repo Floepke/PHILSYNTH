@@ -70,6 +70,13 @@ export default class SpectraKernel extends PolyKernel {
         this.sampleBlendStep = 1 / Math.max(1, Math.round(seconds * sampleRate));
     }
 
+    // Idle with no crossfade running: process() would only write silence, so the graph may skip it.
+    get dormant() {
+        if (this.oldSample || this.pendingSample) return false;
+        for (let vi = 0; vi < this.poly; vi++) if (this.voices[vi].stage) return false;
+        return true;
+    }
+
     speedOf(pitch) {
         return (this.sample.rate / sampleRate) * (SPECTRA_ROOT_HZ / SPECTRA_TABLE_ROOT_HZ) * 2 ** ((pitch - SPECTRA_ROOT_KEY) / 12);
     }

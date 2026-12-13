@@ -39,7 +39,7 @@ export default {
         { id: 'lfoShape', controllerGroup: 8, label: 'LFO shape', min: 0, max: 6, default: 0, step: 1, options: ['Sine', 'Triangle', 'Saw1', 'Square', 'Sample & hold', 'Random', 'Saw2'] },
         { id: 'lfoRate', controllerGroup: 8, label: 'LFO rate', min: 0.02, max: 20, default: 1, scale: 'log', format: (v) => `${v.toFixed(v < 1 ? 2 : 1)} Hz` },
         { id: 'lfoDepth', controllerGroup: 8, label: 'LFO depth', min: 0, max: 4, default: 0, step: 0.01, format: (v) => `${v.toFixed(2)} oct` },
-        { id: 'mix', controllerGroup: 15, label: 'Dry / wet', min: 0, max: 1, default: 1, step: 0.0001, format: (v) => `${pctNum(v * 100)}%` },
+        { id: 'mix', controllerGroup: 1, label: 'Dry / wet', min: 0, max: 1, default: 1, step: 0.0001, format: (v) => `${pctNum(v * 100)}%` },
         { id: 'level', controllerGroup: 6, label: 'Output level', min: 0, max: 2, default: 1, step: 0.01 },
     ],
     create(_ctx, _def, host) {
