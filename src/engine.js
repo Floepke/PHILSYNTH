@@ -108,6 +108,8 @@ export class Engine {
         this.dsp = null; // DspHost: all module DSP runs in one AudioWorklet (engine.worklet.js)
         this.onCpu = null;
         this.song = emptySong(); // clips + notes of the TimeLine (song.js)
+        this.createdAt = new Date().toISOString();
+        this.modifiedAt = null;
         this.dspInfo = null; // { dsp: 'wasm' | 'js', error? } reported by the engine worklet
         this.mics = null; // MicHub (src/mics.js); none in offline renders
     }
@@ -277,7 +279,7 @@ export class Engine {
     createPatch(sink) { return PatchRuntime.create(this, sink); }
 
     saveProject() {
-        return createProjectSnapshot(this.root.toJSON(), this.song);
+        return createProjectSnapshot(this.root.toJSON(), this.song, { createdAt: this.createdAt, modifiedAt: this.modifiedAt });
     }
 
     async loadProject(data) {
@@ -288,6 +290,8 @@ export class Engine {
             importSamples(data.samples); // audio of SAMPLER / WAVETABLE modules (see src/samples.js)
             await this.root.load(data.patch);
             this.song = normalizeSong(data.song);
+            this.createdAt = data.createdAt ?? null;
+            this.modifiedAt = data.modifiedAt ?? null;
         } finally { this.loadingProject = false; }
         await this.syncSong();
     }

@@ -535,6 +535,7 @@ export const GUIDE = [
             {
                 title: 'Layout',
                 items: [
+                    'Select the <b>OUTPUT</b> module to see <b>Song facts</b>, including <b>Creation Timestamp</b> and <b>Modified Timestamp</b> in local time. New projects retain their creation date. Successful <b>Save</b> and <b>Save As</b> update the modified timestamp; autosave, canceled saves and undo/redo do not. A missing date is shown as —, including creation dates in older projects.',
                     'The pianoroll / automation / audio editors, patcher and TimeLine are stacked top to bottom. Drag the upper divider to resize the editors and patcher, or the lower divider to resize the patcher and TimeLine; dragging to an edge hides a pane. Drag the vertical divider left or right to resize the controller panel. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project.',
                     'The upper divider shows the patch path on the left and the TimeLine transport buttons, play position and playhead time on the right. The lower divider holds the main menu, clip name, <i>Send to</i>, the Grid, Free timing and wall clock; the field names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) and the space around them drag the divider too, while the fields themselves remain editable. When it is too narrow, move the pointer along it to reveal its controls.',
                 ],

@@ -32,6 +32,7 @@ New `.phproject` saves are ZIP archives with a `project.json` manifest:
 ```text
 {
   format: "philsynth", version: 3,
+  createdAt: "2026-12-13T08:36:12.303Z", modifiedAt: null,
   patch: { modules, cables, ... },
   song: { clips, sigs, selected, snap, nextId, mutes, solos, ... },
   view: { path, cams, cameraSize, seq, analyse, layers, panelScrolls, editorFolds },
@@ -80,6 +81,16 @@ back to `samples` before constructing modules; legacy autosaves with inline
 `samples` remain readable and migrate on their next autosave. Autosave also
 stores document metadata (`doc`), which is not part of a manual save.
 Preferences are stored separately.
+
+`createdAt` and `modifiedAt` are project-level ISO 8601 UTC timestamp strings,
+or `null` when unknown. A new project captures `createdAt` once; opening and
+Save As preserve it. Each successful manual Save / Save As writes a fresh
+`modifiedAt` into the archive and commits the same value to the live project.
+Canceled or failed saves do not change the live timestamps. Autosave persists
+the existing values without advancing them; undo/redo preserves the current
+values, and timestamps do not affect dirty state or undo keys. Older projects
+may omit both fields and load with unknown timestamps rather than invented
+creation dates. OUTPUT Song facts displays these dates in local time.
 
 `view.editorFolds` stores module mini-editor open states. Each outer key is the
 JSON-encoded module path: nested PATCH module IDs followed by the module ID,

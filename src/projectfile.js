@@ -36,9 +36,10 @@ export function suggestName(name) {
 }
 
 // fingerprint(): what counts as a change (the project without view / selection state)
-// serialize(): captures the file state, returning an async encoder
+// serialize({ modifiedAt }): captures the file state, returning an async encoder
+// onSaved({ modifiedAt }): commits the timestamp only after a successful manual file save
 // onChange(doc): name or dirty state may have changed
-export function createProjectFile({ fingerprint, serialize, backend, getAudioAssets = null, onChange = () => {} }) {
+export function createProjectFile({ fingerprint, serialize, backend, getAudioAssets = null, onChange = () => {}, onSaved = () => {} }) {
     let doc = { name: UNTITLED, ref: null, savedHash: null, diskVersion: null };
     const current = () => hashText(JSON.stringify(fingerprint()));
     const changed = () => onChange(api.info());
@@ -49,9 +50,11 @@ export function createProjectFile({ fingerprint, serialize, backend, getAudioAss
 
     async function write(save) {
         const hash = current(); // what is being written, even if edits happen while the dialog is open
-        const encode = serialize();
+        const modifiedAt = new Date().toISOString();
+        const encode = serialize({ modifiedAt });
         const result = await save(encode);
         if (!result) return null;
+        onSaved({ modifiedAt });
         set({ name: result.name, ref: result.ref ?? null, savedHash: hash, diskVersion: encode.diskVersion ?? 2 });
         return result.name;
     }

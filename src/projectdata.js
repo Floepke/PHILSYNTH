@@ -6,6 +6,8 @@ import { PROJECT_FORMAT, MODULE_FORMAT, isProject } from './fileformat.js';
   * @property {number} version Legacy JSON envelope version, not the ZIP version.
   * @property {object} patch Serialized patch, owned by PatchRuntime.
   * @property {object} song Root song model.
+  * @property {string|null} [createdAt] UTC creation timestamp, unknown for older projects.
+  * @property {string|null} [modifiedAt] UTC timestamp of the last manual file save.
   * @property {object} [view] Optional UI state, added by the caller.
   *
   * A project ZIP manifest preserves snapshot fields, replaces samples with assets, and uses the
@@ -17,12 +19,18 @@ export const CURRENT_ARCHIVE_VERSION = 3;
 // The runtime snapshot retains the v1 envelope used by autosave and undo; it is not a disk manifest.
 // The patch is serialized by its runtime; the song is the live model until the caller serializes it.
 /** @returns {ProjectSnapshot} */
-export function createProjectSnapshot(patch, song) {
-    return { format: PROJECT_FORMAT, version: 1, patch, song };
+export function createProjectSnapshot(patch, song, timestamps = {}) {
+    return { format: PROJECT_FORMAT, version: 1, patch, song, ...timestamps };
 }
 
 export function checkProjectShape(data) {
     if (!isProject(data) || !Array.isArray(data.patch?.modules)) throw new Error('Not a PHILSYNTH project file');
+    for (const key of ['createdAt', 'modifiedAt']) {
+        const value = data[key];
+        if (value != null && (typeof value !== 'string' || !Number.isFinite(Date.parse(value)))) {
+            throw new Error(`Invalid project ${key} timestamp`);
+        }
+    }
 }
 
 export function checkProjectData(data, version) {

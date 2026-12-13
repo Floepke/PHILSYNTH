@@ -29,18 +29,21 @@ const makeProject = (marker) => ({ format: 'philsynth', version: 1, patch: { mod
     const patch = { modules: [], cables: [] }, song = { clips: [] };
     const snapshot = createProjectSnapshot(patch, song);
     assert.deepEqual(snapshot, { format: 'philsynth', version: 1, patch, song });
-    const input = { ...snapshot, view: { path: [2] }, custom: { future: true }, samples: { old: 'inline' } };
+    const timestamps = { createdAt: '2026-12-01T10:20:30.000Z', modifiedAt: '2026-12-13T08:36:12.303Z' };
+    const input = { ...snapshot, ...timestamps, view: { path: [2] }, custom: { future: true }, samples: { old: 'inline' } };
     const assets = { image: { kind: 'image', path: 'media/images/1.png' } };
     const audioFiles = { audio: { path: 'media/audioFiles/1.wav' } };
     const manifest = createProjectManifest(input, 3, assets, audioFiles);
     assert.equal(manifest.version, 3);
     assert.equal(Object.hasOwn(manifest, 'samples'), false);
-    assert.deepEqual(readProjectManifest(manifest, 3), { data: { ...snapshot, version: 3, view: input.view, custom: input.custom }, assets, audioFiles });
+    assert.deepEqual(readProjectManifest(manifest, 3), { data: { ...snapshot, ...timestamps, version: 3, view: input.view, custom: input.custom }, assets, audioFiles });
     assert.deepEqual(input.samples, { old: 'inline' }, 'conversion does not mutate its input');
     const old = createProjectManifest(input, 2, assets);
     assert.equal(old.version, 2);
     assert.equal(Object.hasOwn(old, 'audioFiles'), false);
-    assert.deepEqual(readProjectManifest(old, 2).data, { ...snapshot, version: 2, view: input.view, custom: input.custom });
+    assert.deepEqual(readProjectManifest(old, 2).data, { ...snapshot, ...timestamps, version: 2, view: input.view, custom: input.custom });
+    assert.throws(() => readProjectManifest({ ...manifest, createdAt: 'not a date' }, 3), /createdAt timestamp/);
+    assert.throws(() => readProjectManifest({ ...manifest, modifiedAt: 123 }, 3), /modifiedAt timestamp/);
     const module = { modules: [{ id: 1, type: 'OSC' }], cables: [] };
     const moduleManifest = createModuleManifest(module, assets, audioFiles);
     assert.deepEqual(readModuleManifest(moduleManifest).data, { ...module, format: 'philsynth-module', version: 3 });
@@ -386,6 +389,69 @@ async function projectEngine() {
     engine.dsp = dsp;
     engine.root = await PatchRuntime.create(engine, dsp.destination);
     return engine;
+}
+
+// Manual saves commit the timestamp written to disk; snapshots, cancellation and failures do not.
+{
+    const beforeCreation = Date.now();
+    const engine = await projectEngine();
+    try {
+        const createdAt = engine.createdAt;
+        assert.ok(Date.parse(createdAt) >= beforeCreation && Date.parse(createdAt) <= Date.now());
+        let mode = 'save', archive;
+        const write = async (serialize) => {
+            if (mode === 'cancel') return null;
+            if (mode === 'fail') throw new Error('Timestamp save failed');
+            archive = await serialize();
+            return { name: 'timestamps.phproject', ref: '/timestamps.phproject' };
+        };
+        const file = createProjectFile({
+            fingerprint: () => {
+                const { createdAt: _createdAt, modifiedAt: _modifiedAt, ...model } = engine.saveProject();
+                return model;
+            },
+            serialize: ({ modifiedAt }) => prepareCurrentProjectArchive({ ...engine.saveProject(), modifiedAt }),
+            onSaved: ({ modifiedAt }) => { engine.modifiedAt = modifiedAt; },
+            backend: { save: (_ref, serialize) => write(serialize), saveAs: (_name, serialize) => write(serialize) },
+        });
+        file.reset();
+        mode = 'cancel';
+        assert.equal(await file.save(), null);
+        assert.equal(engine.modifiedAt, null, 'canceling the first save keeps an unsaved timestamp');
+        mode = 'save';
+        const beforeSave = Date.now();
+        await file.save();
+        let saved = (await readStreamedProjectArchive(archive)).data;
+        const firstModified = saved.modifiedAt;
+        assert.ok(Date.parse(firstModified) >= beforeSave && Date.parse(firstModified) <= Date.now());
+        assert.equal(saved.createdAt, createdAt);
+        assert.equal(engine.modifiedAt, firstModified, 'live timestamp equals the archive timestamp');
+        assert.equal(file.isDirty(), false, 'timestamp updates do not make the saved document dirty');
+        const autosave = JSON.parse(jsonFileText(engine.saveProject()));
+        await engine.loadProject(autosave);
+        assert.equal(engine.createdAt, createdAt, 'JSON/autosave restores creation without replacing it');
+        assert.equal(engine.modifiedAt, firstModified, 'JSON/autosave leaves the last manual save unchanged');
+        mode = 'cancel';
+        assert.equal(await file.saveAs(), null);
+        mode = 'fail';
+        await assert.rejects(file.save(), /Timestamp save failed/);
+        assert.equal(engine.modifiedAt, firstModified, 'canceled and failed saves retain the last successful timestamp');
+        mode = 'save';
+        await new Promise(resolve => setTimeout(resolve, 2));
+        await file.saveAs();
+        saved = (await readStreamedProjectArchive(archive)).data;
+        assert.equal(saved.createdAt, createdAt, 'Save As preserves project creation');
+        assert.notEqual(saved.modifiedAt, firstModified, 'Save As advances the manual save timestamp');
+        assert.equal(engine.modifiedAt, saved.modifiedAt);
+        assert.equal(file.isDirty(), false);
+        await engine.loadProject(saved);
+        assert.equal(engine.createdAt, createdAt, 'archive load preserves creation');
+        assert.equal(engine.modifiedAt, saved.modifiedAt, 'archive load preserves modification');
+        const { createdAt: _createdAt, modifiedAt: _modifiedAt, ...legacy } = engine.saveProject();
+        await engine.loadProject(legacy);
+        assert.equal(engine.createdAt, null, 'older projects do not receive invented creation dates');
+        assert.equal(engine.modifiedAt, null);
+    } finally { engine.root.destroy(); }
 }
 
 {

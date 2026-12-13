@@ -77,7 +77,7 @@ export default {
         heading.textContent = 'Song facts';
         const list = document.createElement('dl');
         const values = new Map();
-        for (const label of ['Song Length', 'Notes in project', 'Measures in project', 'Average frequency', 'Top 5 pitches']) {
+        for (const label of ['Creation Timestamp', 'Modified Timestamp', 'Song Length', 'Notes in Project', 'Measures in Project', 'Average Frequency', 'Top 5 Pitches']) {
             const name = document.createElement('dt');
             name.textContent = label;
             const value = document.createElement('dd');
@@ -89,11 +89,13 @@ export default {
         const refresh = () => {
             if (!api.songFacts) return;
             const data = api.songFacts();
+            values.get('Creation Timestamp').textContent = data.createdAt ? new Date(data.createdAt).toLocaleString() : '—';
+            values.get('Modified Timestamp').textContent = data.modifiedAt ? new Date(data.modifiedAt).toLocaleString() : '—';
             values.get('Song Length').textContent = data.duration;
-            values.get('Notes in project').textContent = String(data.notes);
-            values.get('Measures in project').textContent = String(data.measures);
-            values.get('Average frequency').textContent = data.averageFrequency === null ? '—' : `${data.averageFrequency.toFixed(2)} Hz`;
-            values.get('Top 5 pitches').textContent = data.topPitches.map(({ label, count }) => `${label}: ${count}`).join('\n') || '—';
+            values.get('Notes in Project').textContent = String(data.notes);
+            values.get('Measures in Project').textContent = String(data.measures);
+            values.get('Average Frequency').textContent = data.averageFrequency === null ? '—' : `${data.averageFrequency.toFixed(2)} Hz`;
+            values.get('Top 5 Pitches').textContent = data.topPitches.map(({ label, count }) => `${label}: ${count}`).join('\n') || '—';
         };
         refresh();
         return { el, refresh };

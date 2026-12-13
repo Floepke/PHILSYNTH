@@ -320,13 +320,18 @@ function projectEdits(project = engine.saveProject()) {
     // a clip's remembered piano-roll / lane scroll and zoom (editorView) is view state too,
     // in the song and in the TimeLines inside Patch modules
     const noViews = (k, v) => (k === 'editorView' ? undefined : v);
-    return JSON.stringify({ ...project, song: { ...project.song, selected: null } }, noViews);
+    const { createdAt: _createdAt, modifiedAt: _modifiedAt, ...model } = project;
+    return JSON.stringify({ ...model, song: { ...project.song, selected: null } }, noViews);
 }
 const projectFile = createProjectFile({
     fingerprint: () => JSON.parse(projectEdits()),
-    serialize: () => {
-        const project = { ...engine.saveProject(), view: viewState() };
+    serialize: ({ modifiedAt }) => {
+        const project = { ...engine.saveProject(), modifiedAt, view: viewState() };
         return prepareCurrentProjectArchive(project, recordingReferences(project).size ? getAudioAssets() : null);
+    },
+    onSaved: ({ modifiedAt }) => {
+        engine.modifiedAt = modifiedAt;
+        if (sel?.entry?.def.isOutput) panelRefresh?.();
     },
     getAudioAssets,
     backend: pickBackend(window, $('file')),
@@ -1557,7 +1562,7 @@ function select(s) {
     });
     // display in the controller panel (e.g. the OSC waveform preview)
     view = entry.def.view?.(entry, {
-        songFacts: () => songFacts(songLayers(engine.root, engine.song)),
+        songFacts: () => ({ ...songFacts(songLayers(engine.root, engine.song)), createdAt: engine.createdAt, modifiedAt: engine.modifiedAt }),
         color: colorOf(entry) ?? entry.def.color,
         setParam: (id, v) => { current().setParam(entry.id, id, v); refresh(); }, // e.g. dragging an EQ band
         setState: (st) => current().setState(entry.id, st), // e.g. the Output's comments
@@ -1950,7 +1955,8 @@ async function exportAudio() {
 }
 function emptyProject() {
     const values = Object.fromEntries(getModule('OUT').params.map((p) => [p.id, p.default]));
-    return createProjectSnapshot({ tempoStep: 0.01, modules: [{ id: 0, type: 'OUT', x: 560, y: 180, values }], cables: [] }, newSong());
+    return createProjectSnapshot({ tempoStep: 0.01, modules: [{ id: 0, type: 'OUT', x: 560, y: 180, values }], cables: [] }, newSong(),
+        { createdAt: new Date().toISOString(), modifiedAt: null });
 }
 
 // ---- boot ----
@@ -2086,7 +2092,7 @@ undoHistory = createHistory({
             project.song.selected = project.song.clips?.some((clip) => clip.id === selected) ? selected : null;
         }
         transport.stop();
-        await engine.loadProject(project);
+        await engine.loadProject({ ...project, createdAt: engine.createdAt, modifiedAt: engine.modifiedAt });
         path = patchAt(ids).map((level, i) => ({ ...level, cam: cameras[i] }));
         applyLayerView(layers);
         seq.reload({ preserveDividers: true });

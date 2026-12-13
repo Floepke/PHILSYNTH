@@ -1,4 +1,5 @@
 // Run: xvfb-run -a node_modules/.bin/electron test/history-ui.test.mjs
+// Add --timestamps-only to check project timestamps without the existing history/ruler cases.
 import assert from 'node:assert/strict';
 import { app, BrowserWindow } from 'electron';
 import { readFile } from 'node:fs/promises';
@@ -22,6 +23,7 @@ app.whenReady().then(async () => {
           this.root = await PatchRuntime.create(this, this.dsp.destination);
         };
         Object.defineProperty(navigator, 'requestMIDIAccess', { value: async () => Object.assign(new EventTarget(), { inputs: new Map() }) });
+        window.showOpenFilePicker = window.showSaveFilePicker = undefined;
         await import('/src/main.js');
       </script>`);
         server = http.createServer(async (req, res) => {
@@ -29,7 +31,7 @@ app.whenReady().then(async () => {
                 const path = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
                 if (path !== root && !path.startsWith(root + sep)) throw new Error('Invalid path');
                 let body = path === root ? index : await readFile(path);
-                if (path === resolve(root, 'src/main.js')) body += '\nwindow.historyTest = { engine, undoHistory, seq };\n';
+                if (path === resolve(root, 'src/main.js')) body += '\nwindow.historyTest = { engine, undoHistory, seq, projectFile, persist, select, newFile };\n';
                 res.writeHead(200, { 'Content-Type': /\.(m?js)$/.test(path) ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html' });
                 res.end(body);
             } catch {
@@ -48,6 +50,67 @@ app.whenReady().then(async () => {
             if (i > 100) throw new Error('Application did not initialize');
             await new Promise((resolve) => setTimeout(resolve, 20));
         }
+        const timestamps = await run(`(async () => {
+      const { engine, undoHistory, projectFile, persist, select, newFile } = window.historyTest;
+      const { readStreamedProjectArchive } = await import('/src/projectarchive.js');
+      const createURL = URL.createObjectURL;
+      URL.createObjectURL = blob => { window.timestampArchive = blob; return createURL(blob); };
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (!this.download.endsWith('.phproject')) click.call(this); };
+      const facts = () => Object.fromEntries([...document.querySelectorAll('.out-facts dt')]
+        .map(dt => [dt.textContent, dt.nextElementSibling.textContent]));
+      select({ kind: 'module', entry: engine.root.modules.get(0) });
+      const createdAt = engine.createdAt;
+      const initial = facts();
+      engine.root.setState(0, { comment: 'Timestamp edit' });
+      undoHistory.record();
+      undoHistory.flush();
+      await projectFile.save();
+      const first = engine.modifiedAt;
+      const savedFacts = facts();
+      const manifest = (await readStreamedProjectArchive(window.timestampArchive)).data;
+      const clean = !projectFile.isDirty();
+      await persist.flush();
+      const autosave = JSON.parse(localStorage.getItem('modsynth:autosave'));
+      await undoHistory.travel(-1);
+      const afterUndo = engine.modifiedAt;
+      const undoComment = engine.root.modules.get(0).state.comment;
+      await undoHistory.travel(1);
+      const afterRedo = engine.modifiedAt;
+      await new Promise(resolve => setTimeout(resolve, 2));
+      await projectFile.saveAs();
+      const second = engine.modifiedAt;
+      await new Promise(resolve => setTimeout(resolve, 2));
+      const beforeNew = Date.now();
+      await newFile();
+      select({ kind: 'module', entry: engine.root.modules.get(0) });
+      const newProject = { createdAt: engine.createdAt, modifiedAt: engine.modifiedAt, before: beforeNew,
+        after: Date.now(), facts: facts(), expectedCreation: new Date(engine.createdAt).toLocaleString() };
+      return { createdAt, first, second, initial, savedFacts, clean, manifest: {
+        createdAt: manifest.createdAt, modifiedAt: manifest.modifiedAt },
+        autosave: { createdAt: autosave.createdAt, modifiedAt: autosave.modifiedAt },
+        afterUndo, afterRedo, undoComment, newProject,
+        expectedCreation: new Date(createdAt).toLocaleString(), expectedModified: new Date(first).toLocaleString() };
+    })().catch(error => { console.error(error.stack); throw error; })`);
+        assert.equal(timestamps.initial['Creation Timestamp'], timestamps.expectedCreation);
+        assert.equal(timestamps.initial['Modified Timestamp'], '—', 'new projects have no manual save yet');
+        assert.equal(timestamps.savedFacts['Modified Timestamp'], timestamps.expectedModified, 'OUTPUT facts refresh immediately after save');
+        assert.equal(timestamps.savedFacts['Creation Timestamp'], timestamps.expectedCreation);
+        assert.deepEqual(timestamps.manifest, { createdAt: timestamps.createdAt, modifiedAt: timestamps.first });
+        assert.deepEqual(timestamps.autosave, timestamps.manifest, 'autosave preserves both timestamps');
+        assert.equal(timestamps.clean, true, 'manual save leaves the document clean');
+        assert.equal(timestamps.undoComment, '', 'undo restores the edit made before save');
+        assert.equal(timestamps.afterUndo, timestamps.first, 'undo does not roll back the manual save timestamp');
+        assert.equal(timestamps.afterRedo, timestamps.first, 'redo does not roll back the manual save timestamp');
+        assert.notEqual(timestamps.second, timestamps.first, 'Save As refreshes the timestamp');
+        assert.ok(Date.parse(timestamps.newProject.createdAt) >= timestamps.newProject.before &&
+            Date.parse(timestamps.newProject.createdAt) <= timestamps.newProject.after, 'New captures its own creation time');
+        assert.notEqual(timestamps.newProject.createdAt, timestamps.createdAt, 'New does not inherit the previous creation date');
+        assert.equal(timestamps.newProject.modifiedAt, null, 'New does not inherit the previous save timestamp');
+        assert.equal(timestamps.newProject.facts['Creation Timestamp'], timestamps.newProject.expectedCreation);
+        assert.equal(timestamps.newProject.facts['Modified Timestamp'], '—');
+        console.log('project timestamp UI tests passed');
+        if (process.argv.includes('--timestamps-only')) return;
         await run(`(async () => {
       const { addClip, emptySong } = await import('/src/song.js');
       const { engine, seq, undoHistory } = window.historyTest;
