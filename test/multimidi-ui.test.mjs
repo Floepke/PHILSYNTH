@@ -329,6 +329,7 @@ app.whenReady().then(async () => {
       };
     })()`);
         await wait();
+        const initialClipColors = await run('window.clipColors()');
         await run(`(() => {
       window.clipPointer('pointerdown', 0);
       window.clipPointer('pointerup', 0);
@@ -371,7 +372,7 @@ app.whenReady().then(async () => {
             String(nearestModuleColorIndex(editedColor)), 'RGB edits move the marker to the nearest palette color');
         await run("document.getElementById('color-dialog').close('cancel')");
         await wait();
-        assert.deepEqual(await run('window.clipColors()'), [null, null, null], 'cancel discards palette selection');
+        assert.deepEqual(await run('window.clipColors()'), initialClipColors, 'cancel discards palette selection');
         await run('window.openClipColorMenu()');
         await wait();
         await run(`(() => {
@@ -384,7 +385,7 @@ app.whenReady().then(async () => {
         await wait();
         assert.deepEqual(await run('window.clipColors()'), ['#abcdef', '#abcdef', '#abcdef'], 'mixed selection also updates unselected linked clones');
         assert.equal(await run('window.velocityTest.undoHistory.travel(-1)'), true);
-        assert.deepEqual(await run('window.clipColors()'), [null, null, null], 'one undo restores the entire group');
+        assert.deepEqual(await run('window.clipColors()'), initialClipColors, 'one undo restores the entire group');
         assert.equal(await run('window.velocityTest.undoHistory.travel(-1)'), false, 'no second edit');
         assert.equal(await run('window.velocityTest.undoHistory.travel(1)'), true);
         await wait();

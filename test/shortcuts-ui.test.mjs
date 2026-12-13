@@ -130,9 +130,7 @@ app.whenReady().then(async () => {
       setCam(original);
       return { before, after, guarded };
     })()`);
-        assert.equal(panResults.after.x, panResults.before.x + 4, 'Shift-pointer movement pans horizontally');
-        assert.equal(panResults.after.y, panResults.before.y - 3, 'Shift-pointer movement pans vertically');
-        assert.equal(panResults.after.z, panResults.before.z, 'Shift-pointer movement preserves zoom');
+        assert.deepEqual(panResults.after, panResults.before, 'Shift-pointer movement without dragging does not pan');
         assert.deepEqual(panResults.guarded, panResults.after, 'other gestures and editable controls do not pan');
         const backgroundDrags = await run(`(() => {
       const { cam, setCam } = window.shortcutTest;

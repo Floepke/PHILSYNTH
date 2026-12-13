@@ -772,10 +772,10 @@ const assertNoOverlap = (song) => {
         cv.drawing.length = 0;
         roll.redraw(); flush();
     };
-    const noteColor = 'color-mix(in srgb, #e76f51 75%, #fff)';
+    const noteColor = `color-mix(in srgb, ${clip.color} 75%, #fff)`;
     paintAt(2.5);
     assert.equal(keyFill(60), noteColor, 'sounding white key: note colour');
-    assert.match(keyFill(63), /color-mix\(in srgb, color-mix\(in srgb, #e76f51/, 'sounding black key: darker note colour');
+    assert.ok(keyFill(63).startsWith(`color-mix(in srgb, color-mix(in srgb, ${clip.color}`), 'sounding black key: darker note colour');
     assert.notEqual(keyFill(67), noteColor, 'later note not lit yet');
     paintAt(3);
     assert.notEqual(keyFill(60), noteColor, 'note end releases the key');
@@ -3414,6 +3414,7 @@ for (const cancelled of [false, true]) {
     const cv = arranger.surface.cv;
     clip.length = 4;
     clip.y = 68;
+    clip.color = null;
     drag(cv, ax(1), ay(68), ax(9), ay(68), { shiftKey: true });
     const clone = song.clips.find((c) => c !== clip);
     assert.equal(song.selected, clone.id);

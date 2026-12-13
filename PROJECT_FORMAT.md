@@ -171,7 +171,8 @@ idea storage.
 - A song has `clips`, time-signature `sigs`, grid `snap`, `selected`, `nextId`,
   lane `mutes` and `solos`, and optionally `restart`.
 - A MIDI clip has `id`, `name`, `start`, `length`, `y`, `target`, `color`, and
-  `notes`. A null color inherits the target module color. Notes have `pitch`,
+  `notes`. New clips store a random color-wheel palette color as `"#rrggbb"`.
+  A null color inherits the target module color, including in older projects. Notes have `pitch`,
   `start`, `length`, and `vel`; optional `vels` and `bends` hold curves.
 - An automation clip adds `kind: "auto"`, `controller`, and `points`, with an
   empty notes array. `editorView` is optional per-clip editor view state.

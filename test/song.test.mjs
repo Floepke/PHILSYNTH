@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { MODULE_COLOR_PALETTE } from '../src/modulecolorpalette.js';
 import {
     notePitchAt, bendPoints, BEND_MAX,
     snapStep, snapRound, snapFloor, normalizeSong, emptySong, addClip, duplicateClip, removeClip, cloneClip, detachClip, linkedClips, isLinked, isClone, linkSource, LANE_H,
@@ -166,8 +167,11 @@ assert.deepEqual(normalizeSong(JSON.parse(JSON.stringify(n))), n); // save/load 
     const song = emptySong();
     const midi = addClip(song);
     const auto = addAutoClip(song);
-    assert.equal(midi.color, null);
-    assert.equal(auto.color, null);
+    assert.ok(MODULE_COLOR_PALETTE.includes(midi.color), 'new MIDI clips get a palette color');
+    assert.ok(MODULE_COLOR_PALETTE.includes(auto.color), 'new automation clips get a palette color');
+    const freshClone = cloneClip(song, midi);
+    assert.equal(freshClone.color, midi.color, 'cloning preserves the assigned random color');
+    removeClip(song, freshClone.id);
     midi.color = '#a1b2c3';
     auto.color = '#123456';
     const clone = cloneClip(song, midi);

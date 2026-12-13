@@ -115,7 +115,7 @@ export const GUIDE = [
                 items: [
                     'Drag a module (or any module of a selection) to move it or the whole selection. Near / past the edge of the patcher the view pans along (also while duplicating, Shift-wiring or drawing a selection rectangle).',
                     '<b>Snap to Grid</b> (right-click menu, a checkbox): moved modules snap by their center to an invisible 20 px grid (half a module high), the same step sideways. When duplicating a selection, the grabbed module snaps and the others keep their offsets. Remembered on this computer.',
-                    `Drag on empty canvas to pan. ${k('Shift')} + move the pointer without clicking also pans the canvas, including over modules. The mouse wheel zooms around the pointer; macOS two-finger trackpad scrolling pans in both directions. Pinch or ${k(CMD)} + wheel zooms.`,
+                    `Drag on empty canvas to pan. The mouse wheel zooms around the pointer; macOS two-finger trackpad scrolling pans in both directions. Pinch or ${k(CMD)} + wheel zooms.`,
                 ],
             },
             {
@@ -131,7 +131,7 @@ export const GUIDE = [
                 title: 'Name, save and load',
                 items: [
                     `${k('F2')} (or right-click → <b>Rename…</b>) gives a module its own name on its box; <b>Reset name</b> brings the type name back. The controller panel keeps showing the module type.`,
-                    'Right-click → <b>Set Color…</b> gives the selected modules their own colour: three R / G / B sliders with a preview of the box. <b>Reset color</b> brings back the stock colour of the module type. Cables, the controller panel and the clips sent to the module take the colour too; it is saved with the project.',
+                    'Right-click → <b>Set Color…</b> gives the selected modules their own colour: three R / G / B sliders with a preview of the box. <b>Reset color</b> brings back the stock colour of the module type. Cables and the controller panel take the colour too; clips inherit it only when set to use module color. New clips get a random color-wheel palette color, saved with the project; linked clones keep their source’s color.',
                     '<b>Save module…</b> (right-click a module) writes it, or the whole selection with its cables and Patch contents, to a <b>.phmod</b> file (older .synth files load too).',
                 ],
             },
@@ -178,7 +178,7 @@ export const GUIDE = [
             [k('F2'), 'rename the module'],
             [k('Enter'), 'open the selected Patch'],
             [`${k(CMD, 'Z')} / ${k(CMD, 'Shift', 'Z')}`, 'undo / redo'],
-            [`drag empty canvas / ${k('Shift')} + move pointer`, 'pan'],
+            ['drag empty canvas', 'pan'],
             [`${k('Shift')} + drag empty canvas / Forward button + drag`, 'selection rectangle'],
             ['Wheel / pinch', 'zoom around the pointer'],
             ['macOS two-finger scroll', 'pan in both directions'],

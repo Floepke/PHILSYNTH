@@ -664,8 +664,9 @@ MIDI export writes a standard format-1
 
 ## Time-signature grid
 
-Right-click a MIDI or automation clip and choose **Set Clip Color** to override
-its module color. With multiple clips selected, the color applies to all of them
+New clips receive a random color from the color-wheel palette on creation.
+Right-click a MIDI or automation clip and choose **Set Clip Color** to change
+its color. With multiple clips selected, the color applies to all of them
 in one undoable edit. **Use module color** clears the override. Each clip stores
 `color: null` (inherit) or a `#rrggbb` color; overrides survive project saves,
 clip exports, duplication, and cloning. Linked clips share their source's color:

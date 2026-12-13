@@ -7,7 +7,7 @@
 //   sigs = time signature changes [{ at (quarters), num, den }], sorted, the first one at 0.
 //          Each change starts a new bar, so a change inside a bar cuts that bar short.
 //   clip = { id, name, start, length, y (lane * LANE_H, px), target (module number | null), color, notes }
-//   color: null inherits the target module's color; '#rrggbb' overrides it for the linked group.
+//   color: new clips get a random palette '#rrggbb'; null inherits the target module's color.
 //   start may be negative: clips before time zero are parked there (never played by the song,
 //   the part of a clip that reaches past zero does play). Clips sit on lanes LANE_H px high.
 //   Idea storage: a clip with y < 0 (y <= -LANE_H) lies above the first lane, placed freely (any
@@ -43,6 +43,7 @@
 import { curvePolyline, sampleAt } from './curve.js';
 import { CLIP_FORMAT, isFormat, jsonFileText } from './fileformat.js';
 import { cleanColor } from './modcolor.js';
+import { MODULE_COLOR_PALETTE } from './modulecolorpalette.js';
 import { isRecordingId } from './audioeditor/id.js';
 
 export const SNAP_BASES = [1, 2, 4, 8, 16, 32, 64, 128]; // whole, half, quarter, eighth, 16th, ... note
@@ -347,7 +348,8 @@ export function newSong() {
 
 export function addClip(song, { start = 0, y = 0, length = BAR, target = null } = {}) {
     const id = song.nextId++;
-    const clip = { id, name: 'Clip', start, length, y, target, color: null, notes: [] };
+    const color = MODULE_COLOR_PALETTE[Math.floor(Math.random() * MODULE_COLOR_PALETTE.length)];
+    const clip = { id, name: 'Clip', start, length, y, target, color, notes: [] };
     song.clips.push(clip);
     return clip;
 }
