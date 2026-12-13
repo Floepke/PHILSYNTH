@@ -16,7 +16,8 @@ const { startPool } = await import('../src/engine.js');
 {
     const names = ['Worker', 'MessageChannel', 'navigator', 'location', 'localStorage', 'crossOriginIsolated', 'modsynthFiles'];
     const original = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-    const created = [], channels = [], messages = [], errors = [], reports = [];
+    const created = [], channels = [], messages = [], errors = [], reports = [], warnings = [];
+    const originalWarn = console.warn;
     let statuses = [], search = '', stored = null;
     const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
     set('navigator', { hardwareConcurrency: 4 });
@@ -41,18 +42,22 @@ const { startPool } = await import('../src/engine.js');
     });
     const run = async (next) => {
         statuses = next;
-        created.length = channels.length = messages.length = 0;
+        created.length = channels.length = messages.length = warnings.length = 0;
         return startPool({ postMessage: (...args) => messages.push(args) }, null, 48000, error => errors.push(error), {
             timeout: 10, onReport: report => reports.push(report),
         });
     };
     const ready = ok => ({ ready: true, realtime: { ok, error: ok ? undefined : 'No rtprio permission' } });
+    const fallbackWarning = error => `PATCH workers disabled; rendering instances on the engine thread: ${error}`;
     try {
+        console.warn = (...args) => warnings.push(args);
         assert.deepEqual(await run([ready(true), ready(false)]), [], 'one denied worker disables the entire automatic pool');
+        assert.deepEqual(warnings, [[fallbackWarning('No rtprio permission')]], 'priority denial is reported');
         assert.equal(messages.length, 0, 'fallback does not install a pool');
         assert.ok(created.every(worker => worker.terminated && worker.requireRealtime), 'automatic candidates are stopped');
         assert.ok(channels.every(channel => channel.port1.closed && channel.port2.closed), 'fallback closes both ends of every channel');
         const automatic = await run([ready(true), ready(true)]);
+        assert.deepEqual(warnings, [], 'successful startup does not warn');
         assert.equal(automatic.length, 2, 'real-time workers remain enabled');
         assert.equal(messages.length, 1, 'the pool is installed only after startup succeeds');
         automatic[0].onmessage({ data: { error: 'Runtime failure' } });
@@ -60,7 +65,9 @@ const { startPool } = await import('../src/engine.js');
         automatic[0].onmessage({ data: { meters: [23, 1] } });
         assert.deepEqual(reports, [{ meters: [23, 1] }], 'worker cycle reports reach the main DSP host');
         assert.deepEqual(await run([{ error: 'Startup failure' }, ready(true)]), [], 'startup errors fall back');
+        assert.deepEqual(warnings, [[fallbackWarning('Startup failure')]], 'startup errors are reported');
         assert.deepEqual(await run([ready(true), null]), [], 'a missing handshake times out and falls back');
+        assert.deepEqual(warnings, [[fallbackWarning('Worker startup timed out')]], 'startup timeouts are reported');
         search = '?workers=2';
         assert.equal((await run([ready(false), ready(false)])).length, 2, 'explicit URL overrides can still benchmark normal-priority workers');
         assert.ok(created.every(worker => !worker.requireRealtime));
@@ -74,6 +81,7 @@ const { startPool } = await import('../src/engine.js');
         assert.deepEqual(await run([]), [], 'browsers remain single-threaded by default');
         assert.equal(created.length, 0);
     } finally {
+        console.warn = originalWarn;
         for (const [name, descriptor] of original) {
             if (descriptor) Object.defineProperty(globalThis, name, descriptor);
             else delete globalThis[name];
