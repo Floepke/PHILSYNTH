@@ -65,6 +65,17 @@ for (let i = 0; i < MODULE_COLOR_PALETTE.length; i++) {
         getBoundingClientRect() { return { left: 0, width: 128 }; }
     }
     const previousDocument = globalThis.document;
+    const previousRequestFrame = globalThis.requestAnimationFrame;
+    const previousCancelFrame = globalThis.cancelAnimationFrame;
+    const frames = new Map();
+    let frameId = 0;
+    globalThis.requestAnimationFrame = (fn) => { frames.set(++frameId, fn); return frameId; };
+    globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+    const frame = (time) => {
+        const callbacks = [...frames.values()];
+        frames.clear();
+        for (const fn of callbacks) fn(time);
+    };
     const elements = new Map();
     for (const id of ['color-dialog', 'color-sample', 'color-title', 'color-reset', 'color-note', 'color-palette',
         'color-r', 'color-g', 'color-b', 'color-r-val', 'color-g-val', 'color-b-val']) elements.set(id, new Element());
@@ -74,9 +85,10 @@ for (let i = 0; i < MODULE_COLOR_PALETTE.length; i++) {
     try {
         const palette = elements.get('color-palette');
         const slider = (channel) => elements.get(`color-${channel}`);
-        const pointer = (type, x, buttons) => {
+        const pointer = (type, x, buttons, time) => {
             const event = new Event(type, { cancelable: true });
             Object.assign(event, { button: 0, clientX: x, buttons });
+            if (time !== undefined) Object.defineProperty(event, 'timeStamp', { value: time });
             palette.dispatchEvent(event);
         };
         const pending = openColorDialog({ id: 1, color: null, def: { type: 'OSC', color: '#ff0000' } });
@@ -120,8 +132,39 @@ for (let i = 0; i < MODULE_COLOR_PALETTE.length; i++) {
         wrap.key = 'ArrowRight';
         palette.dispatchEvent(wrap);
         assert.equal(+palette.getAttribute('aria-valuenow'), 0, 'keyboard navigation wraps at the end');
+
+        const flick = () => {
+            pointer('pointerdown', 64, 1, 1000);
+            pointer('pointermove', 64 - 128 / 9 * 5, 1, 1050);
+            pointer('pointerup', 64 - 128 / 9 * 5, 0, 1050);
+        };
+        flick();
+        const released = +palette.getAttribute('aria-valuenow');
+        assert.equal(frames.size, 1, 'a quick release starts momentum');
+        const start = performance.now();
+        frame(start + 100);
+        const early = +palette.getAttribute('aria-valuenow');
+        frame(start + 200);
+        const later = +palette.getAttribute('aria-valuenow');
+        assert.ok(early > released, 'the wheel continues in the drag direction');
+        assert.ok(later - early < early - released, 'momentum slows down');
+        frame(start + 3000);
+        assert.equal(frames.size, 0, 'momentum eventually stops');
+
+        flick();
+        pointer('pointerdown', 64, 1, 2000);
+        assert.equal(frames.size, 0, 'grabbing the wheel stops momentum');
+        pointer('pointermove', 20, 1, 2050);
+        pointer('pointerup', 20, 0, 2300);
+        assert.equal(frames.size, 0, 'holding still before release does not fling');
+
+        flick();
+        slider('r').oninput();
+        assert.equal(frames.size, 0, 'RGB edits stop momentum');
+        flick();
         elements.get('color-dialog').close('cancel');
         assert.equal(await pending, undefined, 'Cancel discards palette colors');
+        assert.equal(frames.size, 0, 'closing the dialog cancels animation');
 
         const committed = openColorDialog({ id: 1, color: null, def: { type: 'OSC', color: '#ff0000' } });
         const selectEnd = new Event('keydown', { cancelable: true });
@@ -132,6 +175,10 @@ for (let i = 0; i < MODULE_COLOR_PALETTE.length; i++) {
     } finally {
         if (previousDocument === undefined) delete globalThis.document;
         else globalThis.document = previousDocument;
+        if (previousRequestFrame === undefined) delete globalThis.requestAnimationFrame;
+        else globalThis.requestAnimationFrame = previousRequestFrame;
+        if (previousCancelFrame === undefined) delete globalThis.cancelAnimationFrame;
+        else globalThis.cancelAnimationFrame = previousCancelFrame;
     }
 }
 
