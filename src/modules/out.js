@@ -77,7 +77,7 @@ export default {
         heading.textContent = 'Song facts';
         const list = document.createElement('dl');
         const values = new Map();
-        for (const label of ['Creation Timestamp', 'Modified Timestamp', 'Song Length', 'Notes in Project', 'Measures in Project', 'Average Frequency', 'Top 5 Pitches']) {
+        for (const label of ['Creation Timestamp', 'Modified Timestamp', 'Song Length (approxomatically)', 'Notes in Project', 'Measures in Project', 'Average Frequency', 'Top 5 Pitches']) {
             const name = document.createElement('dt');
             name.textContent = label;
             const value = document.createElement('dd');
@@ -91,7 +91,7 @@ export default {
             const data = api.songFacts();
             values.get('Creation Timestamp').textContent = data.createdAt ? new Date(data.createdAt).toLocaleString() : '—';
             values.get('Modified Timestamp').textContent = data.modifiedAt ? new Date(data.modifiedAt).toLocaleString() : '—';
-            values.get('Song Length').textContent = data.duration;
+            values.get('Song Length (approxomatically)').textContent = data.duration;
             values.get('Notes in Project').textContent = String(data.notes);
             values.get('Measures in Project').textContent = String(data.measures);
             values.get('Average Frequency').textContent = data.averageFrequency === null ? '—' : `${data.averageFrequency.toFixed(2)} Hz`;
