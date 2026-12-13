@@ -5,11 +5,12 @@ namespace ms {
 
 // Twin of src/modules/vibrato.dsp.js.
 struct Vibrato : Kernel {
-    enum { WAVE, UNIT, FREQ, PHASE, AMP, PARAMS };
+    enum { WAVE, UNIT, FREQ, PHASE, AMP, TILT, PARAMS };
     static constexpr double MAX_DELAY = 2;
     static constexpr double BASE = 2;
     int wave = 0, unit = 0, size, pos = 0;
     double freq = 5, amp = 25, bpm = 120, startPhase = 0, phase = 0;
+    double tilt = 0, sTilt = 0;
     double rate = 5, target = 0, depth = 0, corr = 0, smooth, idle;
     bool ran = false;
     float* buf[2];
@@ -25,12 +26,14 @@ struct Vibrato : Kernel {
     ~Vibrato() override { for (auto b : buf) free(b); }
 
     static double maxOffset(int w) { return w == 1 ? 0.25 : 1 / PI; }
-    static double offset(double p, int w) {
+    static double offset(double p, int w, double t = 0) {
         if (w == 1) {
             const double g = p < 0.25 ? 2 * p * p : p < 0.75 ? 2 * p - 2 * p * p - 0.25 : 2 * (1 - p) * (1 - p);
             return 0.25 - g;
         }
-        return (1 + cos(2 * PI * p)) / (2 * PI);
+        const double c = 1 + cos(2 * PI * p);
+        if (t != 0) return sqrt(1 - t * t) * log1p(t * c / (1 - t)) / (2 * PI * t);
+        return c / (2 * PI);
     }
     // lfoRateHz() of lfo.dsp.js without MIDI Pitch
     double rateHz() const {
@@ -55,12 +58,16 @@ struct Vibrato : Kernel {
         if (id == WAVE) {
             const int w = (int)clampd(num(jsRound(v), 0), 0, 1);
             if (w == wave) return;
-            if (ran) corr += depth * (offset(phase, wave) - offset(phase, w));
+            if (ran) corr += depth * (offset(phase, wave, sTilt) - offset(phase, w, sTilt));
             wave = w;
         } else if (id == UNIT) unit = (int)clampd(num(jsRound(v), 0), 0, 3);
         else if (id == FREQ) freq = clampd(num(v, 0.01), 0.01, 48000);
-        else if (id == AMP) amp = clampd(num(v, 0), 0, 200);
-        else if (id == PHASE) {
+        else if (id == AMP) amp = clampd(num(v, 0), 0, 1200);
+        else if (id == TILT) {
+            tilt = clampd(num(v, 0), -100, 100) * 0.008;
+            if (!ran) sTilt = tilt;
+            return;
+        } else if (id == PHASE) {
             const double p = num(v, 0);
             startPhase = p - floor(p);
             if (!ran) phase = startPhase;
@@ -75,9 +82,12 @@ struct Vibrato : Kernel {
         pos = 0;
         phase = startPhase;
         depth = target;
+        sTilt = tilt;
         corr = 0;
         idle = size;
     }
+
+    void songStart() { panic(); }
 
     int process(const float* inL, const float* inR, float* outL, float* outR, int n) override {
         const bool has = inL != nullptr;
@@ -89,6 +99,7 @@ struct Vibrato : Kernel {
         if (idle >= size) {
             idle = size;
             depth = target;
+            sTilt = tilt;
             corr = 0;
             phase += n * inc;
             phase -= floor(phase);
@@ -109,6 +120,7 @@ struct Vibrato : Kernel {
         bool live = false;
         for (int i = 0; i < n; i++) {
             depth += (target - depth) * smooth;
+            sTilt += (tilt - sTilt) * smooth;
             corr -= corr * smooth;
             if (silentTail) {
                 phase += inc;
@@ -116,7 +128,7 @@ struct Vibrato : Kernel {
                 pos = pos + 1 == size ? 0 : pos + 1;
                 continue;
             }
-            const double d = BASE + depth * offset(phase, wave) + corr;
+            const double d = BASE + depth * offset(phase, wave, sTilt) + corr;
             double at = pos - d;
             if (at < 0) at += size;
             const int j = (int)floor(at);

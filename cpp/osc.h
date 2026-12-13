@@ -4,7 +4,7 @@
 
 namespace ms {
 
-enum Wave { SINE = 0, TRIANGLE = 1, SAW = 2, SQUARE = 3, HALF_SINE = 4, WHITE = 5, PINK = 6, BROWN = 7, BLUE = 8, VIOLET = 9, SAMPLER_NOISE = 10, SPLIT_SINE = 11 };
+enum Wave { SINE = 0, TRIANGLE = 1, SAW = 2, SQUARE = 3, HALF_SINE = 4, WHITE = 5, PINK = 6, BROWN = 7, BLUE = 8, VIOLET = 9, SAMPLER_NOISE = 10, SPLIT_SINE = 11, TILT_SINE = 12 };
 
 inline double polyBlep(double t, double dt) {
     if (t < dt) { t /= dt; return t + t - t * t - 1; }
@@ -31,6 +31,21 @@ inline double sawBend(double t, double d) {
 }
 
 inline double shape(int wave, double t, double d, double inc) {
+    if (wave == TILT_SINE) {
+        const double tilt = (mind(1, maxd(0, d)) - 0.5) * 1.99;
+        const double q = -tilt / (1 + sqrt(1 - tilt * tilt));
+        const double s = sin(2 * PI * t);
+        const double c = 2 * cos(2 * PI * t);
+        double prev = 0, current = s, amplitude = 1 - q * q, y = 0;
+        for (int h = 1; h * inc < 0.5 && fabs(amplitude) > 1e-9; h++) {
+            y += amplitude * current * mind(1, (0.5 - h * inc) / 0.05);
+            const double next = c * current - prev;
+            prev = current;
+            current = next;
+            amplitude *= q;
+        }
+        return y;
+    }
     if (wave == HALF_SINE) return d > 0 && t < d ? sin((PI * t) / d) : 0;
     if (wave == SPLIT_SINE) {
         if (d <= 0 || d >= 1) return 0;

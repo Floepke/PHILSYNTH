@@ -708,16 +708,18 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(Math.abs(ko.p.gain - 0.4) < 1e-9, '0% amplitude holds the middle');
     r.setParam(lfo.id, 'amp', 100);
 
-    // stepped controller: normalized modulation spans all twelve waveform choices
-    r.setParam(lfo.id, 'outController', 1); // waveform 0..11
+    // stepped controller: normalized modulation spans all thirteen waveform choices
+    r.setParam(lfo.id, 'outController', 1); // waveform 0..12
     r.setParam(lfo.id, 'outMin', 0);
     r.setParam(lfo.id, 'outMax', 100);
     set(lfo, 0.7);
     assert.ok(Math.abs(ko.p.gain - 0.4) < 1e-9, 'the previous controller keeps its last driven value');
     assert.ok(Math.abs(osc.values.gain - 0.4) < 1e-9);
-    assert.equal(ko.p.wave, 8, '70% of 0..11 selects step 8');
-    set(lfo, 1);
+    assert.equal(ko.p.wave, 8, '70% of 0..12 selects step 8');
+    set(lfo, 11 / 12);
     assert.equal(ko.p.wave, 11, 'modulation can select Sine (split inwards/outwards)');
+    set(lfo, 1);
+    assert.equal(ko.p.wave, 12, 'modulation can select Sine (Tilt Deform)');
 
     // log controller (filter cutoff 20..20000): 50% is the geometric middle
     assert.ok(r.connect(lfo.id, flt.id));
@@ -1273,7 +1275,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(r.connect(env.id, osc.id), 'ADSR -> OSC (control cable)');
     assert.ok(r.connect(mm.id, osc.id));
     assert.equal(r.connect(osc.id, env.id), false, 'ADSR has no audio input');
-    assert.match(env.inst.params().find((p) => p.id === 'outController').format(2), /Duty/);
+    assert.match(env.inst.params().find((p) => p.id === 'outController').format(2), /Deform Waveform/);
 
     r.setParam(env.id, 'outController', 2); // OSC duty 0..100
     r.setParam(env.id, 'outMin', 10);
@@ -1321,7 +1323,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(r.connect(mm.id, env.id), 'MULTIMIDI -> ENVELOPE (MIDI cable)');
     assert.ok(r.connect(env.id, osc.id), 'ENVELOPE -> OSC (control cable)');
     assert.equal(r.connect(osc.id, env.id), false, 'ENVELOPE has no audio input');
-    assert.match(env.inst.params().find((p) => p.id === 'outController').format(2), /Duty/);
+    assert.match(env.inst.params().find((p) => p.id === 'outController').format(2), /Deform Waveform/);
 
     r.setState(env.id, { points: [{ x: 0, y: 1, r: 0 }, { x: 1, y: 0, r: 0 }] }); // falling ramp
     r.setParam(env.id, 'outController', 2); // OSC duty 0..100
@@ -1490,7 +1492,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(r.connect(v2c.id, osc.id), 'VELOCITY2CTL -> OSC (control cable)');
     assert.equal(r.connect(osc.id, v2c.id), false, 'no audio input');
     assert.deepEqual(v2c.def.params.map((p) => p.id), ['noteOffAction', 'outController', 'outMin', 'outMax', 'outSmooth'], 'Out block last');
-    assert.match(v2c.inst.params().find((p) => p.id === 'outController').format(2), /Duty/);
+    assert.match(v2c.inst.params().find((p) => p.id === 'outController').format(2), /Deform Waveform/);
 
     r.setParam(v2c.id, 'outController', 2); // OSC duty 0..100
     render(2);

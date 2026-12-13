@@ -4,7 +4,7 @@
 //   delay = BASE + (r / rate) · offset(phase)  (offset ≥ 0, see below)
 // so Amp is a pitch depth in cents at any Frequency. Slow rates need long delays; the depth is
 // limited so the delay stays within MAX_DELAY. The signal is delayed by about half the swing.
-// Set Phase is applied on creation (project load / new module) and on panic; turning it while
+// Set Phase is applied on creation, play from beginning and panic; turning it while
 // running does not jump. Depth changes (Amp, Frequency, BPM) glide over ~50 ms; switching the
 // Waveform glides the jump in delay away too, so no click.
 import { Kernel } from '../dsp/kernel.js';
@@ -13,18 +13,22 @@ import { lfoRateHz } from './lfo.dsp.js';
 export const MAX_DELAY = 2; // s of modulation swing
 const BASE = 2; // samples: room for the 4-point interpolation
 const TWO_PI = 2 * Math.PI;
-// largest offset() per Waveform
+// Upper bound for offset() per waveform, including tilted sine.
 export const MAX_OFFSET = [1 / Math.PI, 0.25];
 
 // Integral of w over the cycle up to `phase`, mirrored so it is ≥ 0 (in cycles).
-export function vibratoOffset(phase, wave) {
+export function vibratoOffset(phase, wave, tilt = 0) {
     if (wave === 1) {
         const g = phase < 0.25 ? 2 * phase * phase
             : phase < 0.75 ? 2 * phase - 2 * phase * phase - 0.25
             : 2 * (1 - phase) * (1 - phase);
         return 0.25 - g;
     }
-    return (1 + Math.cos(TWO_PI * phase)) / TWO_PI;
+    const c = 1 + Math.cos(TWO_PI * phase);
+    // Integral of the normalized skewed sine: sqrt(1-t²) sin(a) / (1+t cos(a)).
+    // log1p keeps the ordinary-sine limit accurate near zero tilt.
+    if (tilt) return Math.sqrt(1 - tilt * tilt) * Math.log1p(tilt * c / (1 - tilt)) / (TWO_PI * tilt);
+    return c / TWO_PI;
 }
 
 const wrap = (p) => p - Math.floor(p);
@@ -36,6 +40,7 @@ export default class VibratoKernel extends Kernel {
         this.unit = 0;
         this.freq = 5;
         this.amp = 25;
+        this.tilt = this.sTilt = 0;
         this.bpm = 120;
         this.startPhase = 0;
         this.phase = 0;
@@ -63,12 +68,16 @@ export default class VibratoKernel extends Kernel {
         if (id === 'wave') {
             const wave = Math.min(1, Math.max(0, Math.round(v) || 0));
             if (wave === this.wave) return;
-            if (this.ran) this.corr += this.depth * (vibratoOffset(this.phase, this.wave) - vibratoOffset(this.phase, wave));
+            if (this.ran) this.corr += this.depth * (vibratoOffset(this.phase, this.wave, this.sTilt) - vibratoOffset(this.phase, wave, this.sTilt));
             this.wave = wave;
         } else if (id === 'unit') this.unit = Math.min(3, Math.max(0, Math.round(v) || 0));
         else if (id === 'freq') this.freq = Math.min(48000, Math.max(0.01, Number(v) || 0.01));
-        else if (id === 'amp') this.amp = Math.min(200, Math.max(0, Number(v) || 0));
-        else if (id === 'phase') {
+        else if (id === 'amp') this.amp = Math.min(1200, Math.max(0, Number(v) || 0));
+        else if (id === 'tilt') {
+            this.tilt = Math.min(100, Math.max(-100, Number(v) || 0)) * 0.008;
+            if (!this.ran) this.sTilt = this.tilt;
+            return;
+        } else if (id === 'phase') {
             this.startPhase = wrap(Number(v) || 0);
             if (!this.ran) this.phase = this.startPhase;
             return;
@@ -87,9 +96,12 @@ export default class VibratoKernel extends Kernel {
         this.pos = 0;
         this.phase = this.startPhase;
         this.depth = this.target;
+        this.sTilt = this.tilt;
         this.corr = 0;
         this.idle = this.size;
     }
+
+    songStart() { this.panic(); }
 
     process(inputs, outputs) {
         const inp = inputs[0], out = outputs[0];
@@ -104,6 +116,7 @@ export default class VibratoKernel extends Kernel {
             // nothing in the line: only the clock moves on
             this.idle = this.size;
             this.depth = this.target;
+            this.sTilt = this.tilt;
             this.corr = 0;
             this.phase = wrap(this.phase + n * inc);
             return false;
@@ -122,6 +135,7 @@ export default class VibratoKernel extends Kernel {
         let live = false;
         for (let i = 0; i < n; i++) {
             this.depth += (this.target - this.depth) * this.smooth;
+            this.sTilt += (this.tilt - this.sTilt) * this.smooth;
             this.corr -= this.corr * this.smooth;
             if (silentTail) {
                 this.phase += inc;
@@ -129,7 +143,7 @@ export default class VibratoKernel extends Kernel {
                 this.pos = this.pos + 1 === size ? 0 : this.pos + 1;
                 continue;
             }
-            const d = BASE + this.depth * vibratoOffset(this.phase, this.wave) + this.corr;
+            const d = BASE + this.depth * vibratoOffset(this.phase, this.wave, this.sTilt) + this.corr;
             let at = this.pos - d;
             if (at < 0) at += size;
             const j = Math.floor(at);

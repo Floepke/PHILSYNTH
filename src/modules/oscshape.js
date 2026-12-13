@@ -4,8 +4,9 @@ export const WAVES = {
     WHITE: 5, PINK: 6, BROWN: 7, BLUE: 8, VIOLET: 9, // noise colours (unpitched, see noiseSample)
     SAMPLER_NOISE: 10,
     SPLIT_SINE: 11,
+    TILT_SINE: 12,
 };
-export const WAVE_NAMES = ['Sine', 'Tri/Saw', 'Saw', 'Square', 'Half sine', 'White noise', 'Pink noise', 'Brown noise', 'Blue noise', 'Violet noise', 'Noise (sampler)', 'Sine (split inwards/outwards)'];
+export const WAVE_NAMES = ['Sine', 'Tri/Saw', 'Saw', 'Square', 'Half sine', 'White noise', 'Pink noise', 'Brown noise', 'Blue noise', 'Violet noise', 'Noise (sampler)', 'Sine (split inwards/outwards)', 'Sine (Tilt Deform)'];
 export const isNoise = (wave) => wave >= WAVES.WHITE && wave <= WAVES.SAMPLER_NOISE;
 
 // xorshift32 step: same integer maths as Rng in cpp/kernel.h, so JS and C++ give identical noise.
@@ -84,7 +85,25 @@ export function polyBlep(t, dt) {
 //   Square:  pulse width d
 //   Half sine: positive half-wave during d, then exactly zero (deliberately unipolar)
 //   Split sine: keep the original sine, cutting a central gap below 0.5 or edge gaps above 0.5.
+//   Tilt sine: smoothly skew sine, keeping its low-frequency peak depth; 0.5 is pure sine.
 export function shape(wave, t, d, inc) {
+    if (wave === WAVES.TILT_SINE) {
+        const tilt = (Math.min(1, Math.max(0, d)) - 0.5) * 1.99;
+        const q = -tilt / (1 + Math.sqrt(1 - tilt * tilt));
+        const s = Math.sin(2 * Math.PI * t);
+        const c = 2 * Math.cos(2 * Math.PI * t);
+        let prev = 0, current = s, amplitude = 1 - q * q, y = 0;
+        // Geometric sine series of sqrt(1-t²) sin(a)/(1+t cos(a)).
+        // Fade harmonics over 0.45..0.5 cycles/sample, never folding them above Nyquist.
+        for (let h = 1; h * inc < 0.5 && Math.abs(amplitude) > 1e-9; h++) {
+            y += amplitude * current * Math.min(1, (0.5 - h * inc) / 0.05);
+            const next = c * current - prev;
+            prev = current;
+            current = next;
+            amplitude *= q;
+        }
+        return y;
+    }
     if (wave === WAVES.HALF_SINE) return d > 0 && t < d ? Math.sin((Math.PI * t) / d) : 0;
     if (wave === WAVES.SPLIT_SINE) {
         if (d <= 0 || d >= 1) return 0;

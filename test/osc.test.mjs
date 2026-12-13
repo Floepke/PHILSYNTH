@@ -20,10 +20,10 @@ assert.deepEqual(osc.params.map((p) => p.id), ['polyphony', 'wave', 'duty', 'att
 assert.deepEqual(osc.params.filter((p) => /Curve$/.test(p.id)).map((p) => p.default), [100, 100, 100], 'analog envelope curves by default');
 const waveParam = osc.params[1];
 assert.deepEqual(waveParam.options, ['Sine', 'Tri/Saw', 'Saw', 'Square', 'Half sine',
-    'White noise', 'Pink noise', 'Brown noise', 'Blue noise', 'Violet noise', 'Noise (sampler)', 'Sine (split inwards/outwards)']);
+    'White noise', 'Pink noise', 'Brown noise', 'Blue noise', 'Violet noise', 'Noise (sampler)', 'Sine (split inwards/outwards)', 'Sine (Tilt Deform)']);
 assert.equal(waveParam.default, SAW);
-assert.equal(waveParam.max, 11);
-assert.equal(fromNorm(waveParam, 1), WAVES.SPLIT_SINE);
+assert.equal(waveParam.max, 12);
+assert.equal(fromNorm(waveParam, 1), WAVES.TILT_SINE);
 assert.equal(nudge(waveParam, SQUARE, 1), HALF_SINE);
 assert.equal(nudge(waveParam, HALF_SINE, 1), 5);
 const dutyParam = osc.params[2];
@@ -32,6 +32,38 @@ assert.equal(dutyParam.visible({ wave: 10 }), false);
 assert.equal(dutyParam.visible({ wave: WAVES.SPLIT_SINE }), true);
 assert.equal(isNoise(WAVES.SPLIT_SINE), false);
 assert.equal(nudge(waveParam, WAVES.SAMPLER_NOISE, 1), WAVES.SPLIT_SINE);
+
+// Tilt deformation matches the normalized skewed sine at low pitches, without DC or sharp joins.
+for (const d of [0, 0.25, 0.5, 0.75, 1]) {
+    const tilt = (d - 0.5) * 1.99;
+    const c = cycle(WAVES.TILT_SINE, d);
+    close(mean(c), 0, 1e-12, 'tilted sine remains centred');
+    for (const t of [0, 0.1, 0.25, 0.6, 0.9, 1]) {
+        const angle = 2 * Math.PI * t;
+        const want = Math.sqrt(1 - tilt * tilt) * Math.sin(angle) / (1 + tilt * Math.cos(angle));
+        close(shape(WAVES.TILT_SINE, t, d, inc), want, 2e-8, `tilted sine @${d}`);
+    }
+    const peak = Math.acos(-tilt) / (2 * Math.PI);
+    close(shape(WAVES.TILT_SINE, peak, d, inc), 1, 2e-8, 'low-note peak preserved');
+    assert.ok(c.every(x => Number.isFinite(x) && Math.abs(x) <= 1 + 2e-8));
+    if (d === 0 || d === 1) {
+        assert.ok(c.filter(x => x > 0.5).length / N < 0.06, 'maximum tilt has a narrow, pointy peak');
+    }
+    close(shape(WAVES.TILT_SINE, 1 - 1e-7, d, inc), shape(WAVES.TILT_SINE, 1e-7, d, inc), 2.6e-5, 'cycle join is smooth');
+}
+
+// Harmonics near Nyquist fade; those above it must not fold into audible aliases.
+{
+    const n = 1000, f = 240;
+    const ys = Array.from({ length: n }, (_, i) => shape(WAVES.TILT_SINE, (i * f % n) / n, 1, f / n));
+    const amplitude = (bin) => 2 / n * ys.reduce((sum, y, i) => sum + y * Math.sin(2 * Math.PI * bin * i / n), 0);
+    const root = Math.sqrt(1 - 0.995 ** 2);
+    const fundamental = 2 * root / (1 + root);
+    close(amplitude(f), fundamental, 1e-12, 'fundamental retains its expected amplitude');
+    close(amplitude(2 * f), fundamental * (-0.995 / (1 + root)) * 0.4, 1e-12, 'second harmonic fades in the Nyquist transition');
+    close(amplitude(n - 3 * f), 0, 1e-12, 'third harmonic does not alias');
+    close(amplitude(n - 4 * f), 0, 1e-12, 'fourth harmonic does not alias');
+}
 
 // 50 % = the classic waveforms
 for (let i = 1; i < 20; i++) {
@@ -246,6 +278,8 @@ console.log('osc tests passed');
     const high = sq.filter((y) => y > 0).length / sq.length;
     close(high, 0.25, 0.02, 'square preview pulse width follows duty');
     const sine = waveformPoints(SINE, 50, 401);
+    assert.deepEqual(waveformPoints(WAVES.TILT_SINE, 50, 401), sine, '50% tilt preview is the original sine');
+    assert.notDeepEqual(waveformPoints(WAVES.TILT_SINE, 0, 401), waveformPoints(WAVES.TILT_SINE, 100, 401), 'deformation changes the tilted preview');
     close(sine[50], 1, 1e-3, 'sine peak at a quarter of the first cycle');
     close(sine[250], 1, 1e-3, 'second cycle repeats');
     const hs = waveformPoints(HALF_SINE, 50, 401);

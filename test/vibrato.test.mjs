@@ -12,8 +12,8 @@ const { default: Vibrato, vibratoOffset, MAX_OFFSET, MAX_DELAY } = await import(
 const NativeVibrato = wasmKernels(instantiateDsp(readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))), SR).kernels.vibrato;
 
 const def = getModule('VIBRATO');
-assert.deepEqual(def.params.map((p) => p.id), ['wave', 'unit', 'freq', 'phase', 'amp'], 'LFO-like controller order');
-assert.deepEqual(def.params.map((p) => p.label), ['Waveform', 'Frequency Unit', 'Frequency', 'Set Phase', 'Amp']);
+assert.deepEqual(def.params.map((p) => p.id), ['wave', 'unit', 'freq', 'phase', 'amp', 'tilt'], 'existing controller numbers preserved');
+assert.deepEqual(def.params.map((p) => p.label), ['Waveform', 'Frequency Unit', 'Frequency', 'Set Phase', 'Amp', 'Tilt']);
 assert.deepEqual(def.params[0].options, ['Sine', 'Triangle']);
 assert.deepEqual(def.params[1].options, ['Hz', '1/4', '1/8', '1/16'], 'no MIDI Pitch: VIBRATO receives no notes');
 assert.equal(def.acceptsMidi, false);
@@ -29,6 +29,23 @@ const fresh = (values = {}) => {
     return k;
 };
 const wave = (ph, w) => (w === 1 ? (ph < 0.25 ? 4 * ph : ph < 0.75 ? 2 - 4 * ph : 4 * ph - 4) : Math.sin(2 * Math.PI * ph));
+
+// Tilt is a continuous, normalized skew of sine with no cycle-boundary drift.
+for (const tilt of [-0.8, -0.4, -1e-10, 0, 1e-10, 0.4, 0.8]) {
+    assert.equal(vibratoOffset(0, 0, tilt), vibratoOffset(1, 0, tilt), 'tilted delay is periodic');
+    const peak = Math.acos(-tilt) / (2 * Math.PI);
+    for (const p of [0, 1e-4, 0.1, peak, 0.5, 0.8, 1 - 1e-4, 1]) {
+        const o = vibratoOffset(p, 0, tilt);
+        assert.ok(o >= 0 && o <= MAX_OFFSET[0] + 1e-12, 'tilted delay stays inside the existing safety bound');
+        const slope = (vibratoOffset(p + 1e-6, 0, tilt) - vibratoOffset(p - 1e-6, 0, tilt)) / 2e-6;
+        const angle = 2 * Math.PI * p;
+        const want = Math.sqrt(1 - tilt * tilt) * Math.sin(angle) / (1 + tilt * Math.cos(angle));
+        assert.ok(Math.abs(-slope - want) < 1e-8, 'delay follows the smoothly tilted pitch wave');
+        if (p === peak) assert.ok(Math.abs(-slope - 1) < 1e-8, 'Tilt preserves the full upward pitch depth');
+        assert.equal(vibratoOffset(p, 1, tilt), vibratoOffset(p, 1), 'Triangle ignores Tilt');
+    }
+}
+assert.ok(vibratoOffset(0.25, 0, 0.8) !== vibratoOffset(0.25, 0, -0.8), 'opposite tilts deform in different directions');
 
 // offset() is the integral of the pitch wave, ≥ 0, peaking at MAX_OFFSET
 for (const w of [0, 1]) {
@@ -84,6 +101,15 @@ for (const rate of [1, 12]) {
     assert.ok(Math.abs(hi - 50) < 3, `${rate} Hz: +50 cents (${hi.toFixed(1)})`);
 }
 
+// Larger amplitudes produce their full upward pitch swing in both DSP implementations.
+for (const K of [Vibrato, NativeVibrato]) for (const amp of [600, 1200]) for (const wave of [0, 1]) {
+    const k = new K({});
+    for (const [id, value] of Object.entries({ freq: 3, amp, wave })) k.param(id, value);
+    const hi = Math.max(...measure(k, 0.6).filter(c => c.t > 0.02).map(c => cents(c.f, 1000)));
+    assert.ok(Math.abs(hi - amp) < 20, `wave ${wave}: full +${amp} cents swing (${hi.toFixed(1)})`);
+    k.destroy?.();
+}
+
 // Amp 0: the input passes through, two samples late
 {
     const k = fresh({ amp: 0 });
@@ -91,6 +117,14 @@ for (const rate of [1, 12]) {
     const out = [[new Float32Array(128), new Float32Array(128)]];
     k.process([[L, L]], out);
     for (let i = 2; i < 128; i++) assert.ok(Math.abs(out[0][0][i] - L[i - 2]) < 1e-6);
+}
+
+for (const K of [Vibrato, NativeVibrato]) for (const tilt of [-100, 100]) {
+    const k = new K({});
+    for (const [id, value] of Object.entries({ freq: 3, amp: 100, tilt })) k.param(id, value);
+    const hi = Math.max(...measure(k, 0.6).filter(c => c.t > 0.02).map(c => cents(c.f, 1000)));
+    assert.ok(Math.abs(hi - 100) < 3, `Tilt ${tilt} keeps the +100-cent pitch depth (${hi.toFixed(1)})`);
+    k.destroy?.();
 }
 
 // Frequency Unit synced to BPM, like the LFO: 1 × 1/4 at 120 BPM = 2 Hz; slow rates stay within the line
@@ -107,10 +141,10 @@ for (const rate of [1, 12]) {
 // Audio-rate frequencies remain finite and match the native DSP.
 for (const sr of [44100, SR]) for (const freq of [20000, 48000]) for (const wave of [0, 1]) {
     globalThis.sampleRate = sr;
-    const js = fresh({ freq, wave, amp: 200 });
+    const js = fresh({ freq, wave, amp: 1200, tilt: 100 });
     const Native = wasmKernels(instantiateDsp(readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))), sr).kernels.vibrato;
     const native = new Native({});
-    for (const [id, value] of Object.entries({ freq, wave, amp: 200 })) native.param(id, value);
+    for (const [id, value] of Object.entries({ freq, wave, amp: 1200, tilt: 100 })) native.param(id, value);
     assert.equal(js.rate, freq, 'Hz rate is not clamped to the old maximum');
     const a = [[new Float32Array(128), new Float32Array(128)]];
     const b = [[new Float32Array(128), new Float32Array(128)]];
@@ -140,6 +174,32 @@ globalThis.sampleRate = SR;
     assert.equal(k.phase, 0.75, 'panic restarts at Set Phase');
     const out = [[new Float32Array(128), new Float32Array(128)]];
     assert.equal(k.process([[]], out), false, 'panic empties the delay line');
+}
+
+// Play from beginning dispatches to both DSP implementations and removes prior playback state.
+for (const K of [Vibrato, NativeVibrato]) for (const wave of [0, 1]) {
+    const { dsp, graph, kernel } = dspTestHost({ kernels: { vibrato: K } });
+    const node = dsp.create('vibrato');
+    const k = kernel(node);
+    node.param('wave', wave);
+    measure(k, 0.1);
+    const values = { wave, phase: 0.6, freq: 3, amp: 600, tilt: -100 };
+    for (const [id, value] of Object.entries(values)) node.param(id, value);
+    const input = [[new Float32Array(128).fill(0.7), new Float32Array(128).fill(-0.3)]];
+    for (let playback = 0; playback < 2; playback++) {
+        graph.songStart();
+        const reference = new K({});
+        for (const [id, value] of Object.entries(values)) reference.param(id, value);
+        const a = [[new Float32Array(128), new Float32Array(128)]];
+        const b = [[new Float32Array(128), new Float32Array(128)]];
+        for (let block = 0; block < 8; block++) {
+            k.process(input, a);
+            reference.process(input, b);
+            assert.deepEqual(a, b, `wave ${wave}: playback ${playback} matches a fresh start at configured Phase`);
+        }
+        reference.destroy?.();
+    }
+    node.destroy();
 }
 
 // Silent once the delayed input has played out; the clock keeps running
@@ -196,7 +256,7 @@ for (const K of [Vibrato, NativeVibrato]) for (const wave of [0, 1]) {
 }
 
 // Switching Waveform, Amp or Frequency while playing glides: no click
-for (const [id, value] of [['wave', 1], ['amp', 200], ['freq', 40]]) {
+for (const [id, value] of [['wave', 1], ['amp', 200], ['freq', 40], ['tilt', -100], ['tilt', 100]]) {
     const k = fresh({ freq: 4, amp: 100 });
     const f0 = 200;
     let prev = 0, jump = 0;
@@ -220,7 +280,7 @@ for (const [id, value] of [['wave', 1], ['amp', 200], ['freq', 40]]) {
     const engine = { ctx: { currentTime: 0 }, dsp, createPatch(sink) { return PatchRuntime.create(this, sink); } };
     const root = await PatchRuntime.create(engine, dsp.destination);
     const src = await root.addModule('OSC');
-    const fx = await root.addModule('VIBRATO', { values: { wave: 1, unit: 2, freq: 2, phase: 0.5, amp: 60 } });
+    const fx = await root.addModule('VIBRATO', { values: { wave: 1, unit: 2, freq: 2, phase: 0.5, amp: 60, tilt: 35 } });
     root.connect(src.id, fx.id); root.connect(fx.id, 0);
     src.inst.noteOn(1, 60, 1);
     const { L } = render(10);

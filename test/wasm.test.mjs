@@ -1087,7 +1087,7 @@ for (let filter = 0; filter <= 8; filter++) {
 compare('echo', { blocks: 10 });
 
 // OSC: every waveform, duty sweeps, glides, release, voice stealing, polyphony changes
-for (const wave of [0, 1, 2, 3, 4, 11]) {
+for (const wave of [0, 1, 2, 3, 4, 11, 12]) {
     compare('osc', {
         blocks: 160,
         script: [
@@ -1126,7 +1126,7 @@ compare('osc', {
 });
 
 // OSC start phase (MODMIDI phase): wrapped into [0, 1), invalid -> 0, retrigger takes the new phase
-for (const wave of [0, 1, 2, 3, 4, 11]) {
+for (const wave of [0, 1, 2, 3, 4, 11, 12]) {
     compare('osc', {
         blocks: 60,
         script: [
@@ -1311,6 +1311,7 @@ for (const wave of [0, 1]) {
         inHeap: wave === 1,
         script: [
             [0, param('wave', wave)], [0, param('phase', 0.3)], [0, param('freq', 7)], [0, param('amp', 80)],
+            [10, param('tilt', -100)], [30, param('tilt', 100)], [110, param('tilt', 0)],
             [20, param('amp', 200)], [40, param('wave', 1 - wave)], [60, param('unit', 2)], [60, { type: 'bpm', value: 140 }],
             [90, param('unit', 0)], [90, param('freq', 0.05)], [150, param('phase', 0.9)], [200, 'panic'], [260, param('amp', 0)],
         ],

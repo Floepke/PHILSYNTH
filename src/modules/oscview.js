@@ -1,4 +1,4 @@
-// Waveform display of the OSC panel: two cycles of the current Waveform + Duty Cycle, drawn with
+// Waveform display of the OSC panel: two cycles of the current Waveform + Deform Waveform, drawn with
 // the same shape() the audio worklet plays. Follows live modulation of the duty (LFO / ADSR).
 // Noise colours show a fixed stretch of that noise (same generator as the audio).
 import { WAVES, shape, isNoise, noiseSample, noiseState, xorshift, samplerNoiseState, samplerNoiseSample } from './oscshape.js';

@@ -66,7 +66,7 @@ export default {
         { id: 'wave', controllerGroup: 4, label: 'Waveform', min: 0, max: WAVE_NAMES.length - 1, default: 2, step: 1, options: WAVE_NAMES },
         // shapes every waveform (see oscshape.js shape()); half sine uses duty as its bow length;
         // the noise colours are unpitched and have no duty cycle
-        { id: 'duty', controllerGroup: 4, label: 'Duty Cycle', min: 0, max: 100, default: 50, step: 0.01, format: (v) => `${pctNum(v)} %`, visible: (v) => !isNoise(v.wave) },
+        { id: 'duty', controllerGroup: 4, label: 'Deform Waveform', min: 0, max: 100, default: 50, step: 0.01, format: (v) => `${pctNum(v)} %`, visible: (v) => !isNoise(v.wave) },
         { id: 'attack', label: 'Attack (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.001, step: 0.001 },
         { id: 'decay', label: 'Decay (s)', controllerGroup: 1, min: 0.001, max: 10, default: 0.001, step: 0.001 },
         { id: 'sustain', label: 'Sustain', controllerGroup: 1, min: 0, max: 1, default: 1, step: 0.01 },

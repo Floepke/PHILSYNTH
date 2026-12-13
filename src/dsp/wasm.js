@@ -33,7 +33,7 @@ export const SPECS = {
     },
     waveshaper: { kind: 4, params: ['drive', 'range', 'oversample', 'mix', 'level'] },
     distortion: { kind: 15, params: ['type', 'power', 'bits', 'frequency'] },
-    vibrato: { kind: 16, params: ['wave', 'unit', 'freq', 'phase', 'amp'] },
+    vibrato: { kind: 16, params: ['wave', 'unit', 'freq', 'phase', 'amp', 'tilt'] },
     sampler: { kind: 17, params: ['polyphony', 'selStart', 'selLength', 'playMode', 'transpose', 'finetune', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain', 'atkCurve', 'decCurve', 'relCurve'] },
     spectra: { kind: 20, params: ['polyphony', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain', 'sampleLength'] },
     wavetable: { kind: 18, params: ['polyphony', 'block', 'position', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain', 'atkCurve', 'decCurve', 'relCurve'] },
@@ -245,6 +245,9 @@ export function wasmKernels(x, sr = globalThis.sampleRate) {
     kernels.compressor = class extends kernels.compressor {
         static meter = true;
         get meter() { return x.ms_compressor_meter(this.ptr); }
+    };
+    kernels.vibrato = class extends kernels.vibrato {
+        songStart() { x.ms_vibrato_song_start(this.ptr); }
     };
     kernels.lfo = class extends kernels.lfo {
         static modulator = true;
