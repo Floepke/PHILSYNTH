@@ -174,6 +174,7 @@ export class PatchRuntime {
             this.reserved.delete(id);
         }
         const entry = { id, def, inst, nodes, x, y, values: {}, color: cleanColor(color) }; // color: null = stock (see modcolor.js)
+        if (!inst.onNoteEnd && inst.node?.tracksNotes) inst.onNoteEnd = (id, fn) => inst.node.onNoteEnd(id, fn);
         const label = cleanName(name);
         if (label) entry.name = label; // custom name shown on the module box (the panel keeps the type)
         inst.attach?.(entry, this); // e.g. a Patch mirrors its mapped inner controllers into entry.values
@@ -630,6 +631,7 @@ export class PatchRuntime {
                 },
                 noteMod: (...args) => target.noteMod(...args),
                 noteOff: (...args) => target.noteOff(...args),
+                onNoteEnd: target.onNoteEnd ? (id, fn) => target.onNoteEnd(id, fn) : undefined,
             });
         }
         return this.midiTargets.get(cable);

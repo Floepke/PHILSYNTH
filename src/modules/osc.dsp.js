@@ -65,6 +65,8 @@ export default class OscKernel extends Kernel {
         return null;
     }
 
+    hasNote(id) { return this.voiceOf(id) !== null; }
+
     noteOn(id, pitch, velocity, phase) {
         // retrigger the same note, else a free voice, else steal the oldest
         let v = this.voiceOf(id);

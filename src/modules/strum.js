@@ -68,6 +68,7 @@ export default {
             },
             noteMod: midi.noteMod,
             noteOff: midi.noteOff,
+            onNoteEnd: midi.onNoteEnd,
             allOff() { batches = []; midi.allOff(); },
             releaseTarget: midi.releaseTarget,
             destroy() { destroyed = true; batches = []; stopBatchClock(); midi.destroy(); ctl.destroy(); },

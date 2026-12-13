@@ -6,6 +6,7 @@
 // that loop at the note's pitch, so lowering their cutoff doesn't detune the string (Graph.tuneLoops).
 import { newNoteId, captureMidiTrace, withMidiTrace } from '../modmidi.js';
 import { MidiQueue } from '../midiqueue.js';
+import { NoteLife } from '../notelife.js';
 import { DELAY_NOTE_UNITS, NOTE_UNIT, delayParam, delayUnitParam, delaySeconds } from './delaytime.js';
 
 const timed = { visible: (v) => (v.unit | 0) !== NOTE_UNIT };
@@ -32,38 +33,29 @@ export default {
         let bpm = 120;
         let clock = 0;
         const queue = new MidiQueue();
-        const expiries = new MidiQueue();
         let pending = 0;
         const notes = new Map();
         const records = new Set();
         const now = () => Math.max(ctx?.currentTime ?? 0, clock);
-        const expire = (note) => {
-            if (note.pending) return;
-            if (note.cancelled) {
-                expiries.remove(note.expiry);
-                note.expiry = null;
-                records.delete(note);
-                if (notes.get(note.inId) === note) notes.delete(note.inId);
-            } else if (note.released && !note.expiry) note.expiry = expiries.push({ note, due: note.expires });
-        };
-
-        const dispatch = ({ note, type, args, due }) => {
+        const dispatch = ({ note, type, args }) => {
             if (note.cancelled) return;
             if (type === 'noteOn') note.started = true;
             else if (type === 'noteOff') {
                 note.released = true;
-                note.expires = due + 6;
                 // A shortened delay can make noteOff overtake noteOn. Cancel that pending note
                 // rather than leaving a voice stuck when its late noteOn would otherwise arrive.
                 if (!note.started) {
                     pending -= note.pending;
                     note.cancelled = true;
+                    note.life.finish();
                     return;
                 }
             } else if (!note.started) return;
             withMidiTrace(type === 'noteOn' ? note.trace : null, () => {
-                for (const t of note.targets) t[type](note.id, ...args);
+                for (const t of note.targets) if (type === 'noteOn' || note.life.targets.has(t)) t[type](note.id, ...args);
             });
+            if (type === 'noteOn') note.life.start(note.targets, note.id);
+            else if (type === 'noteOff') note.life.release();
         };
         const tick = (time) => {
             clock = time;
@@ -73,15 +65,6 @@ export default {
                 event.note.pending--;
                 if (!event.note.cancelled) pending--;
                 dispatch(event);
-                expire(event.note);
-            }
-            while (expiries.first && at >= expiries.first.due) {
-                const { note: n } = expiries.pop();
-                n.expiry = null;
-                if (n.pending) continue;
-                if (at < n.expires) { expire(n); continue; }
-                records.delete(n);
-                if (notes.get(n.inId) === n) notes.delete(n.inId);
             }
         };
         const enqueue = (note, type, args = []) => {
@@ -89,7 +72,6 @@ export default {
             const event = { note, type, args, due };
             note.pending++;
             pending++;
-            if (note.released) note.expires = Math.max(note.expires, due + 6);
             queue.push(event);
             tick(now());
         };
@@ -99,6 +81,12 @@ export default {
             input: node,
             get hasPendingMidi() { return pending > 0; },
             getMidiTargets: () => [],
+            onNoteEnd(inId, fn) {
+                const note = notes.get(inId);
+                if (note) return note.life.onNoteEnd(fn);
+                fn();
+                return () => {};
+            },
             setParam(id, value) { values[id] = value; node.param(id, value); },
             onModulated(id, value) { values[id] = value; },
             setBpm(value) { bpm = value; node.send({ type: 'bpm', value }); },
@@ -108,8 +96,14 @@ export default {
                 const note = {
                     inId, id: newNoteId(), targets: [...inst.getMidiTargets()],
                     trace: captureMidiTrace(),
-                    started: false, closed: false, released: false, cancelled: false, pending: 0, expires: Infinity, expiry: null,
+                    started: false, closed: false, released: false, cancelled: false, pending: 0, life: null,
                 };
+                note.life = new NoteLife(() => {
+                    if (!note.cancelled) pending -= note.pending;
+                    note.cancelled = true;
+                    records.delete(note);
+                    if (notes.get(inId) === note) notes.delete(inId);
+                });
                 notes.set(inId, note);
                 records.add(note);
                 const onset = Number.isFinite(time) ? time + delaySeconds(values.left, values.unit, bpm) : now() + delaySeconds(values.left, values.unit, bpm);
@@ -128,10 +122,13 @@ export default {
             },
             allOff() {
                 queue.clear();
-                expiries.clear();
                 pending = 0;
                 notes.clear();
-                for (const n of records) if (n.started && !n.released) for (const t of n.targets) t.noteOff(n.id);
+                for (const n of [...records]) {
+                    n.cancelled = true;
+                    if (n.started && !n.released) for (const t of n.targets) t.noteOff(n.id);
+                    n.life.finish();
+                }
                 records.clear();
             },
             releaseTarget(target) {
@@ -140,6 +137,7 @@ export default {
                     if (i < 0) continue;
                     n.targets.splice(i, 1);
                     if (n.started && !n.released) target.noteOff(n.id);
+                    if (n.started) n.life.remove(target);
                 }
             },
             destroy() { inst.allOff(); stopClock(); node.destroy(); },

@@ -163,6 +163,7 @@ EXPORT(ms_lfo_pitch) void ms_lfo_pitch(Lfo* k, double pitch) { k->pitch = pitch;
 EXPORT(ms_lfo_restart) void ms_lfo_restart(Lfo* k, double phase) { k->restart(phase); }
 EXPORT(ms_lfo_song_start) void ms_lfo_song_start(Lfo* k) { if (k->wave < 4 || k->wave == 7) k->restart(0); }
 EXPORT(ms_vibrato_song_start) void ms_vibrato_song_start(Vibrato* k) { k->songStart(); }
+EXPORT(ms_has_note) int ms_has_note(Kernel* k, double id) { return k->hasNote(id); }
 EXPORT(ms_note_ctl_value) double ms_note_ctl_value(NoteControl* k) { return k->value; }
 EXPORT(ms_note_ctl_set) void ms_note_ctl_set(NoteControl* k, double value) { k->set(value); }
 EXPORT(ms_note_ctl_release) void ms_note_ctl_release(NoteControl* k) { k->release(); }

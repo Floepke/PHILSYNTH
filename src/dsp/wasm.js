@@ -150,6 +150,7 @@ function kernelClass(name, spec, x, heap, sr) {
         get carrier() { return x.ms_carrier(this.ptr); }
 
         panic() { x.ms_panic(this.ptr); }
+        hasNote(id) { return !!x.ms_has_note(this.ptr, id); }
 
         message(m) {
             switch (m.type) {

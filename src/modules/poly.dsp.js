@@ -44,6 +44,8 @@ export class PolyKernel extends Kernel {
         return null;
     }
 
+    hasNote(id) { return this.voiceOf(id) !== null; }
+
     // start(v, phase) sets the kernel's own voice fields
     noteOn(id, pitch, velocity, phase) {
         let v = this.voiceOf(id);

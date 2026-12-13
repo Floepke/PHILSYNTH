@@ -6,8 +6,88 @@ import { PatchRuntime } from '../src/patch.js';
 import { emptySong, addClip } from '../src/song.js';
 import { renderSong } from '../src/render.js';
 import { fromNorm, toNorm, nudge } from '../src/params.js';
+import { readFileSync } from 'node:fs';
+import { instantiateDsp, wasmKernels } from '../src/dsp/wasm.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
+
+// Drift follows actual ADSR lifetimes, including long releases, fan-out and nested MIDI routes.
+for (const native of [false, true]) for (const path of ['direct', 'patch-output', 'patch-synth', 'TUNING', 'STRUM', 'DELAY', 'TRILL']) {
+    const opts = native ? wasmKernels(instantiateDsp(readFileSync(new URL('../src/dsp/modsynth.wasm', import.meta.url))), 48000) : undefined;
+    const { dsp, graph, render, kernel } = dspTestHost(opts);
+    dsp.clockBatch = true;
+    const root = await PatchRuntime.create({ ctx: { currentTime: 0 }, dsp }, dsp.destination);
+    const mm = await root.addModule('MULTIMIDI', { values: { drift: 1 } });
+    let rt = root, from = mm.id;
+    if (path.startsWith('patch-')) {
+        const folder = await root.addModule('PATCH');
+        const inner = await folder.inst.patch.addModule('MULTIMIDI');
+        assert.ok(root.connect(mm.id, folder.id));
+        if (path === 'patch-output') {
+            assert.ok(folder.inst.patch.connect(inner.id, 0));
+            from = folder.id;
+        } else {
+            rt = folder.inst.patch;
+            from = inner.id;
+            assert.ok(root.connect(folder.id, 0));
+        }
+    } else if (path !== 'direct') {
+        const processor = await root.addModule(path);
+        assert.ok(root.connect(mm.id, processor.id));
+        from = processor.id;
+    }
+    const short = await rt.addModule('OSC', { values: { release: 0.05 } });
+    const long = await rt.addModule('OSC', { values: { release: 8 } });
+    for (const e of [short, long]) { assert.ok(rt.connect(from, e.id)); assert.ok(rt.connect(e.id, 0)); }
+    const logs = [short, long].map(e => {
+        const k = kernel(e.inst.node), events = [];
+        const message = k.message.bind(k);
+        k.message = m => { events.push(m); message(m); };
+        return events;
+    });
+    mm.inst.noteOn(123, 60, 1);
+    render(10);
+    let finished = 0;
+    mm.inst.onNoteEnd(123, () => finished++);
+    mm.inst.noteOff(123);
+    render(2800); // >7 seconds: longer than the previous six-second retention window.
+    assert.equal(finished, 0, `${path}: the long release keeps the source note alive`);
+    const counts = logs.map(events => events.filter(e => e.type === 'noteMod').length);
+    root.setParam(mm.id, 'finetune', 0.25);
+    render(10);
+    assert.equal(logs[0].filter(e => e.type === 'noteMod').length, counts[0], 'completed short voice gets no further bends');
+    assert.ok(logs[1].filter(e => e.type === 'noteMod').length > counts[1], 'pitch keeps changing through a long release');
+    render(300);
+    assert.equal(finished, 1, 'source completes after the final receiving envelope');
+    const endCounts = logs.map(events => events.filter(e => e.type === 'noteMod').length);
+    root.setParam(mm.id, 'finetune', -0.25);
+    render(10);
+    assert.deepEqual(logs.map(events => events.filter(e => e.type === 'noteMod').length), endCounts);
+    root.destroy();
+    assert.equal(graph.noteWatches.size, 0, 'completion subscriptions are cleaned up');
+}
+
+for (const action of ['steal', 'panic', 'disconnect', 'remove', 'unrouted']) {
+    const { dsp, render } = dspTestHost();
+    dsp.clockBatch = true;
+    const root = await PatchRuntime.create({ ctx: { currentTime: 0 }, dsp }, dsp.destination);
+    const mm = await root.addModule('MULTIMIDI');
+    const osc = await root.addModule('OSC', { values: { polyphony: 1 } });
+    root.connect(mm.id, osc.id);
+    if (action !== 'unrouted') root.connect(osc.id, 0);
+    mm.inst.noteOn(1, 60, 1);
+    render(10);
+    let ended = 0;
+    mm.inst.onNoteEnd(1, () => ended++);
+    if (action === 'steal') mm.inst.noteOn(2, 64, 1);
+    else if (action === 'panic') dsp.panic();
+    else if (action === 'disconnect') root.disconnect(root.cables.find(c => c.from === mm.id));
+    else if (action === 'remove') root.removeModule(osc.id);
+    else mm.inst.noteOff(1);
+    render(action === 'unrouted' ? 100 : 2);
+    assert.equal(ended, 1, `${action} finishes the tracked note`);
+    root.destroy();
+}
 
 for (const bipolar of [false, true]) {
     const random = [0.2, 0.8, 0.4];

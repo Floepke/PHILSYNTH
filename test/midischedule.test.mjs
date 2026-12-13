@@ -2,18 +2,24 @@ import assert from 'node:assert/strict';
 import { MidiQueue } from '../src/midiqueue.js';
 import { createMidiScheduler } from '../src/midischedule.js';
 
-function harness() {
+function harness(count = 1) {
     const ctx = { currentTime: 0 };
     const clocks = new Set();
     const calls = [];
-    const target = Object.fromEntries(['noteOn', 'noteMod', 'noteOff'].map(type => [
-        type, (...args) => calls.push({ type, args, at: ctx.currentTime }),
-    ]));
+    const ends = Array.from({ length: count }, () => new Map());
+    const targets = ends.map((listeners, target) => ({
+        ...Object.fromEntries(['noteOn', 'noteMod', 'noteOff'].map(type => [
+            type, (...args) => calls.push({ type, args, at: ctx.currentTime, target }),
+        ])),
+        onNoteEnd(id, fn) { listeners.set(id, fn); return () => listeners.delete(id); },
+    }));
+    const target = targets[0];
     const midi = createMidiScheduler(ctx, {
         onClock(fn) { clocks.add(fn); return () => clocks.delete(fn); },
-    }, () => [target]);
+    }, () => targets);
     const at = (time) => { ctx.currentTime = time; for (const tick of clocks) tick(time); };
-    return { midi, calls, target, at, clocks, ctx };
+    const finish = (id, target = 0) => ends[target].get(id)?.();
+    return { midi, calls, target, at, clocks, ctx, finish };
 }
 
 // Equal deadlines are FIFO; arbitrary removals preserve both heap directions. Compare every
@@ -89,8 +95,7 @@ function harness() {
     h.midi.destroy();
 }
 
-// Six seconds of release history remain available for late bends. A late update extends the
-// expiry, but no updates are delivered after it expires; exact boundary, not the event epsilon.
+// Release bends continue without a timeout, until the receiving voice actually finishes.
 {
     const h = harness();
     h.midi.noteOn(1, 60, 1);
@@ -101,14 +106,17 @@ function harness() {
     h.at(11.9 - 5e-10);
     h.midi.noteMod(1, 62, 0.4);
     assert.equal(h.calls.at(-1).args[1], 62);
-    h.at(17.9);
-    const count = h.calls.length;
+    h.at(30);
     h.midi.noteMod(1, 63, 0.3);
+    assert.equal(h.calls.at(-1).args[1], 63, 'long releases remain modulatable');
+    h.finish(h.calls[0].args[0]);
+    const count = h.calls.length;
+    h.midi.noteMod(1, 64, 0.3);
     assert.equal(h.calls.length, count);
     h.midi.destroy();
 }
 
-// Reusing an input id cancels its old queued events and expiry without deleting the new note.
+// Reusing an input id cancels its old queued events and subscriptions without deleting the new note.
 {
     const h = harness();
     h.midi.noteOn(1, 60, 1);
@@ -117,6 +125,7 @@ function harness() {
     h.midi.noteOn(1, 62, 1, 0, 0.5);
     h.midi.noteOn(1, 64, 1, 0, 0.25);
     h.at(1.25);
+    h.finish(h.calls[0].args[0]);
     h.at(6);
     h.midi.noteMod(1, 65, 0.5);
     h.at(6.25);
@@ -154,16 +163,37 @@ for (const action of ['allOff', 'releaseTarget', 'destroy']) {
     assert.equal(h.midi.hasPending, false);
     assert.ok(reads < 10, `an individual update scanned release history (${reads} records)`);
     h.at(6);
+    h.finish(notes[1].id);
     const count = h.calls.length;
     h.midi.noteMod(1, 62, 0.5);
-    assert.equal(h.calls.length, count, 'unextended notes expired');
+    assert.equal(h.calls.length, count, 'finished voices no longer receive updates');
     h.at(7);
+    h.finish(notes[0].id);
     h.midi.noteMod(0, 62, 0.5);
-    assert.equal(h.calls.length, count, 'extended note expired too');
+    assert.equal(h.calls.length, count, 'a previously bent voice also finishes');
     h.midi.destroy();
 }
 
-// Immediate updates bypass the deadline heap; extending release history does not churn it.
+// Fan-out ends only when the last receiving voice ends; completed destinations get no bends.
+{
+    const h = harness(2);
+    const note = h.midi.noteOn(1, 60, 1);
+    let finished = 0;
+    h.midi.onNoteEnd(1, () => finished++);
+    h.midi.noteOff(1);
+    h.finish(note.id, 0);
+    assert.equal(finished, 0);
+    const count = h.calls.length;
+    h.midi.noteMod(1, 62, 0.5);
+    assert.deepEqual(h.calls.slice(count).map(c => c.target), [1]);
+    h.finish(note.id, 1);
+    assert.equal(finished, 1);
+    h.finish(note.id, 1);
+    assert.equal(finished, 1, 'completion is reported only once');
+    h.midi.destroy();
+}
+
+// Immediate release updates bypass the deadline heap without lifetime polling or rescheduling.
 {
     const h = harness();
     h.midi.noteOn(1, 60, 1);
@@ -176,14 +206,15 @@ for (const action of ['allOff', 'releaseTarget', 'destroy']) {
             h.at(i / 1000);
             h.midi.noteMod(1, 60 + i / 1000, 0.5);
         }
-        assert.equal(pushes, 0, 'no event allocations in the heap or expiry rescheduling per immediate update');
+        assert.equal(pushes, 0, 'no event allocations in the heap per immediate update');
         assert.equal(h.calls.filter(c => c.type === 'noteMod').length, 1000);
         h.at(6);
-        assert.equal(pushes, 1, 'expiry is rescheduled only when its old deadline is reached');
+        assert.equal(pushes, 0, 'there is no timed release-expiry queue');
         h.at(7);
+        h.finish(h.calls[0].args[0]);
         const count = h.calls.length;
         h.midi.noteMod(1, 70, 0.5);
-        assert.equal(h.calls.length, count, 'lazy extension still expires at the correct deadline');
+        assert.equal(h.calls.length, count, 'finished voice no longer receives bends');
     } finally {
         MidiQueue.prototype.push = push;
         h.midi.destroy();

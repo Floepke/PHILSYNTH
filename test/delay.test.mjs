@@ -66,16 +66,18 @@ for (const K of [DelayKernel, native.kernels.delay]) {
 }
 
 // Deterministic audio-clock MIDI harness, independent of wall-clock timers.
-function midiHarness() {
+function midiHarness(tracked = false) {
     const t = dspTestHost();
     const ctx = { currentTime: 0 };
     const inst = delayDef.create(ctx, delayDef, t);
     const calls = [];
     const target = Object.fromEntries(['noteOn', 'noteMod', 'noteOff', 'allOff'].map((type) =>
         [type, (...args) => calls.push([ctx.currentTime, type, ...args])]));
+    const listeners = new Map();
+    if (tracked) target.onNoteEnd = (id, fn) => { listeners.set(id, fn); return () => listeners.delete(id); };
     inst.getMidiTargets = () => [target];
     const at = (time) => { ctx.currentTime = time; t.dsp.receive({ time }); };
-    return { ...t, inst, calls, target, at };
+    return { ...t, inst, calls, target, at, finish: id => listeners.get(id)?.() };
 }
 {
     const h = midiHarness();
@@ -164,7 +166,7 @@ function midiHarness() {
     h.inst.destroy();
 }
 {
-    const h = midiHarness();
+    const h = midiHarness(true);
     h.inst.setParam('left', 0);
     h.inst.noteOn(1, 60, 1);
     h.at(0.1);
@@ -175,18 +177,19 @@ function midiHarness() {
     h.inst.noteOff(1);
     h.at(7);
     h.inst.noteMod(1, 62, 0.4);
-    assert.equal(h.calls.at(-1)[3], 62, 'pending bends prevent expiry even if release overtakes them');
+    assert.equal(h.calls.at(-1)[3], 62, 'a releasing receiver still receives bends after seven seconds');
     assert.equal(h.inst.hasPendingMidi, true);
     h.at(10.1);
     assert.equal(h.calls.at(-1)[3], 61, 'older bend retains its captured delay');
     assert.equal(h.inst.hasPendingMidi, false);
-    h.at(13 - 5e-10);
+    h.at(13);
     h.inst.noteMod(1, 63, 0.3);
-    assert.equal(h.calls.at(-1)[3], 63, 'expiry does not use the dispatch epsilon');
+    assert.equal(h.calls.at(-1)[3], 63, 'release history remains while the receiving voice is alive');
     h.at(19);
+    h.finish(h.calls[0][2]);
     const count = h.calls.length;
     h.inst.noteMod(1, 64, 0.2);
-    assert.equal(h.calls.length, count, 'release history expires after its final extension');
+    assert.equal(h.calls.length, count, 'bends stop after the receiving voice completes');
     h.inst.destroy();
 }
 {

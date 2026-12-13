@@ -35,6 +35,7 @@ struct Kernel {
     virtual float* data(int, int) { return nullptr; }
     // MIDI/audio panic: drop all sounding state at once, keep the controller values.
     virtual void panic() {}
+    virtual bool hasNote(double) const { return false; }
     // Opt-in: no autonomous audio work remains, including pending controller settling.
     virtual bool dormant() const { return false; }
     // inL == nullptr: nothing connected. outR may equal outL (mono). Returns 0 for a silent output.

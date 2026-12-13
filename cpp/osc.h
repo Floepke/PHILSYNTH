@@ -188,6 +188,10 @@ struct Osc : Kernel {
         return nullptr;
     }
 
+    bool hasNote(double id) const override {
+        for (int i = 0; i < poly; i++) if (voices[i].stage && voices[i].id == id) return true;
+        return false;
+    }
     double incOf(double pitch) const { return mind(0.45, (440 * pow(2, (pitch - 69) / 12)) / sr); }
 
     // phase: where in the waveform cycle the note starts (0..1, wrapped), see startPhase() in osc.dsp.js

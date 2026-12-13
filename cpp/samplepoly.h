@@ -84,6 +84,10 @@ struct SamplePoly : Kernel {
         start(*v, phase);
     }
     void panic() override { for (auto& v : voices) { v.stage = 0; v.level = 0; } }
+    bool hasNote(double id) const override {
+        for (int i = 0; i < poly; i++) if (voices[i].stage && voices[i].id == id) return true;
+        return false;
+    }
     Stage curveStage(double seconds, double amount, double kmax) const {
         const double inc = 1 / (maxd(seconds, 0.001) * sr);
         const double k = (amount == amount ? clampd(amount, -100, 100) : 0) / 100 * kmax;

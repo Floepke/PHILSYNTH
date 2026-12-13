@@ -89,6 +89,9 @@ export class Graph {
         this.dirty = true;
         this.clock = false;
         this.pending = new Set(); // routes whose applied value changed since the last report
+        this.noteWatches = new Map();
+        this.noteSinks = new Set();
+        this.ended = [];
         this.scopeH = []; // watched node handles
         this.scopeBuf = new Float32Array(0); // points since the last report: [point][node]
         this.scopeN = 0;
@@ -118,6 +121,7 @@ export class Graph {
             case 'record': this.setRecording(a, b); break;
             case 'panic': this.panic(); break;
             case 'songStart': this.songStart(); break;
+            case 'watchNote': this.watchNote(a, b, c); break;
         }
     }
 
@@ -125,7 +129,66 @@ export class Graph {
     get prog() { return this.native ? (this.progs[0] ?? 0) : 0; }
 
     // set before any node is added (src/engine.worklet.js)
-    setPool(pool) { this.pool = pool; }
+    setPool(pool) {
+        this.pool = pool;
+        pool.onNoteEnd = (h, id) => this.finishNote(h, id);
+    }
+
+    watchNote(h, id, active, fn = null) {
+        let notes = this.noteWatches.get(h);
+        let watch = notes?.get(id);
+        if (active && !watch) {
+            if (!notes) {
+                this.noteWatches.set(h, notes = new Map());
+                const node = this.nodes.get(h);
+                if (node?.audio && !this.order.includes(node)) {
+                    this.noteSinks.add(h);
+                    this.dirty = true;
+                }
+            }
+            notes.set(id, watch = { external: false, listeners: new Set() });
+            this.nodes.get(h)?.link?.post(['watchNote', h, id, true]);
+        }
+        if (!watch) return;
+        if (fn) {
+            if (active) watch.listeners.add(fn);
+            else watch.listeners.delete(fn);
+        } else watch.external = active;
+        if (!watch.external && !watch.listeners.size) {
+            notes.delete(id);
+            if (!notes.size) {
+                this.noteWatches.delete(h);
+                if (this.noteSinks.delete(h)) this.dirty = true;
+            }
+            this.nodes.get(h)?.link?.post(['watchNote', h, id, false]);
+        }
+    }
+
+    onNoteEnd(h, id, fn) {
+        this.watchNote(h, id, true, fn);
+        return () => this.watchNote(h, id, false, fn);
+    }
+
+    finishNote(h, id) {
+        const notes = this.noteWatches.get(h);
+        const watch = notes?.get(id);
+        if (!watch) return;
+        notes.delete(id);
+        if (!notes.size) {
+            this.noteWatches.delete(h);
+            if (this.noteSinks.delete(h)) this.dirty = true;
+        }
+        if (watch.external) this.ended.push(h, id);
+        for (const fn of [...watch.listeners]) fn();
+    }
+
+    checkNotes() {
+        for (const [h, notes] of this.noteWatches) {
+            const node = this.nodes.get(h);
+            if (node?.link && !node.link.dead) continue;
+            for (const id of notes.keys()) if (!node?.k.hasNote?.(id)) this.finishNote(h, id);
+        }
+    }
 
     // part: the PATCH instance copy the node belongs to (0: none, see src/patch.js); with a pool,
     // its audio modules render on a worker and the node here is a remote stand-in for them
@@ -248,6 +311,7 @@ export class Graph {
             m.routes = m.routes.filter((r) => r.node !== node);
         }
         this.nodes.delete(h);
+        for (const id of this.noteWatches.get(h)?.keys() ?? []) this.finishNote(h, id);
         this.dirty = true;
     }
 
@@ -389,6 +453,8 @@ export class Graph {
         // the native runner still ends with the master bus, whose silence flag it returns.
         const monitored = this.nodes.get(this.analysis?.h);
         if (monitored?.audio) visit(monitored);
+        // Uncabled receiving voices still need to advance their release envelopes.
+        for (const h of this.noteSinks) { const n = this.nodes.get(h); if (n) visit(n); }
         for (const n of this.sinks) visit(n);
         for (const { node } of this.recordings.values()) visit(node);
         visit(this.master);
@@ -753,6 +819,7 @@ export class Graph {
             const [a, b] = m.outs[0];
             for (let i = 0; i < L.length; i++) L[i] = 0.5 * (a[i] + b[i]);
         }
+        this.checkNotes();
     }
 
     // one plan entry in JS: a node or a sound-loop group (see the header)
@@ -836,6 +903,7 @@ export class Graph {
     // nothing to tell. withScope = false keeps the scope points for a later report (the worklet
     // sends them at display rate, modulation and clock at full rate).
     report(time, withScope = true) {
+        this.checkNotes();
         let scope = null;
         if (withScope && this.scopeN > 0) {
             const H = this.scopeH;
@@ -849,13 +917,14 @@ export class Graph {
             const v = n.k.meter;
             if (!(Math.abs(v - n.meterSent) < 0.01)) (meters ??= []).push(n.h, (n.meterSent = v));
         }
-        if (!this.pending.size && !this.clock && !scope && !meters) return null;
+        if (!this.pending.size && !this.clock && !scope && !meters && !this.ended.length) return null;
         const mods = [];
         for (const r of this.pending) mods.push(r.node.h, r.id, r.last);
         this.pending.clear();
         const r = { time, mods };
         if (scope) r.scope = scope;
         if (meters) r.meters = meters;
+        if (this.ended.length) { r.ended = this.ended; this.ended = []; }
         return r;
     }
 }

@@ -243,12 +243,43 @@ for (const wasm of [null, bytes]) {
     assert.equal(pooled.native, !!wasm, `${label}: native runner with remote nodes`);
     same(expected, got, label);
 
+    const dsp = hostOf(pooled);
+    const voice = dsp.create('osc', {}, 1000);
+    voice.param('release', 0.03);
+    voice.connect(dsp.destination);
+    voice.send({ type: 'noteOn', id: 9001, pitch: 60, velocity: 1 });
+    let ended = 0, localEnded = 0;
+    voice.onNoteEnd(9001, () => ended++);
+    pooled.onNoteEnd(voice.h, 9001, () => localEnded++);
+    for (let i = 0; i < 5; i++) pooled.render(L, R);
+    voice.send({ type: 'noteOff', id: 9001 });
+    for (let i = 0; i < 5; i++) pooled.render(L, R);
+    assert.equal(ended, 0, 'worker voice remains alive during release');
+    for (let i = 0; i < 20; i++) pooled.render(L, R);
+    await new Promise(r => setTimeout(r, 20));
+    const report = pooled.report();
+    if (report) dsp.receive(report);
+    assert.equal(ended, 1, `${label}: worker completion reaches the main-thread MIDI host`);
+    assert.equal(localEnded, 1, `${label}: worker completion reaches audio-thread playback`);
+    voice.destroy();
+
     // a worker that is gone: its instances go silent after the deadline, nothing hangs
-    await pool.workers[0].terminate();
+    const lost = dsp.create('osc', {}, 1001);
+    lost.connect(dsp.destination);
+    lost.send({ type: 'noteOn', id: 9002, pitch: 60, velocity: 1 });
+    let lostEnded = 0;
+    lost.onNoteEnd(9002, () => lostEnded++);
+    pooled.render(L, R);
+    const workerIndex = pooled.pool.links.indexOf(pooled.nodes.get(lost.h).link);
+    await pool.workers[workerIndex].terminate();
     pooled.pool.budget = 2;
     const t0 = performance.now();
     for (let i = 0; i < 20; i++) pooled.render(L, R);
     assert.ok(performance.now() - t0 < 2000, 'a dead worker does not hang the audio thread');
+    for (let i = 0; i < 11 * sampleRate / 128; i++) pooled.render(L, R);
+    const deadReport = pooled.report();
+    if (deadReport) dsp.receive(deadReport);
+    assert.equal(lostEnded, 1, 'a dead worker completes its MIDI lifetimes');
     await Promise.all(pool.workers.map((w) => w.terminate()));
     console.log(`${label}: pooled render matches the single-thread render`);
 }

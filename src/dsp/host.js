@@ -11,6 +11,8 @@
 //   onMod(id, value)     set by the patch: a modulated controller of this node changed
 //   onMeter(value)       the kernel's meter changed (kernels with static meter = true)
 //   destroy()
+export const NOTE_KERNELS = new Set(['osc', 'operator', 'sampler', 'wavetable', 'spectra', 'imagesampler']);
+
 export class DspNode {
     constructor(host, h) {
         this.host = host;
@@ -19,6 +21,7 @@ export class DspNode {
         this.inputs = new Set(); // incoming audio sources, in cable connection order
         this.onMod = null;
         this.onMeter = null;
+        this.noteEnds = new Map();
         this.dead = false;
         this.port = { postMessage: (m) => host.post(['msg', h, m]) };
     }
@@ -53,9 +56,33 @@ export class DspNode {
 
     routes(list) { this.host.post(['routes', this.h, list]); }
 
+    onNoteEnd(id, fn) {
+        if (this.dead) { fn(); return () => {}; }
+        let listeners = this.noteEnds.get(id);
+        if (!listeners) {
+            this.noteEnds.set(id, listeners = new Set());
+            this.host.post(['watchNote', this.h, id, true]);
+        }
+        listeners.add(fn);
+        return () => {
+            listeners.delete(fn);
+            if (!listeners.size && this.noteEnds.get(id) === listeners) {
+                this.noteEnds.delete(id);
+                this.host.post(['watchNote', this.h, id, false]);
+            }
+        };
+    }
+
+    finishNote(id) {
+        const listeners = this.noteEnds.get(id);
+        this.noteEnds.delete(id);
+        if (listeners) for (const fn of [...listeners]) fn();
+    }
+
     destroy() {
         if (this.dead) return;
         this.dead = true;
+        for (const id of this.noteEnds.keys()) this.finishNote(id);
         for (const n of this.out) n.inputs.delete(this);
         for (const n of this.inputs) n.out.delete(this);
         this.out.clear();
@@ -89,6 +116,7 @@ export class DspHost {
     // part: the PATCH instance copy creating it (src/patch.js), may render on a worker
     create(kind, opts = null, part = 0) {
         const node = new DspNode(this, this.next++);
+        node.tracksNotes = NOTE_KERNELS.has(kind);
         this.nodes.set(node.h, node);
         this.post(part ? ['add', node.h, kind, opts, part] : ['add', node.h, kind, opts]);
         return node;
@@ -138,6 +166,7 @@ export class DspHost {
         if (r.playback) this.onPlayback?.(r.playback);
         if (r.scope) this.onScope?.(r.scope);
         if (r.analysis) this.onAnalysis?.(r.analysis);
+        if (r.ended) for (let i = 0; i < r.ended.length; i += 2) this.nodes.get(r.ended[i])?.finishNote(r.ended[i + 1]);
         const m = r.mods;
         if (m) for (let i = 0; i < m.length; i += 3) this.nodes.get(m[i])?.onMod?.(m[i + 1], m[i + 2]);
         const v = r.meters;

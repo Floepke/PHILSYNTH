@@ -117,6 +117,11 @@ export default {
             noteOn: pass('noteOn'),
             noteMod: pass('noteMod'),
             noteOff: pass('noteOff'),
+            onNoteEnd(id, fn) {
+                if (rt?.outer?.onNoteEnd) return rt.outer.onNoteEnd(id, fn);
+                fn();
+                return () => {};
+            },
             allOff: pass('allOff'),
             setParam: (id, v) => { if (!noDsp.has(id)) input.param(id, v); },
             destroy: () => input.destroy(),

@@ -6,6 +6,7 @@
 // MIDI cables with their own ids; the trill runs on the audio clock (about every 5 ms).
 import { pctNum } from '../params.js';
 import { newNoteId, captureMidiTrace, withMidiTrace } from '../modmidi.js';
+import { NoteLife } from '../notelife.js';
 
 export const ORDERS = ['random', 'up', 'down', 'up-down'];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -53,6 +54,8 @@ export default {
         let clock = 0;
         let seq = 0;
         const keys = new Map(); // incoming id -> { pitch, velocity, phase, seq }
+        const records = new Map();
+        const tails = new Set();
         let sounding = []; // generated notes: { id, pitch, key, off, targets }
         let next = null; // { nominal, at, key? } upcoming onset
         let last = null;
@@ -61,7 +64,15 @@ export default {
         const now = () => Math.max(ctx?.currentTime ?? 0, clock);
         const human = () => clamp(values.humanize, 0, 1) * (rand() * 2 - 1);
 
-        const release = (n) => { for (const t of n.targets) t.noteOff(n.id); };
+        const finishKey = (key) => {
+            if (keys.get(key.inId) !== key && !key.notes.size) key.life.finish();
+        };
+        const release = (n) => {
+            if (n.released) return;
+            n.released = true;
+            for (const t of n.targets) if (n.life.targets.has(t)) t.noteOff(n.id);
+            n.life.release();
+        };
         const fire = (t) => {
             const key = next.key && keys.has(next.key.inId) ? next.key : nextKey(keys.values(), last, Math.round(values.order), order, rand);
             const sep = divisionSeconds(values.separation, bpm);
@@ -71,14 +82,23 @@ export default {
                 const id = newNoteId();
                 const velocity = clamp(key.velocity * (1 + 0.2 * human()), 0.01, 1);
                 const targets = [...inst.getMidiTargets()];
+                const n = { id, pitch: key.pitch, key: key.inId, off: 0, targets, released: false, life: new NoteLife(() => {
+                    tails.delete(n);
+                    key.notes.delete(n);
+                    finishKey(key);
+                }) };
+                tails.add(n);
+                key.notes.add(n);
                 const trace = key.trace;
                 // Repeated notes share the incoming arrival, not a growing animation queue.
                 key.trace = trace && { ...trace };
                 withMidiTrace(trace, () => {
                     for (const target of targets) target.noteOn(id, key.pitch, velocity, first ? key.phase : 0, t);
                 });
+                n.life.start(targets, id);
                 const len = divisionSeconds(values.length, bpm) * (1 + 0.3 * human());
-                sounding.push({ id, pitch: key.pitch, key: key.inId, off: t + Math.max(0.001, len), targets });
+                n.off = t + Math.max(0.001, len);
+                sounding.push(n);
                 last = key;
             }
             const nominal = next.nominal + sep;
@@ -106,11 +126,26 @@ export default {
             node: null, input: null, ctl,
             get hasPendingMidi() { return keys.size > 0 || sounding.length > 0; },
             getMidiTargets: () => [],
+            onNoteEnd(inId, fn) {
+                const key = records.get(inId);
+                if (key) return key.life.onNoteEnd(fn);
+                fn();
+                return () => {};
+            },
             setParam(id, value) { values[id] = value; ctl.param(id, value); },
             onModulated(id, value) { values[id] = value; },
             setBpm(value) { bpm = Number(value) > 0 ? Number(value) : 120; },
             noteOn(inId, pitch, velocity, phase = 0, time) {
-                const key = { inId, pitch, velocity, phase, seq: seq++, trace: captureMidiTrace() };
+                const old = records.get(inId);
+                if (old) {
+                    inst.noteOff(inId);
+                    for (const n of [...old.notes]) { release(n); n.life.finish(); }
+                    old.life.finish();
+                }
+                const key = { inId, pitch, velocity, phase, seq: seq++, trace: captureMidiTrace(), notes: new Set(), life: new NoteLife(() => {
+                    if (records.get(inId) === key) records.delete(inId);
+                }) };
+                records.set(inId, key);
                 keys.set(inId, key);
                 if (!next) {
                     const t0 = Number.isFinite(time) ? Math.min(time, now()) : now();
@@ -122,22 +157,27 @@ export default {
                 tick();
             },
             noteMod(inId, pitch, velocity) {
-                const key = keys.get(inId);
+                const key = records.get(inId);
                 if (!key) return;
                 key.pitch = pitch;
                 key.velocity = velocity;
-                for (const n of sounding) if (n.key === inId) {
+                for (const n of tails) if (n.key === inId) {
                     n.pitch = pitch;
-                    for (const t of n.targets) t.noteMod(n.id, pitch, velocity);
+                    for (const t of n.targets) if (n.life.targets.has(t)) t.noteMod(n.id, pitch, velocity);
                 }
             },
             noteOff(inId) {
-                if (!keys.delete(inId)) return;
+                const key = keys.get(inId);
+                if (!key) return;
+                keys.delete(inId);
                 if (!keys.size) { next = null; last = null; }
                 tick();
+                finishKey(key);
             },
             allOff() {
-                for (const n of sounding) release(n);
+                keys.clear();
+                for (const n of [...tails]) { release(n); n.life.finish(); }
+                for (const key of [...records.values()]) key.life.finish();
                 sounding = [];
                 keys.clear();
                 next = null;
@@ -145,11 +185,12 @@ export default {
                 if (stopClock) { stopClock(); stopClock = null; }
             },
             releaseTarget(target) {
-                for (const n of sounding) {
+                for (const n of tails) {
                     const i = n.targets.indexOf(target);
                     if (i < 0) continue;
                     n.targets.splice(i, 1);
-                    target.noteOff(n.id);
+                    if (!n.released) target.noteOff(n.id);
+                    n.life.remove(target);
                 }
             },
             destroy() { inst.allOff(); ctl.destroy(); },

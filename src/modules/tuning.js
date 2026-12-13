@@ -318,15 +318,23 @@ export default {
             get map() { return map; },
             get hasPendingMidi() { return midi.hasPending; },
             getMidiTargets: () => [],
+            onNoteEnd: midi.onNoteEnd,
             setParam() {},
             setState(state) {
                 map = normalizeTuning(state).map;
                 for (const [id, n] of held) midi.noteMod(id, mapPitch(map, n.pitch), n.vel);
             },
             noteOn(id, pitch, vel, phase = 0, time) {
-                held.set(id, { pitch, vel });
+                const n = { pitch, vel };
+                held.set(id, n);
                 inst.playing = { id, pitch };
                 midi.noteOn(id, mapPitch(map, pitch), vel, phase, 0, time);
+                midi.onNoteEnd(id, () => {
+                    if (held.get(id) === n) {
+                        held.delete(id);
+                        if (inst.playing?.id === id) inst.playing = null;
+                    }
+                });
             },
             noteMod(id, pitch, vel) {
                 const n = held.get(id);
@@ -335,7 +343,6 @@ export default {
                 midi.noteMod(id, mapPitch(map, pitch), vel);
             },
             noteOff(id) {
-                held.delete(id);
                 if (inst.playing?.id === id) inst.playing = null;
                 midi.noteOff(id);
             },

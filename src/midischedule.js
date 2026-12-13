@@ -2,20 +2,16 @@
 // so even notes shorter than their delay play with their original duration.
 import { newNoteId, captureMidiTrace, withMidiTrace } from './modmidi.js';
 import { MidiQueue } from './midiqueue.js';
+import { NoteLife } from './notelife.js';
 
 export function createMidiScheduler(ctx, dsp, getTargets) {
     let clock = 0;
     const queue = new MidiQueue();
-    const expiries = new MidiQueue();
     const notes = new Map();
     const records = new Set();
     const pending = new Set();
     const now = () => Math.max(ctx?.currentTime ?? 0, clock);
-    const expire = (note, due) => {
-        note.expires = due;
-        if (!note.expiry) note.expiry = expiries.push({ note, due });
-    };
-    const dispatch = ({ note, type, args, due }) => {
+    const dispatch = ({ note, type, args }) => {
         if (note.cancelled) return;
         if (type === 'noteOn') {
             note.started = true;
@@ -24,11 +20,14 @@ export function createMidiScheduler(ctx, dsp, getTargets) {
         if (type === 'noteOff') {
             note.released = true;
             pending.delete(note);
-            expire(note, due + 6);
         }
         withMidiTrace(type === 'noteOn' ? note.trace : null, () => {
-            for (const target of note.targets) target[type](note.id, ...args);
+            for (const target of note.targets) {
+                if (type === 'noteOn' || note.life.targets.has(target)) target[type](note.id, ...args);
+            }
         });
+        if (type === 'noteOn') note.life.start(note.targets, note.id);
+        else if (type === 'noteOff') note.life.release();
     };
     const tick = (time) => {
         clock = time;
@@ -36,25 +35,14 @@ export function createMidiScheduler(ctx, dsp, getTargets) {
         while (queue.first && queue.first.due <= at + 1e-9) {
             dispatch(queue.pop());
         }
-        while (expiries.first && at >= expiries.first.due) {
-            const { note } = expiries.pop();
-            note.expiry = null;
-            if (at < note.expires) {
-                note.expiry = expiries.push({ note, due: note.expires });
-                continue;
-            }
-            records.delete(note);
-            if (notes.get(note.inId) === note) notes.delete(note.inId);
-        }
     };
     const enqueue = (note, type, args, at = now()) => {
         if (note.cancelled) return;
         if (note.delay === null) { note.waiting.push({ type, args, at }); return; }
         const due = at + note.delay;
-        if (note.released) expire(note, Math.max(note.expires, due + 6));
         if (type === 'noteMod' && note.delay === 0 && !queue.first) {
             withMidiTrace(null, () => {
-                for (const target of note.targets) target.noteMod(note.id, args[0], args[1]);
+                for (const target of note.targets) if (note.life.targets.has(target)) target.noteMod(note.id, args[0], args[1]);
             });
             return;
         }
@@ -66,7 +54,7 @@ export function createMidiScheduler(ctx, dsp, getTargets) {
         note.waiting = [];
         records.delete(note);
         pending.delete(note);
-        expiries.remove(note.expiry);
+        note.life.finish();
     };
     const api = {
         now,
@@ -78,13 +66,26 @@ export function createMidiScheduler(ctx, dsp, getTargets) {
                 inId, id: newNoteId(), pitch, velocity, phase, time, arrival: now(),
                 trace: captureMidiTrace(),
                 targets: [...getTargets()], delay: null, waiting: [], started: false,
-                closed: false, released: false, cancelled: false, expiry: null,
+                closed: false, released: false, cancelled: false, life: null,
             };
+            note.life = new NoteLife(() => {
+                note.cancelled = true;
+                note.waiting = [];
+                records.delete(note);
+                pending.delete(note);
+                if (notes.get(inId) === note) notes.delete(inId);
+            });
             notes.set(inId, note);
             records.add(note);
             pending.add(note);
             if (delay !== null) api.schedule(note, delay);
             return note;
+        },
+        onNoteEnd(inId, fn) {
+            const note = notes.get(inId);
+            if (note) return note.life.onNoteEnd(fn);
+            fn();
+            return () => {};
         },
         schedule(note, delay) {
             if (note.cancelled || note.delay !== null) return;
@@ -113,7 +114,6 @@ export function createMidiScheduler(ctx, dsp, getTargets) {
             queue.clear();
             for (const note of records) cancel(note);
             notes.clear();
-            expiries.clear();
             pending.clear();
         },
         releaseTarget(target) {
@@ -122,6 +122,7 @@ export function createMidiScheduler(ctx, dsp, getTargets) {
                 if (i < 0) continue;
                 note.targets.splice(i, 1);
                 if (note.started && !note.released) target.noteOff(note.id);
+                if (note.started) note.life.remove(target);
             }
         },
         destroy() { api.allOff(); stopClock(); },

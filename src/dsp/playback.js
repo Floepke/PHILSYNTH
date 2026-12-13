@@ -3,6 +3,7 @@ import { Transport } from '../transport.js';
 import { emptySong, normalizeSong } from '../song.js';
 import { preparePlayback } from '../playbackmodel.js';
 import { captureMidiTrace, withMidiTrace } from '../modmidi.js';
+import { NOTE_KERNELS } from './host.js';
 
 class NoteIndex {
     constructor() { this.songs = new WeakMap(); }
@@ -55,6 +56,8 @@ class BoundNode {
         dsp.graph.message(this.h, message);
     }
     param(id, value) { this.send({ type: 'param', id, value }); }
+    get tracksNotes() { return NOTE_KERNELS.has(this.dsp.graph.nodes.get(this.h)?.kind); }
+    onNoteEnd(id, fn) { return this.dsp.graph.onNoteEnd(this.h, id, fn); }
     routes(list) { if (!this.dsp.loading) this.dsp.graph.setRoutes(this.h, list); }
     connect(node) { if (!this.dsp.loading) this.dsp.graph.connect(this.h, node.h); return node; }
     disconnect(node) {

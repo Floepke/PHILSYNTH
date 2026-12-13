@@ -138,6 +138,12 @@ class PoolLink {
         this.exports = new Map(); // remote handle -> slot
         this.inSlots = new SlotTable();
         this.outSlots = new SlotTable();
+        if (port) {
+            port.onmessage = ({ data }) => {
+                if (data.ended) this.onNoteEnd?.(data.ended);
+            };
+            port.start?.();
+        }
     }
 
     proxy(h) { return new RemoteKernel(this, h); }
@@ -212,6 +218,9 @@ export class InstancePool {
     constructor({ sabs, ports }, { budget = null } = {}) {
         this.budget = budget;
         this.links = sabs.map((sab, i) => new PoolLink(sab, ports[i]));
+        for (const link of this.links) link.onNoteEnd = (ended) => {
+            for (let i = 0; i < ended.length; i += 2) this.onNoteEnd?.(ended[i], ended[i + 1]);
+        };
         this.parts = new Map(); // part -> { link, nodes }
     }
 
@@ -319,6 +328,7 @@ export class PoolWorker {
         Object.assign(this, views(sab));
         this.budget = budget;
         this.graph = graph;
+        this.port = port;
         this.onError = onError;
         this.onReport = onReport;
         this.seq = 0;
@@ -387,10 +397,9 @@ export class PoolWorker {
         this.deadline = now() + (this.budget ?? budgetMs());
         try {
             this.graph.render(this.L, this.R);
-            if (this.onReport) {
-                const meters = this.graph.report(block * BLOCK / sampleRate, false)?.meters;
-                if (meters) this.onReport({ meters });
-            }
+            const report = this.graph.report(block * BLOCK / sampleRate, false);
+            if (report?.meters) this.onReport?.({ meters: report.meters });
+            if (report?.ended) this.port.postMessage({ ended: report.ended });
         }
         catch (err) { this.onError?.(err); }
         Atomics.store(this.ctrl, DONE, block);

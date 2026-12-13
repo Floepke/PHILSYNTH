@@ -23,9 +23,9 @@
 // Output (LFO, ADSR, ENVELOPE, ...) drive controller Out Controller of the modules this module is
 // cabled to. A Patch can so be a custom MIDI or modulation module built from stock modules.
 import { paramsOf, controllerAt, controllerNumber } from '../params.js';
+import { NoteLife } from '../notelife.js';
 import { validControllerGroup } from '../controllercolors.js';
 
-const RELEASE_KEEP_MS = 10000;
 const MAX_INSTANCES = 16;
 const MAP_KEY = /^map\d+$/;
 export const FIRST_MAPPED_CONTROLLER = 11;
@@ -117,20 +117,41 @@ export default {
                     .filter((t) => t && owner.signals(entry, t).mod).flatMap((t) => owner.controlTargets(t))
                 : []),
             noteOn(id, ...args) {
+                const old = outNotes.get(id);
+                if (old) {
+                    if (!old.off) old.targets.forEach((t) => t.noteOff(id));
+                    old.life.finish();
+                }
                 const ts = inst?.getMidiTargets?.() ?? [];
-                outNotes.set(id, ts);
+                const n = { targets: ts, off: false, life: new NoteLife(() => {
+                    if (outNotes.get(id) === n) outNotes.delete(id);
+                }) };
+                outNotes.set(id, n);
                 ts.forEach((t) => t.noteOn(id, ...args));
+                n.life.start(ts, id);
             },
             noteMod(id, ...args) {
-                outNotes.get(id)?.forEach((t) => t.noteMod(id, ...args));
+                const n = outNotes.get(id);
+                n?.targets.forEach((t) => { if (n.life.targets.has(t)) t.noteMod(id, ...args); });
+            },
+            onNoteEnd(id, fn) {
+                const n = outNotes.get(id);
+                if (n) return n.life.onNoteEnd(fn);
+                fn();
+                return () => {};
             },
             noteOff(id) {
-                const ts = outNotes.get(id);
-                outNotes.delete(id);
-                ts?.forEach((t) => t.noteOff(id));
+                const n = outNotes.get(id);
+                if (!n || n.off) return;
+                n.off = true;
+                n.targets.forEach((t) => { if (n.life.targets.has(t)) t.noteOff(id); });
+                n.life.release();
             },
             allOff() {
-                for (const [id, ts] of outNotes) ts.forEach((t) => t.noteOff(id));
+                for (const [id, n] of [...outNotes]) {
+                    if (!n.off) n.targets.forEach((t) => t.noteOff(id));
+                    n.life.finish();
+                }
                 outNotes.clear();
             },
         };
@@ -245,12 +266,19 @@ export default {
         };
         // targetsOf(rt): the modules of instance rt that get the note
         const playIn = (targetsOf, id, pitch, vel, phase, time, live = false) => {
-            const now = Date.now();
-            for (const [k, n] of notes) if ((n.off && now - n.off > RELEASE_KEEP_MS) || n.rt.dead) notes.delete(k);
+            const old = notes.get(id);
+            if (old) {
+                if (!old.off && !old.rt.dead) old.insts.forEach((i) => i.noteOff(id));
+                old.life.finish();
+            }
             const rt = pickRuntime();
             const insts = targetsOf(rt);
+            const n = { rt, insts, off: 0, live, life: new NoteLife(() => {
+                if (notes.get(id) === n) notes.delete(id);
+            }) };
+            notes.set(id, n);
             insts.forEach((i) => i.noteOn(id, pitch, vel, phase, time));
-            notes.set(id, { rt, insts, off: 0, live });
+            n.life.start(insts, id);
         };
 
         const apply = (id, v) => {
@@ -325,11 +353,12 @@ export default {
             },
             // a MIDI cable of ours was removed: end the notes we sent over it
             releaseTarget(t) {
-                for (const [id, ts] of outNotes) {
-                    const i = ts.indexOf(t);
+                for (const [id, n] of outNotes) {
+                    const i = n.targets.indexOf(t);
                     if (i < 0) continue;
-                    ts.splice(i, 1);
-                    t.noteOff(id);
+                    n.targets.splice(i, 1);
+                    if (!n.off) t.noteOff(id);
+                    n.life.remove(t);
                 }
             },
             get clones() { return clones.map((c) => c.rt); },
@@ -436,6 +465,7 @@ export default {
                 return {
                     noteOn(id, pitch, vel, phase, time) { live.add(id); playIn(at, id, pitch, vel, phase, time, true); },
                     noteMod: (id, pitch, vel) => inst.noteMod(id, pitch, vel),
+                    onNoteEnd: (id, fn) => inst.onNoteEnd(id, fn),
                     noteOff(id) { live.delete(id); inst.noteOff(id); },
                     allOff() { [...live].forEach((id) => this.noteOff(id)); },
                 };
@@ -444,13 +474,21 @@ export default {
                 const n = notes.get(id);
                 if (n && !n.rt.dead) n.insts.forEach((i) => i.noteMod(id, pitch, vel));
             },
+            onNoteEnd(id, fn) {
+                const n = notes.get(id);
+                if (n) return n.life.onNoteEnd(fn);
+                fn();
+                return () => {};
+            },
             noteOff(id) {
                 const n = notes.get(id);
                 if (!n || n.off) return;
                 n.off = Date.now();
                 if (!n.rt.dead) n.insts.forEach((i) => i.noteOff(id));
+                n.life.release();
             },
             allOff() {
+                for (const n of [...notes.values()]) n.life.finish();
                 notes.clear();
                 runtimes().forEach((rt) => {
                     midiOf(rt).forEach((i) => i.allOff());
@@ -459,6 +497,7 @@ export default {
             },
             destroy() {
                 destroyed = true;
+                for (const n of [...notes.values()]) n.life.finish();
                 outer.allOff();
                 clones.splice(0).forEach((c) => c.rt.destroy());
                 patch.destroy();
