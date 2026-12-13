@@ -10,6 +10,7 @@
 //   Out Smooth: smooths the mapped controller output or audio-mode gain/pan.
 //   LFO On/Off: Off leaves controllers untouched and bypasses audio; On resumes the remembered phase.
 //   MIDI notes still reset phase while Off.
+//   Duty Cycle: Square only, the high part of each cycle (50 % = the original square).
 // Mode selects controller modulation, audio amplitude modulation, or stereo panning.
 import { pctNum } from '../params.js';
 import { modulatorParams, outParams, pct } from './modtarget.js';
@@ -57,6 +58,8 @@ export default {
         { id: 'enabled', controllerGroup: 0, label: 'LFO On/Off', min: 0, max: 1, default: 1, step: 1, options: ['Off', 'On'] },
         { id: 'mode', controllerGroup: 0, label: 'MODE', min: 0, max: 2, default: 0, step: 1,
             options: ['Controller Modulation', 'Amp (audio modulation)', 'Panning (audio modulation)'] },
+        { id: 'duty', controllerGroup: 4, label: 'Duty Cycle', min: 0, max: 100, default: 50, step: 0.01, format: pct,
+            visible: (v) => (v.wave | 0) === 3 },
     ],
     view(entry, api) {
         const el = document.createElement('div');

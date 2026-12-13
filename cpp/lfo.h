@@ -5,8 +5,8 @@
 namespace ms {
 
 struct Lfo : Kernel {
-    enum { WAVE, UNIT, FREQ, PHASE, AMP, OUT_MIN, OUT_MAX, OUT_SMOOTH, ENABLED, MODE, PARAMS };
-    double freq = 1, bpm = 120, rate = 1, pitch = NAN, phase = 0, startPhase = 0;
+    enum { WAVE, UNIT, FREQ, PHASE, AMP, OUT_MIN, OUT_MAX, OUT_SMOOTH, ENABLED, MODE, DUTY, PARAMS };
+    double freq = 1, bpm = 120, rate = 1, pitch = NAN, phase = 0, startPhase = 0, duty = 0.5;
     double amp = 100, outMin = 0, outMax = 100, outSmooth = 0, alpha = 1, audioValue = NAN;
     double from = 0.5, to, value = 0, meter = 0;
     int unit = 0, mode = 0, wave = 0;
@@ -18,7 +18,7 @@ struct Lfo : Kernel {
         switch (wave) {
             case 1: return phase < 0.5 ? phase * 2 : 2 - phase * 2;
             case 2: return phase;
-            case 3: return phase < 0.5 ? 1 : 0;
+            case 3: return phase < duty ? 1 : 0;
             case 4: return from + (to - from) * (phase * phase * (3 - 2 * phase));
             case 5: return to;
             case 6: return from + (to - from) * phase;
@@ -61,6 +61,7 @@ struct Lfo : Kernel {
                 wave = w; break;
             }
             case AMP: amp = isnan(v) ? 0 : v; break;
+            case DUTY: duty = clampd((isnan(v) ? 0 : v) / 100, 0, 1); break;
             case OUT_MIN: outMin = isnan(v) ? 0 : v; break;
             case OUT_MAX: outMax = isnan(v) ? 0 : v; break;
             case OUT_SMOOTH:
@@ -75,7 +76,8 @@ struct Lfo : Kernel {
     }
     double smoothAt(double w) const {
         if (w > 0 && wave == 3) {
-            double d = phase < 0.5 ? mind(phase, 0.5 - phase) : -mind(phase - 0.5, 1 - phase);
+            if (duty <= 0 || duty >= 1) return duty >= 1 ? 1 : 0;
+            double d = phase < duty ? mind(phase, duty - phase) : -mind(phase - duty, 1 - phase);
             return clampd(0.5 + d / w, 0, 1);
         }
         if (w > 0 && (wave == 2 || wave == 7)) {

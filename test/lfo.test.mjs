@@ -109,6 +109,11 @@ for (const mode of [0, 1, 2]) for (const wave of [0, 1, 2, 3, 4, 5, 6, 7]) {
     assert.deepEqual(lfo.def.params[10].options,
         ['Controller Modulation', 'Amp (audio modulation)', 'Panning (audio modulation)']);
     assert.equal(lfo.values.mode, 0, 'default is Controller Modulation');
+    assert.equal(lfo.def.params[11].id, 'duty', 'Duty Cycle is controller 11');
+    assert.equal(lfo.def.params[11].controllerGroup, 4);
+    assert.equal(lfo.values.duty, 50, 'default keeps the original square');
+    assert.equal(lfo.def.params[11].visible({ wave: 3 }), true);
+    assert.equal(lfo.def.params[11].visible({ wave: 0 }), false, 'only shown for Square');
     const vel = await root.addModule('VELOCITY2CTL', { values: {
         outController: lfo.def.params.findIndex(p => p.id === 'enabled'), noteOffAction: 1,
     } });
@@ -300,6 +305,34 @@ assert.ok(new Set(ends.map((v) => v.toFixed(3))).size > 30, 'keeps moving to new
     assert.equal(k.phase, 0.75, 'noteOn without phase: Phase');
     m({ type: 'reset' });
     assert.equal(k.phase, 0.75);
+}
+
+// Duty Cycle: the Square's high part of each cycle, for control values and ramped audio edges.
+{
+    const k = new Proc();
+    k.param('wave', 3);
+    const sample = (duty, phase) => { k.param('duty', duty); k.phase = phase; return k.at(); };
+    assert.deepEqual([0.1, 0.49, 0.5, 0.9].map(p => sample(50, p)), [1, 1, 0, 0], '50 % is the original square');
+    assert.deepEqual([0.1, 0.24, 0.25, 0.9].map(p => sample(25, p)), [1, 1, 0, 0], '25 %: high for a quarter cycle');
+    assert.deepEqual([0.1, 0.74, 0.75, 0.9].map(p => sample(75, p)), [1, 1, 0, 0], '75 %: high for three quarters');
+    assert.deepEqual([0, 0.5, 0.99].map(p => sample(0, p)), [0, 0, 0], '0 % stays low');
+    assert.deepEqual([0, 0.5, 0.99].map(p => sample(100, p)), [1, 1, 1], '100 % stays high');
+    k.param('duty', 25);
+    k.phase = 0.25;
+    assert.equal(k.smoothAt(0.02), 0.5, 'audio falling edge moves with Duty Cycle');
+    k.phase = 0.2;
+    assert.equal(k.smoothAt(0.02), 1, 'stays high before the moved edge');
+    k.phase = 0.3;
+    assert.equal(k.smoothAt(0.02), 0, 'low after the moved edge');
+    for (const duty of [0, 100]) {
+        k.param('duty', duty);
+        k.phase = 0;
+        assert.equal(k.smoothAt(0.02), duty / 100, 'constant square has no edge blip at the cycle wrap');
+    }
+    k.param('wave', 0);
+    k.param('duty', 10);
+    k.phase = 0.25;
+    assert.ok(Math.abs(k.at() - 0.5) < 1e-12, 'other waveforms ignore Duty Cycle');
 }
 
 // Audio input: tremolo. Output = input × the wave mapped like a controller (Amplitude, then

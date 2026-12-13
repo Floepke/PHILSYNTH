@@ -17,7 +17,7 @@ import { formantState } from '../modules/formantmap.js';
 import { defaultMap, normalizeMap, mapAt } from '../modules/pitch2ctl.dsp.js';
 import { startPhase } from '../modules/osc.dsp.js';
 
-export const WASM_VERSION = 33;
+export const WASM_VERSION = 34;
 
 // kind = Kind in cpp/engine.cpp; params in the order of the kernel's enum
 export const SPECS = {
@@ -50,7 +50,7 @@ export const SPECS = {
     compressor: { kind: 23, params: ['mode', 'sidechain', 'scHpf', 'threshold', 'knee', 'slope', 'attack', 'release', 'makeup', 'mix'], carrierInput: true },
     input: { kind: 24, params: ['channel', 'gain'] },
     audioClip: { kind: 25, params: [] },
-    lfo: { kind: 26, params: ['wave', 'unit', 'freq', 'phase', 'amp', 'outMin', 'outMax', 'outSmooth', 'enabled', 'mode'] },
+    lfo: { kind: 26, params: ['wave', 'unit', 'freq', 'phase', 'amp', 'outMin', 'outMax', 'outSmooth', 'enabled', 'mode', 'duty'] },
     velocity2ctl: { kind: 27, params: ['noteOffAction'] },
     phase2ctl: { kind: 28, params: ['noteOffAction'] },
     pitch2ctl: { kind: 29, params: ['noteOffAction'] },

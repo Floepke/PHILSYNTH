@@ -15,6 +15,7 @@
 // onto Out Min..Out Max (in %, 0..100 = silent..unchanged). The wave is computed per sample here,
 // so with Frequency Unit MIDI Pitch it runs at the note frequency (audio-rate amplitude modulation).
 // Square and Saw edges ramp over EDGE_S (at most a quarter / half cycle) so slow ones do not click.
+// Duty Cycle (0..1 here) sets the high part of a Square cycle; 0 and 1 hold it low / high.
 // Out Smooth filters the mapped gain/pan per sample, with the same time constant as control routes.
 import { Kernel } from '../dsp/kernel.js';
 
@@ -61,6 +62,7 @@ export default class LfoKernel extends Kernel {
         this.held = new Map(); // MIDI Pitch: id -> pitch of the held notes, oldest first
         this.pitch = null; // MIDI Pitch: the pitch followed (null until the first note)
         this.wave = 0;
+        this.duty = 0.5;
         this.phase = 0;
         this.startPhase = 0; // the Phase controller
         this.ran = false; // until the first block, a Phase setting moves the wave there
@@ -94,6 +96,8 @@ export default class LfoKernel extends Kernel {
             v |= 0;
             if ((v === 4 || v === 5 || v === 6) && this.wave !== v) this.from = this.to = this.at(); // continue from where the wave is
             this.wave = v;
+        } else if (id === 'duty') {
+            this.duty = Math.max(0, Math.min(1, (Number(v) || 0) / 100));
         } else if (id === 'amp' || id === 'outMin' || id === 'outMax') {
             this[id] = Number(v) || 0;
         } else if (id === 'outSmooth') {
@@ -151,7 +155,7 @@ export default class LfoKernel extends Kernel {
         switch (this.wave) {
             case 1: return ph < 0.5 ? ph * 2 : 2 - ph * 2; // triangle
             case 2: return ph; // saw (ramp up)
-            case 3: return ph < 0.5 ? 1 : 0; // square
+            case 3: return ph < this.duty ? 1 : 0; // square
             case 4: { const k = ph * ph * (3 - 2 * ph); return this.from + (this.to - this.from) * k; } // random smooth ramps
             case 5: return this.to; // random sample-and-hold
             case 6: return this.from + (this.to - this.from) * ph; // random linear ramps
@@ -164,8 +168,10 @@ export default class LfoKernel extends Kernel {
     smoothAt(w) {
         const ph = this.phase;
         if (w > 0 && this.wave === 3) {
-            // signed distance (in cycles) to the nearest edge: + inside the high half
-            const d = ph < 0.5 ? Math.min(ph, 0.5 - ph) : -Math.min(ph - 0.5, 1 - ph);
+            const duty = this.duty;
+            if (duty <= 0 || duty >= 1) return duty >= 1 ? 1 : 0;
+            // signed distance (in cycles) to the nearest edge: + inside the high part
+            const d = ph < duty ? Math.min(ph, duty - ph) : -Math.min(ph - duty, 1 - ph);
             return Math.min(1, Math.max(0, 0.5 + d / w));
         }
         if (w > 0 && (this.wave === 2 || this.wave === 7)) {

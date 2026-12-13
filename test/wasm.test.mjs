@@ -146,12 +146,12 @@ for (const opts of [{}, { kernels: WASM, heap }]) {
 }
 
 // LFO control, tremolo and panning follow the same deterministic waveforms and MIDI pitch.
-for (const wave of [0, 1, 2, 3, 7]) for (const mode of [0, 1, 2]) {
+for (const [wave, duty] of [[0, 50], [1, 50], [2, 50], [3, 50], [3, 25], [3, 80], [3, 0], [3, 100], [7, 50]]) for (const mode of [0, 1, 2]) {
     const js = new KERNELS.lfo();
     const wa = new WASM.lfo();
     const send = m => { js.message(m); wa.message(m); };
     for (const [id, value] of [['wave', wave], ['mode', mode], ['freq', 4], ['phase', 0.2],
-        ['amp', 75], ['outMin', 10], ['outMax', 90], ['outSmooth', 100]]) send({ type: 'param', id, value });
+        ['amp', 75], ['outMin', 10], ['outMax', 90], ['outSmooth', 100], ['duty', duty]]) send({ type: 'param', id, value });
     const input = [[new Float32Array(128).fill(0.7), new Float32Array(128).fill(-0.3)]];
     const a = [[new Float32Array(128), new Float32Array(128)]];
     const b = [[new Float32Array(128), new Float32Array(128)]];
@@ -164,12 +164,12 @@ for (const wave of [0, 1, 2, 3, 7]) for (const mode of [0, 1, 2]) {
         if (block === 18) send({ type: 'param', id: 'enabled', value: 1 });
         if (block === 20) { js.songStart(); wa.songStart(); }
         const live = js.process(input, a);
-        assert.equal(wa.process(input, b), live, `LFO wave ${wave}, mode ${mode}`);
+        assert.equal(wa.process(input, b), live, `LFO wave ${wave}, duty ${duty}, mode ${mode}`);
         if (js.value === null) assert.equal(wa.value, null);
-        else assert.ok(Math.abs(js.value - wa.value) < 1e-8, `LFO control wave ${wave}, mode ${mode}`);
+        else assert.ok(Math.abs(js.value - wa.value) < 1e-8, `LFO control wave ${wave}, duty ${duty}, mode ${mode}`);
         assert.ok(Math.abs(js.meter - wa.meter) < 1e-6, 'LFO meter');
         if (live) for (let c = 0; c < 2; c++) for (let i = 0; i < 128; i++) {
-            assert.ok(Math.abs(a[0][c][i] - b[0][c][i]) < 1e-6, `LFO wave ${wave}, mode ${mode}, sample ${i}`);
+            assert.ok(Math.abs(a[0][c][i] - b[0][c][i]) < 1e-6, `LFO wave ${wave}, duty ${duty}, mode ${mode}, sample ${i}`);
         }
     }
     wa.destroy();
