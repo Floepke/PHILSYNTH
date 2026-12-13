@@ -1554,9 +1554,7 @@ function select(s) {
         controllers.appendChild(row);
         rows.push({ p, row, show: ctl.show });
     });
-    panel.insertBefore(controllers, header.nextSibling);
-
-    // display below the controllers (e.g. the OSC waveform preview)
+    // display in the controller panel (e.g. the OSC waveform preview)
     view = entry.def.view?.(entry, {
         songFacts: () => songFacts(songLayers(engine.root, engine.song)),
         color: colorOf(entry) ?? entry.def.color,
@@ -1578,8 +1576,16 @@ function select(s) {
     }) ?? null;
     if (view) {
         panelView = view;
-        if (entry.def.viewAboveControllers) panel.insertBefore(view.el, header.nextSibling);
-        else panel.append(view.el);
+    }
+    if (view?.controllerSlot) {
+        view.controllerSlot.replaceWith(controllers);
+        panel.insertBefore(view.el, header.nextSibling);
+    } else {
+        panel.insertBefore(controllers, header.nextSibling);
+        if (view) {
+            if (entry.def.viewAboveControllers) panel.insertBefore(view.el, header.nextSibling);
+            else panel.append(view.el);
+        }
     }
     // Keep headings outside graph containers, whose heights belong to their canvases.
     for (const editor of panel.querySelectorAll('[data-editor-title]')) {

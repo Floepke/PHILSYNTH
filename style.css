@@ -369,10 +369,10 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 .p2c-tools button.p2c-zoom { flex: 0 0 34px; }
 .sample-view { margin-top: 10px; }
 .sample-view .sample-load { width: 100%; }
-.image-view .image-buttons { display: flex; gap: 6px; }
+.image-view .image-buttons { display: flex; gap: 6px; padding: 4px; }
 .image-view .image-buttons .sample-load { flex: 1 1 0; min-width: 0; }
 .image-view .image-buttons .sample-load[hidden] { display: none; }
-.sample-view .sample-info { margin: 6px 0 0; font-size: calc(11px * var(--font-scale)); color: var(--text-dim); overflow-wrap: anywhere; }
+.sample-view .sample-info { margin: 6px 0 0; padding-bottom: 6px; font-size: calc(11px * var(--font-scale)); color: var(--text-dim); overflow-wrap: anywhere; }
 .sample-view .sample-info.error { color: #e06666; }
 .sample-view .sample-edit { touch-action: none; }
 .tuning-view .tuning-text {
@@ -1621,9 +1621,9 @@ dialog .danger { order: -1; margin-right: auto; color: #ff8a7a; }
     background: var(--surface-3); color: var(--text); font: var(--font-weight) calc(12px * var(--font-scale)) var(--font);
 }
 .mc-select.mc-add { color: var(--text-dim); }
-/* a route: its controller (narrow), then its own Min / Max controllers, which take the rest of
-      the panel's width; all as tall as the other controllers */
-.mc-route { display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); gap: 4px; align-items: center; }
+/* A route keeps its controller name and Min / Max controls readable, scrolling on narrow panels. */
+.mc-route { display: grid; grid-template-columns: max-content minmax(115px, 1fr) minmax(115px, 1fr); gap: 4px; align-items: center; overflow-x: auto; }
+.mc-route .mc-select { width: max-content; }
 .mc-target .mc-select { height: 33px; }
 .ctl.mc-mini { margin: 0; padding: 0 8px; gap: 5px; }
 .ctl.mc-mini .ctl-buttons { margin-right: -8px; }

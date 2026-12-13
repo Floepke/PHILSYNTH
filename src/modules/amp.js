@@ -17,15 +17,15 @@ export default {
     hasInput: true,
     hasOutput: true,
     params: [
-        { id: 'inverse', controllerGroup: 6, label: 'Inverse', min: 0, max: 1, default: 0, step: 1, options: ['Off', 'On'] },
+        { id: 'inverse', controllerGroup: 8, label: 'Inverse', min: 0, max: 1, default: 0, step: 1, options: ['Off', 'On'] },
         { id: 'amp', controllerGroup: 6, label: 'Amplification', min: 0, max: 4, default: 1, step: 0.01, format: (v) => `${v.toFixed(2)} ×` },
         {
-            id: 'pan', controllerGroup: 11, label: 'Panning', min: -1, max: 1, default: 0, step: 0.01,
+            id: 'pan', controllerGroup: 9, label: 'Panning', min: -1, max: 1, default: 0, step: 0.01,
             format: (v) => (Math.abs(v) < 0.005 ? 'Center' : `${Math.round(Math.abs(v) * 100)} % ${v < 0 ? 'L' : 'R'}`),
         },
         { id: 'fine', controllerGroup: 6, label: 'Fine Volume', min: 0, max: 1, default: 1, step: 1 / FINE_STEPS, format: formatFine },
         { id: 'multiply', controllerGroup: 6, label: 'Multiply', min: 1, max: 128, default: 1, step: 1, format: (v) => `${v.toFixed(0)} ×` },
-        { id: 'dcOffset', controllerGroup: 6, label: 'DC Offset', min: -1, max: 1, default: 0, step: 0.001, format: (v) => v.toFixed(3) },
+        { id: 'dcOffset', controllerGroup: 7, label: 'DC Offset', min: -1, max: 1, default: 0, step: 0.001, format: (v) => v.toFixed(3) },
     ],
     create(_ctx, _def, host) {
         const node = host.dsp.create('amp'); // DSP: amp.dsp.js

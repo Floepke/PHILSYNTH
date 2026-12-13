@@ -1,4 +1,4 @@
-// IMAGE SAMPLER: a polyphonic synth that plays an image. A scanner (a line on the photo below the
+// IMAGE SAMPLER: a polyphonic synth that plays an image. A scanner (a line on the photo above the
 // controllers) is read once per cycle of every note: the colours along it are the waveform, red
 // mixed onto each speaker by its own + / − amount of every colour (DSP: cpp/imagesampler.h and imagesampler.dsp.js, maths:
 // imagescan.js). Scanner Type picks the scanner; X / Y (the centre) are shared by every type but

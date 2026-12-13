@@ -33,8 +33,10 @@
 //       src/modmidi.js; only for acceptsMidi modules),
 //       setBpm?(bpm) (called with the BPM of the patch's Output) }
 //   editor(entry, api)  optional panel part below the controllers (e.g. WAVESHAPER curve editor)
-//   view(entry, api)    optional display below the controllers (e.g. this waveform preview):
-//                       { el, refresh?(values), modulate?(id, value|null) }; api.setParam(id, v)
+//   view(entry, api)    optional panel display (e.g. this waveform preview):
+//                       { el, refresh?(values), modulate?(id, value|null), controllerSlot? };
+//                       controllerSlot, when supplied, is replaced by the module's controller rows.
+//                       api.setParam(id, v)
 //                       changes a controller (e.g. dragging an EQ band), api.setState(state)
 //                       replaces the module state (e.g. the Output's comments)
 //   linked(values, id, v, params)  optional: other controllers that follow a changed one,

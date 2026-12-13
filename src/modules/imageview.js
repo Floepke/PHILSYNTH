@@ -1,6 +1,7 @@
-// Panel display of the IMAGE SAMPLER (below the controllers): Load Image (+ Stock Image, back to the
-// built-in stock picture of imagestock.js, shown while an own picture is loaded), what is loaded, the current
-// stereo waveform, the photo with the scanner on it, and the ADSR editor (adsrview.js, as OSC). The scanner editor moves the
+// Panel display of the IMAGE SAMPLER: the current stereo waveform and photo with the scanner on it
+// sit above the controllers; Load Image (+ Stock Image, back to the built-in stock picture of
+// imagestock.js, shown while an own picture is loaded) sits directly below the photo, followed by
+// image info, the controllers and ADSR editor (adsrview.js, as OSC). The scanner editor moves the
 // real controllers (api.setParam, stepped like the sliders; one undo step per drag):
 //   drag the centre dot, or anywhere on the photo   X / Y (the centre jumps there)
 //   drag the scanner (an end, or anywhere on it)    Length (+ Rotation for the Line scanner); a
@@ -180,7 +181,8 @@ export function createImageView(entry, api) {
     waveCanvas.setAttribute('role', 'img');
     waveCanvas.setAttribute('aria-label', 'Image sampler source waveforms, left channel on the left and right channel on the right');
     waveBox.append(waveCanvas);
-    el.append(buttons, input, info, waveBox, box, adsr.el);
+    const controllerSlot = document.createComment('IMAGE SAMPLER controllers');
+    el.append(waveBox, box, buttons, input, info, controllerSlot, adsr.el);
     const g = cv.getContext('2d');
     const waveG = waveCanvas.getContext('2d');
     const params = Object.fromEntries(entry.def.params.map((p) => [p.id, p]));
@@ -712,6 +714,7 @@ export function createImageView(entry, api) {
 
     return {
         el,
+        controllerSlot,
         destroy() {
             if (destroyed) return;
             destroyed = true;
