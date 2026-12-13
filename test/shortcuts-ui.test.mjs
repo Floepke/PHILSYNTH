@@ -134,6 +134,37 @@ app.whenReady().then(async () => {
         assert.equal(panResults.after.y, panResults.before.y - 3, 'Shift-pointer movement pans vertically');
         assert.equal(panResults.after.z, panResults.before.z, 'Shift-pointer movement preserves zoom');
         assert.deepEqual(panResults.guarded, panResults.after, 'other gestures and editable controls do not pan');
+        const backgroundDrags = await run(`(() => {
+      const { cam, setCam } = window.shortcutTest;
+      const canvas = document.getElementById('canvas');
+      const original = { ...cam() };
+      const bounds = canvas.getBoundingClientRect();
+      const results = [];
+      for (const props of [{}, { shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { button: 4, buttons: 16 }, { button: 1, buttons: 4 }]) {
+        setCam(original);
+        const before = { ...cam() };
+        const send = (target, type, dx, dy) => target.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1,
+          clientX: bounds.left + 100 + dx, clientY: bounds.top + 100 + dy, ...props,
+        }));
+        send(canvas, 'pointerdown', 0, 0);
+        send(window, 'pointermove', 40, 30);
+        results.push({ before, after: { ...cam() }, rectangle: !!canvas.querySelector('.select-rect') });
+        send(window, 'pointerup', 40, 30);
+        if (canvas.querySelector('.select-rect') || canvas.classList.contains('panning')) throw new Error('Background drag did not clean up');
+      }
+      setCam(original);
+      return results;
+    })()`);
+        assert.deepEqual(backgroundDrags[0].after, { ...backgroundDrags[0].before,
+            x: backgroundDrags[0].before.x + 40, y: backgroundDrags[0].before.y + 30 }, 'plain background drag pans');
+        assert.equal(backgroundDrags[0].rectangle, false, 'plain background drag does not select');
+        for (const result of backgroundDrags.slice(1, -1)) {
+            assert.deepEqual(result.after, result.before, 'selection drag does not pan');
+            assert.equal(result.rectangle, true, 'Shift, Ctrl/Cmd and Forward background drags select');
+        }
+        assert.deepEqual(backgroundDrags.at(-1).after, backgroundDrags.at(-1).before, 'middle background drag does not pan');
+        assert.equal(backgroundDrags.at(-1).rectangle, false, 'middle background drag does not select');
         const clock = await run(`(() => {
       const el = document.getElementById('clock');
       return { text: el.textContent, dateTime: el.dateTime };

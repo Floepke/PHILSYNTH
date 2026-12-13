@@ -6,8 +6,8 @@
 //                              press closes the menu the first one opened)
 //   click a clip               select it (the piano roll shows it); when stopped the playhead jumps to its start
 //                              (the border of selected clips pulses white / grey at 50 BPM)
-//   drag on empty space        select clips with a rectangle (Ctrl/Cmd + drag adds to the selection)
-//   Shift + drag on empty space  pan the view (like the patcher; middle-drag pans anywhere)
+//   drag on empty space        pan the view (like the patcher)
+//   Shift + drag on empty space  select clips with a rectangle (Ctrl/Cmd + drag adds to the selection)
 //   Ctrl/Cmd + click a clip    add it to / remove it from the selection
 //   drag a clip                move it, or the whole selection (time snaps, vertical snaps to lanes)
 //   clips snap out of overlaps to the nearest free position; resizing stops at neighbours
@@ -33,7 +33,7 @@
 //   click / drag the signature row  set / scrub the play position
 //   drag the bar-number ruler  pan horizontally and zoom vertically without moving the playhead
 //   wheel / Shift + wheel      scroll sideways over the time axis / scroll the lanes
-//   middle-drag, Ctrl/Cmd + wheel  pan / zoom the time axis
+//   Ctrl/Cmd + wheel           zoom the time axis
 //   scrollbars (bottom, right) drag the thumb, or click the track to jump there
 // The camera pans freely except upward: the idea-storage label stays above the bottom scrollbar.
 //   double-click the signature row  insert a time signature change at the nearest bar line (or edit it)
@@ -134,7 +134,7 @@ export function createArranger(host, ctx) {
         },
     });
     const { cv } = s;
-    cv.title = 'Drag empty space to select; Shift + drag, middle-drag or scrollbars pan. Wheel scrolls sideways, Shift + wheel scrolls the lanes; macOS two-finger scrolling pans both axes';
+    cv.title = 'Drag empty space or scrollbars to pan; Shift + drag selects. Wheel scrolls sideways, Shift + wheel scrolls the lanes; macOS two-finger scrolling pans both axes';
     const xOf = (t) => x0 + t * view.ppq - view.sx;
     const yOf = (y) => RULER + y - view.sy;
     const timeAt = (x) => (x - x0 + view.sx) / view.ppq;
@@ -950,14 +950,9 @@ export function createArranger(host, ctx) {
         cv.focus();
         pointer = s.local(e);
         const bar = barAt(pointer.x, pointer.y);
-        if (bar && e.button !== 1) {
+        if (bar) {
             e.preventDefault();
             if (e.button === 0 && bar !== 'corner') scrollbarDrag(e, bar, pointer);
-            return;
-        }
-        if (e.button === 1) {
-            dragging = true;
-            startPan(s, e, (dx, dy) => { view.sx -= dx; view.sy -= dy; limitScroll(); ctx.viewChanged?.(); s.redraw(); }, () => { dragging = false; });
             return;
         }
         const { x, y } = s.local(e);
@@ -1050,7 +1045,7 @@ export function createArranger(host, ctx) {
         const additive = e.ctrlKey || e.metaKey;
         const h = hit(x, y);
         if (!h) {
-            if (e.shiftKey) {
+            if (!e.shiftKey && !additive) {
                 dragging = true;
                 startPan(s, e, (dx, dy) => { view.sx -= dx; view.sy -= dy; limitScroll(); ctx.viewChanged?.(); s.redraw(); }, () => { dragging = false; });
             } else selectRect(e, x, y, additive);
@@ -1153,7 +1148,7 @@ export function createArranger(host, ctx) {
         });
     });
 
-    // Drag on empty space: rectangle selection (additive keeps the current selection). A plain click on
+    // Shift-drag on empty space: rectangle selection (additive keeps the current selection). A plain click on
     // empty space, or a rectangle that catches no clip, keeps the selection: one clip is always selected.
     function selectRect(e, x, y, additive) {
         e.preventDefault();

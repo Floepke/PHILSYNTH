@@ -3,6 +3,7 @@ import ctl2note from '../src/modules/ctl2note.js';
 import { getModule, modules } from '../src/modules/index.js';
 import { dspTestHost } from './dsphost.mjs';
 import { PatchRuntime, cableSignals } from '../src/patch.js';
+import { nudge } from '../src/params.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const target = () => ({
@@ -26,6 +27,15 @@ assert.deepEqual(ctl2note.params.map((p) => p.id), ['pitch', 'noteState', 'finet
 assert.deepEqual(cableSignals(ctl2note, getModule('OSC')), { audio: false, midi: true });
 assert.equal(ctl2note.acceptsMidi, false);
 
+{
+    const pitch = ctl2note.params.find((p) => p.id === 'pitch');
+    assert.equal(pitch.normalize(60.014), 60.01);
+    assert.equal(pitch.format(60.01), '60.01 (C4 +1 ct)');
+    assert.equal(pitch.format(59.99), '59.99 (C4 -1 ct)');
+    near(nudge(pitch, 60, 1), 60.01);
+    near(nudge(pitch, 60, -1), 59.99);
+}
+
 // A single held note changes live; only Off -> On generates a new id and captures Phase.
 {
     const { inst, a, b, render, dsp } = setup();
@@ -37,16 +47,21 @@ assert.equal(ctl2note.acceptsMidi, false);
     inst.setParam('phase', 0.3);
     inst.setParam('noteState', 1);
     const id = a.log[0][1];
-    assert.deepEqual(a.log[0], ['on', id, 63.75, 0.6, 0.3, 0]);
+    near(a.log[0][2], 63.45);
+    assert.deepEqual(a.log[0].slice(3), [0.6, 0.3, 0]);
     assert.deepEqual(a.log, b.log, 'fan-out uses the same generated note');
     inst.setParam('noteState', 1);
     render(2);
     assert.equal(a.log.length, 1, 'repeated On does not retrigger');
     inst.setParam('pitch', 66.5);
-    assert.deepEqual(a.log.at(-1), ['mod', id, 66.75, 0.6]);
+    assert.deepEqual(a.log.at(-1), ['mod', id, 66.25, 0.6]);
+    inst.setParam('pitch', 66.51);
+    near(a.log.at(-1)[2], 66.26);
+    assert.equal(a.log.at(-1)[1], id, 'a one-cent change bends the same note');
+    inst.setParam('pitch', 66.5);
     inst.setParam('finetune', 1);
     inst.setParam('velocity', 0);
-    assert.deepEqual(a.log.at(-1), ['mod', id, 68, 0]);
+    assert.deepEqual(a.log.at(-1), ['mod', id, 67.5, 0]);
     const count = a.log.length;
     inst.setParam('phase', 0.8);
     assert.equal(a.log.length, count, 'phase does not update/retrigger a sounding note');
@@ -88,7 +103,7 @@ assert.equal(ctl2note.acceptsMidi, false);
     assert.equal(a.log.length, 0);
     render();
     assert.equal(a.log[0][0], 'on');
-    near(a.log[0][2], 73.42);
+    near(a.log[0][2], 73.02);
     assert.deepEqual(a.log[0].slice(3, 5), [0.4, 0.75]);
     const id = a.log[0][1];
     inst.onModulated('pitch', 60);
@@ -162,10 +177,10 @@ assert.equal(ctl2note.acceptsMidi, false);
     assert.ok(root.connect(lfo.id, generator.id), 'control cable into generator');
     render(2);
     await Promise.resolve(); // OSC coalesces live noteMod messages in a microtask
-    assert.equal(generator.values.pitch, 64);
-    assert.equal(voice().pitchT, 64.5, 'modulated pitch updates the existing voice');
+    assert.equal(generator.values.pitch, 63.5);
+    assert.equal(voice().pitchT, 64, 'modulated pitch updates the existing voice');
     assert.equal(voice().id, id);
-    assert.equal(graph.nodes.get(generator.ctl.h).values.pitch, 64);
+    assert.equal(graph.nodes.get(generator.ctl.h).values.pitch, 63.5);
     root.disconnect(root.cables.find(c => c.from === generator.id && c.to === second.id));
     assert.ok([0, 4].includes(kernel(second.inst.node).voices.find(v => v.id === id).stage), 'disconnect releases only removed target');
     const saved = root.toJSON();
@@ -177,7 +192,7 @@ assert.equal(ctl2note.acceptsMidi, false);
     const osc2 = restored.modules.get(osc.id);
     const v2 = kernel(osc2.inst.node).voices.find(v => v.stage !== 0);
     assert.ok(v2);
-    assert.equal(v2.pitchT, 64.5);
+    assert.equal(v2.pitchT, 64);
     assert.equal(v2.velT, 0.7, 'saved On uses saved velocity');
     assert.equal(gen2.values.phase, 0.25);
     restored.removeModule(generator.id);

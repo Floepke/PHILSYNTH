@@ -237,8 +237,8 @@ export const DOCS = {
         notes: [
             'Notes arrive when it is selected and the MIDI keyboard is played, from a clip sent to it, or from another MULTIMIDI cabled into it. <kbd>Shift</kbd> + drag from it to an OSC, SAMPLER, Patch, ADSR or another MIDI module to send them on.',
             'Several MULTIMIDIs can feed one synth in parallel (each plays its own copy of the note); chained MULTIMIDIs add up their transposition, delays and phases.',
-            '<b>Velocity per key</b> below the controllers reuses the PITCH2CTL key-map editor: drag individual key levels, Shift+drag a straight line, zoom with Ctrl/Cmd+wheel or the −/+ buttons, and scroll with Shift+wheel or by dragging the key strip. Every key defaults to 100 %; Reset restores all keys. The incoming pitch selects the trim before this module\'s transpose, overtone or drift; fractional pitches interpolate neighbouring keys.',
-            '<b>Velocity response</b> reuses the point-based curve editor: input velocity horizontally, output vertically (0–100 %). Double-click to add a point, drag to move it, scroll on a point to round it and right-click to delete it. Reset response restores the identity diagonal. The response is applied first, then per-key trim, Velocity and Velocity Drift. Both graphs are saved with the module and edits also affect held notes.',
+            '<b>Velocity per key</b> below the controllers starts unfolded; click its heading to fold or expand it. It reuses the PITCH2CTL key-map editor: drag individual key levels, Shift+drag a straight line, zoom with Ctrl/Cmd+wheel or the −/+ buttons, and scroll with Shift+wheel or by dragging the key strip. Every key defaults to 100 %; Reset restores all keys. The incoming pitch selects the trim before this module\'s transpose, overtone or drift; fractional pitches interpolate neighbouring keys.',
+            '<b>Velocity response</b> also starts unfolded; click its heading to fold or expand it independently. It reuses the point-based curve editor: input velocity horizontally, output vertically (0–100 %). Double-click to add a point, drag to move it, scroll on a point to round it and right-click to delete it. Reset response restores the identity diagonal. The response is applied first, then per-key trim, Velocity and Velocity Drift. Both graphs are saved with the module and edits also affect held notes.',
         ],
     },
 
@@ -369,7 +369,7 @@ export const DOCS = {
     },
 
     AMP: {
-        summary: 'Amplifier: sets the level, the stereo position and the polarity of the audio. Mono input is spread to both channels.',
+        summary: 'Amplifier: optionally rectifies incoming audio, then sets its level, stereo position and polarity. Mono input is spread to both channels.',
         params: {
             amp: 'Gain, 0–4× (1× = unchanged).',
             pan: 'Stereo balance: centre leaves both channels untouched; panning left fades the right channel out (and vice versa) without boosting the other side.',
@@ -377,6 +377,7 @@ export const DOCS = {
             fine: 'Extra volume factor, 0–100 % in 2 × 16384 steps (multiplied with Amplification). Automate or modulate it for smooth fades: near silence its steps stay inaudible where Amplification\'s 0.01 steps are heard.',
             multiply: 'Extra gain factor, 1–128× (default 1×), multiplied with Amplification and Fine Volume. With Amplification at 4× the combined gain can reach 512×.',
             dcOffset: 'Adds a constant −1 to +1 to each output channel after gain and panning, even without input. Default 0. Large offsets and gains can clip or damage speakers: raise levels carefully.',
+            absoluteVoltage: 'On converts each incoming sample to its absolute value: negative voltages become positive (full-wave rectification). Applied independently to both channels before gain, Inverse, panning and DC Offset. Off (default) preserves the incoming waveform. Rectification changes the tone and introduces a DC component; use a DC BLOCKER afterwards if unwanted.',
         },
         notes: [],
     },
@@ -551,7 +552,7 @@ export const DOCS = {
     CTL2NOTE: {
         summary: 'Generates one MIDI note from controllers, without incoming notes. Use a control cable or automation to switch its Note State and set the pitch and velocity; MIDI cables carry the generated note to synths or MIDI processors.',
         params: {
-            pitch: 'Base MIDI pitch, 0-127, snapped to whole semitones. Finetune is added separately. Changes bend the existing note live without retriggering it.',
+            pitch: 'Base MIDI pitch, 0-127, in steps of 0.01 semitone (1 cent). Finetune is added separately. Changes bend the existing note live without retriggering it.',
             noteState: 'Off releases the generated note; switching to On starts one note with the current pitch, finetune, velocity and phase. Repeated On values do not retrigger. The default is Off.',
             finetune: 'Fine pitch offset from -100 to +100 cents, added to MIDI Pitch. Changes update the sounding note live.',
             velocity: 'Outgoing velocity, 0-100%. Changes update the sounding note live; zero is silent but does not release the note.',

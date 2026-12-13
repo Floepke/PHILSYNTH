@@ -33,6 +33,8 @@
 //       src/modmidi.js; only for acceptsMidi modules),
 //       setBpm?(bpm) (called with the BPM of the patch's Output) }
 //   editor(entry, api)  optional panel part below the controllers (e.g. WAVESHAPER curve editor)
+//                       data-editor-title marks a whole mini editor (including its tools / hints);
+//                       main.js wraps it in a fold and saves its open state per module and title.
 //   view(entry, api)    optional panel display (e.g. this waveform preview):
 //                       { el, refresh?(values), modulate?(id, value|null), controllerSlot? };
 //                       controllerSlot, when supplied, is replaced by the module's controller rows.

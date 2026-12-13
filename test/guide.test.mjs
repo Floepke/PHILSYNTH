@@ -22,8 +22,11 @@ for (const topic of ['Shift</kbd> + drag', 'Alt</kbd> + drag', 'Snap to Grid', '
 for (const topic of ['<b>Clip</b> field', 'Grid', 'Free timing', 'Pianoroll:', 'TimeLine:', 'Save Clip', 'selection rectangle', 'end line', 'velocity', 'Right-click empty space', 'hold the right mouse button', 'Q</kbd>', 'Left</kbd>', 'Play and record']) assert.ok(text('timeline').includes(topic), `timeline: ${topic}`);
 for (const topic of ['Double right-click', 'Send to', 'Controller', 'Double-click', 'rounds its corner', 'Free timing', 'keep snapping', 'keeps the last value', 'Automation goes first', 'Pianoroll and Timeline']) assert.ok(text('automation').includes(topic), `automation: ${topic}`);
 const patcherKeys = GUIDE.find((t) => t.id === 'patcher').keys;
-assert.ok(patcherKeys.some(([keys, action]) => keys.includes('Shift</kbd> + move pointer / drag empty canvas') && action === 'pan'), 'patcher: Shift-move and Shift-drag pan');
-assert.ok(patcherKeys.some(([keys, action]) => keys.startsWith('drag empty canvas') && action === 'selection rectangle'), 'patcher: plain drag selects');
+assert.ok(patcherKeys.some(([keys, action]) => keys.startsWith('drag empty canvas /') && keys.includes('Shift</kbd> + move pointer') && action === 'pan'), 'patcher: plain drag and Shift-move pan');
+assert.ok(patcherKeys.some(([keys, action]) => keys.startsWith('<kbd>Shift</kbd> + drag empty canvas') && action === 'selection rectangle'), 'patcher: Shift-drag selects');
+const timelineKeys = GUIDE.find((t) => t.id === 'timeline').keys;
+assert.ok(timelineKeys.some(([keys, action]) => keys.endsWith('wheel, drag empty space') && action === 'TimeLine: zoom, pan'), 'timeline: plain drag pans');
+assert.ok(timelineKeys.some(([keys, action]) => keys === '<kbd>Shift</kbd> + drag empty space' && action === 'TimeLine: selection rectangle'), 'timeline: Shift-drag selects');
 assert.ok(text('patcher').includes('mouse wheel zooms around the pointer'), 'patcher: wheel zoom is documented');
 assert.ok(text('patcher').includes('trackpad scrolling pans in both directions'), 'patcher: trackpad pan is documented');
 

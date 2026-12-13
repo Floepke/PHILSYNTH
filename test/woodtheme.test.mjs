@@ -239,6 +239,26 @@ app.whenReady().then(async () => {
             }
             assert.ok(positions.toolbar.right <= positions.clock.left, `${width}: clock clears the toolbar`);
             assert.ok(positions.transport.right <= positions.time.left && positions.time.right <= positions.width, `${width}: playhead time fits beside transport`);
+            if (width === 1200) {
+                const labelEdges = await run(`(() => {
+          const edges = [];
+          for (const field of document.querySelectorAll('#seq-bar .seq-field:has(> .seq-grab)')) {
+            const label = field.querySelector('.seq-grab').getBoundingClientRect();
+            const bounds = field.getBoundingClientRect();
+            if (!bounds.width) continue;
+            for (const [x, y] of [[label.left + label.width / 2, bounds.top + 1],
+              [label.left + label.width / 2, bounds.bottom - 1], [label.right + 2, label.top + label.height / 2]]) {
+              const hit = document.elementFromPoint(x, y);
+              edges.push({ field: field.textContent.trim(), cursor: getComputedStyle(hit).cursor,
+                control: !!hit.closest('button, input, select, .spinbox') });
+            }
+          }
+          return edges;
+        })()`);
+                assert.ok(labelEdges.length >= 9, 'checks top, bottom and inter-control gaps of the visible labels');
+                assert.ok(labelEdges.every(edge => edge.cursor === 'move' && !edge.control),
+                    `label edges retain the divider cursor and hit area: ${JSON.stringify(labelEdges)}`);
+            }
         }
         win.setSize(...initialSize);
         if (process.argv.includes('--layout-only')) {

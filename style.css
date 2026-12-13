@@ -263,6 +263,11 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
     line-height: 1.4;
     color: var(--text-dim);
 }
+.panel-editor-fold > summary {
+    display: list-item;
+    list-style-position: inside;
+    cursor: pointer;
+}
 .hint { margin: 0 0 10px; color: var(--text-dim); font-size: calc(12px * var(--font-scale)); line-height: 1.7; }
 #panel-content.no-selection .hint { margin-bottom: 12px; font-size: calc(14px * var(--font-scale)); line-height: 1.65; }
 #panel-content.no-selection .hint kbd { font-size: calc(12px * var(--font-scale)); }
@@ -924,8 +929,8 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 .seq-field { display: inline-flex; align-items: center; gap: 5px; }
 .seq-field[hidden] { display: none; }
 .seq-field > span { color: var(--beam-ink); font-size: calc(11px * var(--font-scale)); font-weight: var(--font-weight); letter-spacing: 0.03em; }
-/* field names on the lower divider are part of the rod: they drag it */
-.seq-field > .seq-grab { cursor: move; }
+/* field names and their surrounding label space are part of the draggable rod */
+.seq-field:has(> .seq-grab), .seq-field > .seq-grab { cursor: move; }
 #seq-bar input, #seq-bar select, #sig-dialog .sig-fields input, #sig-dialog .sig-fields select {
     height: var(--control-height);
     padding: 0 6px;

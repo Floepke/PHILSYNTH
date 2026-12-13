@@ -4,6 +4,7 @@ import { circlePoint, defaultVowels, VOWEL_NAMES, vowelWeights, vowelBands } fro
 export function createFormantView(entry, api) {
     const el = document.createElement('div');
     el.className = 'formant-view';
+    el.dataset.editorTitle = 'Vowel circle';
     const tools = document.createElement('div');
     tools.className = 'formant-tools';
     const button = (text, action) => {
@@ -18,8 +19,8 @@ export function createFormantView(entry, api) {
     let vals = { ...entry.values };
     let points = entry.state.points.map((p) => [...p]);
     let drag = null;
-    const play = button('Play XY', () => { editing = false; updateTools(); draw(); });
-    const edit = button('Edit vowels', () => { editing = true; updateTools(); draw(); });
+    const play = button('XY position', () => { editing = false; updateTools(); draw(); });
+    const edit = button('Vowel position', () => { editing = true; updateTools(); draw(); });
     const reset = button('Reset vowels', () => {
         api.beginEdit?.();
         setPoints(defaultVowels().points);
@@ -28,10 +29,9 @@ export function createFormantView(entry, api) {
     tools.append(play, edit, reset);
     const box = document.createElement('div');
     box.className = 'wave-view formant-map';
-    box.dataset.editorTitle = 'Vowel circle';
     const cv = document.createElement('canvas');
     cv.setAttribute('role', 'img');
-    cv.title = 'Play XY: drag the white cursor. Edit vowels: drag a vowel, or select its letter and drag in the circle.';
+    cv.title = 'XY position: drag the white cursor. Vowel position: drag a vowel, or select its letter and drag in the circle.';
     box.append(cv);
     const letters = document.createElement('div');
     letters.className = 'formant-tools';

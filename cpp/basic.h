@@ -19,9 +19,10 @@ struct Bus : Kernel {
 };
 
 struct Amp : Kernel {
-    enum { AMP, INVERSE, PAN, FINE, MULTIPLY, DC_OFFSET, PARAMS };
+    enum { AMP, INVERSE, PAN, FINE, MULTIPLY, DC_OFFSET, ABSOLUTE_VOLTAGE, PARAMS };
     static constexpr double SMOOTH_S = 0.005;
     double amp = 1, inverse = 0, pan = 0, fine = 1, multiply = 1, dcOffset = 0, dc = 0;
+    double absoluteVoltage = 0;
     double t[2] = {1, 1}, g[2] = {1, 1};
     double k;
     bool started = false;  // the first sound (after load / panic) starts at the target: no glide from 1
@@ -37,6 +38,7 @@ struct Amp : Kernel {
         else if (id == FINE) fine = v;
         else if (id == MULTIPLY) multiply = v;
         else if (id == DC_OFFSET) dcOffset = v;
+        else if (id == ABSOLUTE_VOLTAGE) absoluteVoltage = v;
         else return;
         const double a = amp * multiply * fine * (inverse >= 0.5 ? -1 : 1);
         t[0] = a * mind(1, 1 - pan);
@@ -49,6 +51,7 @@ struct Amp : Kernel {
         const float* src[2] = {inL, inR ? inR : inL};
         float* dst[2] = {outL, outR};
         const int chans = outR != outL ? 2 : 1;
+        const bool absolute = absoluteVoltage >= 0.5;
         for (int c = 0; c < chans; c++) {
             const float* s = src[c];
             float* d = dst[c];
@@ -58,13 +61,14 @@ struct Amp : Kernel {
             if (s && gc == tc && dcg == 0 && dcOffset == 0) {
                 const float gf = (float)gc;
                 // float × double rounded to float: the same as JS when the gain is exactly a float
-                if ((double)gf == gc) for (int i = 0; i < n; i++) d[i] = s[i] * gf;
+                if (absolute) for (int i = 0; i < n; i++) d[i] = (float)(fabs(s[i]) * gc);
+                else if ((double)gf == gc) for (int i = 0; i < n; i++) d[i] = s[i] * gf;
                 else for (int i = 0; i < n; i++) d[i] = (float)(s[i] * gc);
             } else {
                 for (int i = 0; i < n; i++) {
                     gc += (tc - gc) * k;
                     dcg += (dcOffset - dcg) * k;
-                    d[i] = (float)((s ? s[i] * gc : 0) + dcg);
+                    d[i] = (float)((s ? (absolute ? fabs(s[i]) : s[i]) * gc : 0) + dcg);
                 }
             }
             g[c] = fabs(gc - tc) < 1e-6 ? tc : gc;

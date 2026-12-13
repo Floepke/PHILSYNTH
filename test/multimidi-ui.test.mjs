@@ -17,7 +17,7 @@ app.whenReady().then(async () => {
                 const path = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
                 if (path !== root && !path.startsWith(root + sep)) throw new Error('Invalid path');
                 let body = await readFile(path === root ? resolve(root, 'index.html') : path);
-                if (path === resolve(root, 'src/main.js')) body += '\nwindow.velocityTest = { engine, select, seq, undoHistory, render };\n';
+                if (path === resolve(root, 'src/main.js')) body += '\nwindow.velocityTest = { engine, select, seq, undoHistory, render, viewState, applyView, openProject, openPatch, goUpPatch };\n';
                 res.writeHead(200, { 'Content-Type': /\.(m?js)$/.test(path) ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : path.endsWith('.wasm') ? 'application/wasm' : 'text/html' });
                 res.end(body);
             } catch (error) {
@@ -77,6 +77,32 @@ app.whenReady().then(async () => {
     })()`), true, 'both reused graph editors appear after all MULTIMIDI controllers');
         assert.deepEqual(await run(`[...document.querySelectorAll('#panel .panel-editor-title')].map(h => h.textContent)`),
             ['Velocity per key', 'Velocity response'], 'velocity editors share the standard panel headings without duplicates');
+        const folds = () => run(`[...document.querySelectorAll('#panel .panel-editor-fold')].map(d => ({
+      title: d.querySelector('summary').textContent, open: d.open, width: d.querySelector('canvas').clientWidth,
+    }))`);
+        const initialFolds = await folds();
+        assert.deepEqual(initialFolds.map(({ title, open }) => ({ title, open })), [
+            { title: 'Velocity per key', open: true },
+            { title: 'Velocity response', open: true },
+        ], 'both mini editors start unfolded');
+        assert.ok(initialFolds.every(d => d.width > 0), 'new module canvases are visible');
+        const beforeFolding = await run('JSON.stringify(window.velocityState())');
+        await run(`document.querySelector('#panel .panel-editor-fold > summary').click()`);
+        await wait();
+        const collapsed = await folds();
+        assert.equal(collapsed[0].open, false, 'clicking the key editor heading folds it');
+        assert.equal(collapsed[0].width, 0, 'folded canvas is hidden');
+        assert.equal(collapsed[1].open, true, 'the response editor stays unfolded independently');
+        await run(`document.querySelector('#panel .panel-editor-fold > summary').click()`);
+        assert.equal((await folds())[0].open, true, 'clicking the heading again expands the editor');
+        assert.equal(await run('JSON.stringify(window.velocityState())'), beforeFolding, 'folding never changes velocity settings');
+        assert.equal(await run('window.velocityTest.undoHistory.travel(-1)'), false, 'folding creates no undo edit');
+        await run(`window.openVelocityEditors = () => {
+      for (const section of document.querySelectorAll('#panel .panel-editor-fold')) {
+        if (!section.open) section.querySelector('summary').click();
+      }
+    }; window.openVelocityEditors()`);
+        await wait();
         const headingMetrics = () => run(`(() => {
       const h = document.querySelector('.panel-header');
       return {
@@ -142,11 +168,88 @@ app.whenReady().then(async () => {
         assert.equal(await run('window.velocityState().velocityCurve.points.length'), 3, 'redo restores custom response');
         await run(`window.velocityTest.select({ kind: 'module', entry: window.velocityTest.engine.root.modules.get(window.velocityId) })`);
         await wait();
+        assert.ok((await folds()).every(d => d.open), 'rebuilt module panels preserve expanded editors');
+        await run('window.openVelocityEditors()');
+        await wait();
         await run(`document.querySelector('.p2c-tools button:last-child').click()`);
         assert.equal(await run('window.velocityState().velocityMap.every(v => v === 1)'), true, 'Reset restores all keys to full velocity');
         assert.equal(await run('window.velocityState().velocityCurve.points.length'), 3, 'key reset does not reset response');
         await run(`([...document.querySelectorAll('#panel button')].find(b => b.textContent === 'Reset response')).click()`);
         assert.deepEqual(await run('window.velocityState().velocityCurve.points.map(p => [p.x, p.y])'), [[0, 0], [1, 1]]);
+        const savedFolds = await run(`(async () => {
+      const { engine, select, viewState, applyView, openProject, openPatch, goUpPatch } = window.velocityTest;
+      const osc = await engine.root.addModule('OSC');
+      const selectModule = entry => select({ kind: 'module', entry });
+      const sections = () => [...document.querySelectorAll('#panel .panel-editor-fold')];
+      const states = () => sections().map(d => [d.querySelector('summary').textContent, d.open]);
+      selectModule(osc);
+      const defaults = states();
+      sections()[0].querySelector('summary').click();
+      sections()[1].querySelector('summary').click();
+      viewState();
+      sections()[1].querySelector('summary').click();
+      selectModule(engine.root.modules.get(window.velocityId));
+      const midi = states();
+      selectModule(osc);
+      const returned = states();
+      const patch = await engine.root.addModule('PATCH');
+      const inner = await patch.inst.patch.addModule('OSC', { id: osc.id });
+      openPatch(patch);
+      selectModule(inner);
+      const nestedDefaults = states();
+      sections()[1].querySelector('summary').click();
+      goUpPatch();
+      selectModule(osc);
+      const outer = states();
+      const { prepareCurrentProjectArchive, readStreamedProjectArchive } = await import('/src/projectarchive.js');
+      const snapshot = { ...engine.saveProject(), view: viewState() };
+      const { data } = await readStreamedProjectArchive(await prepareCurrentProjectArchive(snapshot)());
+      await openProject(data, data.view);
+      selectModule(engine.root.modules.get(osc.id));
+      const loaded = states();
+      openPatch(engine.root.modules.get(patch.id));
+      selectModule(engine.root.modules.get(patch.id).inst.patch.modules.get(inner.id));
+      const nestedLoaded = states();
+      goUpPatch();
+      selectModule(engine.root.modules.get(window.velocityId));
+      const midiLoaded = states();
+      applyView({ ...data.view, editorFolds: undefined });
+      selectModule(engine.root.modules.get(osc.id));
+      const legacyLoaded = states();
+      return { defaults, midi, returned, nestedDefaults, outer, loaded, nestedLoaded, midiLoaded, legacyLoaded, view: data.view.editorFolds };
+    })()`);
+        assert.deepEqual(savedFolds.defaults, [['Waveform', true], ['ADSR envelope', true]], 'OSC mini editors start unfolded');
+        assert.deepEqual(savedFolds.midi, [['Velocity per key', true], ['Velocity response', true]], 'switching modules preserves MULTIMIDI folds');
+        assert.deepEqual(savedFolds.returned, [['Waveform', false], ['ADSR envelope', true]], 'immediate switching preserves independent OSC folds');
+        assert.deepEqual(savedFolds.nestedDefaults, savedFolds.defaults, 'nested module IDs do not inherit outer module folds');
+        assert.deepEqual(savedFolds.outer, savedFolds.returned, 'nested fold edits leave the outer module unchanged');
+        assert.deepEqual(savedFolds.loaded, savedFolds.returned, 'actual project archive round trip restores OSC folds');
+        assert.deepEqual(savedFolds.nestedLoaded, [['Waveform', true], ['ADSR envelope', false]], 'project archive restores nested module folds');
+        assert.deepEqual(savedFolds.midiLoaded, savedFolds.midi, 'project archive restores MULTIMIDI folds');
+        assert.deepEqual(savedFolds.legacyLoaded, savedFolds.defaults, 'loading a project without saved folds opens every mini editor');
+        assert.ok(Object.values(savedFolds.view).some(f => f['ADSR envelope'] === true), 'fold state is included in the saved project view');
+        assert.ok(Object.values(savedFolds.view).some(f => f['ADSR envelope'] === false), 'explicitly folded state is included in the saved project view');
+        const editorLayout = await run(`(async () => {
+      const { engine, select } = window.velocityTest;
+      const layouts = [];
+      for (const type of ['IMAGESAMPLER', 'FORMANT']) {
+        const entry = await engine.root.addModule(type);
+        select({ kind: 'module', entry });
+        const panel = document.getElementById('panel');
+        const sections = [...panel.querySelectorAll('.panel-editor-fold')];
+        layouts.push({
+          titles: sections.map(d => d.querySelector('summary').textContent),
+          unfolded: sections.every(d => d.open),
+          controllersOutside: [...panel.querySelectorAll('.ctl')].every(c => !c.closest('.panel-editor-fold')),
+          toolsInside: [...panel.querySelectorAll('.image-buttons, .formant-tools')].every(c => !!c.closest('.panel-editor-fold')),
+        });
+      }
+      return layouts;
+    })()`);
+        assert.deepEqual(editorLayout, [
+            { titles: ['Waveform', 'Image scanner', 'ADSR envelope'], unfolded: true, controllersOutside: true, toolsInside: true },
+            { titles: ['Vowel circle'], unfolded: true, controllersOutside: true, toolsInside: true },
+        ], 'shared folds include editor tools without enclosing controller rows');
         assert.deepEqual(errors, [], 'app and worklet have no errors while editing velocity maps');
         console.log('MULTIMIDI velocity editor UI tests passed');
 
@@ -160,6 +263,7 @@ app.whenReady().then(async () => {
       window.tuningId = entry.id;
       window.tuningState = () => engine.root.modules.get(window.tuningId).state;
       select({ kind: 'module', entry });
+      window.openVelocityEditors();
       undoHistory.reset();
     })()`);
         const tuningBefore = await run('JSON.stringify(window.tuningState())');

@@ -138,6 +138,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 let path = []; // stack of { patch, name, id, cam }: the patch levels we have entered (id = Patch module number)
 let sel = null; // { kind: 'module', entry } | { kind: 'group', entries } | { kind: 'cable', cable }
 let panelScrolls = {};
+let editorFolds = {};
 let activePanelScrollKey = null;
 let guideVisible = false;
 const panelScrollKey = (entry) => JSON.stringify([...path.slice(1).map((level) => level.id), entry.id]);
@@ -306,27 +307,6 @@ const focusPatcher = (e) => {
 canvas.addEventListener('pointerdown', focusPatcher, true);
 $('panel').addEventListener('pointerdown', focusPatcher, true);
 
-// Middle mouse button + drag: pan (works over modules and cables too).
-canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 1) return;
-    e.preventDefault(); // no autoscroll / paste
-    e.stopPropagation();
-    const start = { ...cam() };
-    const sx = e.clientX;
-    const sy = e.clientY;
-    canvas.classList.add('panning');
-    const move = (ev) => setCam({ ...start, x: start.x + ev.clientX - sx, y: start.y + ev.clientY - sy });
-    const up = (ev) => {
-        if (ev.button !== undefined && ev.type === 'pointerup' && ev.button !== 1) return;
-        canvas.classList.remove('panning');
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-        window.removeEventListener('pointercancel', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-}, true);
 canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 canvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 
@@ -380,6 +360,18 @@ function rememberPanelScroll() {
     persist.schedule();
 }
 panelScroller.addEventListener('scroll', rememberPanelScroll, { passive: true });
+function rememberEditorFolds() {
+    if (!activePanelScrollKey) return false;
+    let changed = false;
+    for (const fold of panel.querySelectorAll('.panel-editor-fold')) {
+        const title = fold.querySelector(':scope > summary').textContent;
+        const previous = editorFolds[activePanelScrollKey]?.[title];
+        if (previous === fold.open || (previous === undefined && fold.open)) continue;
+        (editorFolds[activePanelScrollKey] ??= {})[title] = fold.open;
+        changed = true;
+    }
+    return changed;
+}
 engine.onChange = () => {
     persist.schedule();
     undoHistory?.record();
@@ -388,6 +380,7 @@ engine.onChange = () => {
 engine.onRoutingChange = () => drawCables();
 
 function viewState() {
+    rememberEditorFolds();
     return {
         path: path.slice(1).map((l) => l.id),
         cams: path.map((l) => l.cam ?? defaultCam()),
@@ -396,6 +389,7 @@ function viewState() {
         analyse: analysePanel?.viewState(),
         layers: layerView(),
         panelScrolls,
+        editorFolds,
     };
 }
 
@@ -419,6 +413,12 @@ function applyView(view) {
         for (const [key, top] of Object.entries(view.panelScrolls)) {
             if (Number.isFinite(top) && top >= 0) panelScrolls[key] = top;
         }
+    }
+    editorFolds = {};
+    if (view?.editorFolds && typeof view.editorFolds === 'object' && !Array.isArray(view.editorFolds)) {
+        editorFolds = Object.fromEntries(Object.entries(view.editorFolds)
+            .filter(([, folds]) => folds && typeof folds === 'object' && !Array.isArray(folds))
+            .map(([key, folds]) => [key, Object.fromEntries(Object.entries(folds).filter(([, open]) => typeof open === 'boolean'))]));
     }
     path.forEach((l, i) => {
         if (view?.cams?.[i]) l.cam = validCam(view.cams[i]);
@@ -1011,15 +1011,15 @@ function startCable(e, entry) {
 }
 
 // ---- selection, deletion ----
-// Drag on empty canvas: selection rectangle; a plain click clears the selection.
-// Shift + drag pans the view; Ctrl/⌘ + drag adds modules touching the rectangle to the selection.
+// Drag on empty canvas pans the view; a plain click clears the selection.
+// Shift + drag selects a rectangle; Ctrl/⌘ + drag adds modules touching it to the selection.
 canvas.addEventListener('pointerdown', (e) => {
     const forward = e.button === MOUSE_FORWARD;
     if ((!forward && e.button !== 0) || (!forward && e.target !== canvas && e.target !== svg && e.target !== world)) return;
     if (forward && e.target.closest('input, textarea, button, select, .module-rename')) return;
     e.preventDefault();
     const additive = e.ctrlKey || e.metaKey;
-    if (!forward && e.shiftKey && !additive) { backgroundPan(e); return; }
+    if (!forward && !e.shiftKey && !additive) { backgroundPan(e); return; }
     const base = additive ? selectedEntries() : [];
     if (!additive) select(null);
     const c = canvas.getBoundingClientRect();
@@ -1417,6 +1417,7 @@ function showMidiTarget() {
 let panelView = null;
 function select(s) {
     rememberPanelScroll();
+    if (rememberEditorFolds()) persist.schedule();
     guideVisible = false;
     sel = s;
     activePanelScrollKey = s?.kind === 'module' ? panelScrollKey(s.entry) : null;
@@ -1587,13 +1588,21 @@ function select(s) {
             else panel.append(view.el);
         }
     }
-    // Keep headings outside graph containers, whose heights belong to their canvases.
+    const moduleKey = panelScrollKey(entry);
+    // Keep fold headings outside graph containers, whose heights belong to their canvases.
     for (const editor of panel.querySelectorAll('[data-editor-title]')) {
-        const heading = document.createElement('h3');
+        const title = editor.dataset.editorTitle;
+        const fold = document.createElement('details');
+        fold.className = 'panel-editor-fold';
+        fold.open = editorFolds[moduleKey]?.[title] !== false;
+        const heading = document.createElement('summary');
         heading.className = 'panel-editor-title';
-        heading.textContent = editor.dataset.editorTitle;
-        heading.title = editor.dataset.editorTitle;
-        editor.before(heading);
+        heading.textContent = heading.title = title;
+        editor.before(fold);
+        fold.append(heading, editor);
+        fold.addEventListener('toggle', () => {
+            if (fold.isConnected && rememberEditorFolds()) persist.schedule();
+        });
     }
     // structured reference: summary, every controller, usage notes (src/moduledocs.js)
     const docs = moduleDocs(entry.def, paramsOf(entry));

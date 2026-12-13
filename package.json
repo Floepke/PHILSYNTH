@@ -1,6 +1,7 @@
 {
     "name": "PHILSYNTH",
     "version": "1.1.4b",
+    "author": "Philip Bergwerf",
     "private": true,
     "type": "module",
     "description": "Modular synthesizer in the browser / Electron",

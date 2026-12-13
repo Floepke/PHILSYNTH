@@ -664,9 +664,11 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
         }
         onChange();
     }
-    // Field names on the lower divider (Clip:, Send to:, Input Grid:, …; class seq-grab) drag it
-    // too; a click on one does not focus or open its field.
-    const grabs = (target) => !!target?.closest?.('.seq-grab');
+    // Field names and their label gaps drag the lower divider, without opening their controls.
+    const grabs = (target) => {
+        if (target?.closest?.('button, input, select, .spinbox')) return false;
+        return !!(target?.closest?.('.seq-grab') || target?.closest?.('.seq-field')?.querySelector?.('.seq-grab'));
+    };
     lower.addEventListener('click', (e) => { if (grabs(e.target)) e.preventDefault(); });
     for (const [handle, defaultBoundary] of [[controller, 'top'], [upper, 'top'], [lower, 'bottom']]) {
         handle.addEventListener('pointerdown', (e) => {

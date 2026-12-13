@@ -561,7 +561,7 @@ const assertNoOverlap = (song) => {
     const arrangerCv = arranger.surface.cv;
     expectViewChange(() => fire(arrangerCv, 'wheel', { clientX: 200, clientY: 100, deltaY: 60, deltaMode: 0 }), 'timeline scroll');
     expectViewChange(() => fire(arrangerCv, 'wheel', { clientX: 200, clientY: 100, deltaY: -100, deltaMode: 0, ctrlKey: true }), 'timeline zoom');
-    expectViewChange(() => drag(arrangerCv, 200, 150, 230, 170, { button: 1 }), 'timeline pan');
+    expectViewChange(() => drag(arrangerCv, 200, 150, 230, 170), 'timeline pan');
     expectViewChange(() => click(arrangerCv, 400, 390), 'timeline scrollbar');
     assert.equal(changes(), 0, 'camera interactions do not create undo steps');
 }
@@ -987,7 +987,7 @@ for (const reverse of [false, true]) {
     const other = addClip(song, { start: 8, length: 4, y: 34, target: 7 });
     click(cv, ax(20), ay(200));
     assert.equal(song.selected, clip.id, 'empty click');
-    drag(cv, ax(20), ay(200), ax(24), ay(240));
+    drag(cv, ax(20), ay(200), ax(24), ay(240), { shiftKey: true });
     assert.equal(song.selected, clip.id, 'empty rectangle');
     click(cv, ax(1), ay(0), { ctrlKey: true });
     assert.equal(song.selected, clip.id, 'Ctrl/Cmd + click cannot deselect the last clip');
@@ -1539,10 +1539,10 @@ for (const how of ['wheel', 'edge']) {
             const cv = arranger.surface.cv;
             clip.length = 4;
             const far = addClip(song, { start: 60, length: 4 });
-            point(cv, 'pointerdown', ax(5), ay(60), { buttons: 1 });
-            point(cv, 'pointermove', 478, ay(0), { buttons: 1 });
+            point(cv, 'pointerdown', ax(5), ay(60), { buttons: 1, shiftKey: true });
+            point(cv, 'pointermove', 478, ay(0), { buttons: 1, shiftKey: true });
             mock.timers.tick(2000); flush();
-            point(cv, 'pointerup', 478, ay(0));
+            point(cv, 'pointerup', 478, ay(0), { shiftKey: true });
             assert.ok(arranger.getView().sx > 500, 'the rectangle scrolled the TimeLine');
             key(cv, 'Delete');
             assert.deepEqual(song.clips, [clip], 'the far clip was selected by the scrolled rectangle');
@@ -2450,11 +2450,8 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaY: -100000, deltaMode: 0, shiftKey: true });
     checkLimit('wheel');
     arranger.setView({ sy: 0 }); flush();
-    drag(cv, 200, 150, 200, 5000, { button: 1 });
-    checkLimit('middle drag');
-    arranger.setView({ sy: 0 }); flush();
-    drag(cv, 200, 150, 200, 5000, { shiftKey: true });
-    checkLimit('Shift + empty-space drag');
+    drag(cv, 200, 150, 200, 5000);
+    checkLimit('plain empty-space drag');
     arranger.setView({ sy: 0 }); flush();
     click(cv, 464, 2 * CLIP_H + 2);
     checkLimit('scrollbar');
@@ -2470,11 +2467,11 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     arranger.setView({ sy: 0 }); flush();
     mock.timers.enable({ apis: ['setInterval'] });
     try {
-        point(cv, 'pointerdown', 200, 150, { buttons: 1 });
-        point(cv, 'pointermove', 200, 0, { buttons: 1 });
+        point(cv, 'pointerdown', 200, 150, { buttons: 1, shiftKey: true });
+        point(cv, 'pointermove', 200, 0, { buttons: 1, shiftKey: true });
         mock.timers.tick(5000); flush();
         checkLimit('selection auto-scroll');
-        point(cv, 'pointerup', 200, 0);
+        point(cv, 'pointerup', 200, 0, { shiftKey: true });
     } finally {
         mock.timers.reset();
     }
@@ -2540,8 +2537,8 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     fire(cv, 'wheel', { clientX: 200, clientY: 100, deltaX: 0, deltaY: 30, deltaMode: 0, shiftKey: true }); flush();
     assert.equal(arranger.getView().sx, 20);
     assert.equal(arranger.getView().sy, 30, 'Shift + wheel scrolls the lanes');
-    drag(cv, 200, 100, 180, 100, { button: 1 }); flush();
-    assert.equal(arranger.getView().sx, 40, 'middle-drag still pans');
+    drag(cv, 200, 100, 180, 100); flush();
+    assert.equal(arranger.getView().sx, 40, 'empty-space drag pans');
 }
 
 {
@@ -2842,13 +2839,13 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     const auto = addAutoClip(song, { start: 0, length: 2, y: 68 });
     const secondAuto = addAutoClip(song, { start: 6, length: 2, y: 68 });
     const cv = arranger.surface.cv;
-    drag(cv, ax(9), ay(68) + 14, ax(0) + 2, ay(68) - 14);
+    drag(cv, ax(9), ay(68) + 14, ax(0) + 2, ay(68) - 14, { shiftKey: true });
     holdRightClick(cv, ax(1), ay(68));
     assert.ok(menus.at(-1).items.find(i => i.label === 'Consolidate').disabled, 'automation-only rectangle is disabled');
-    drag(cv, ax(9), ay(68) + 14, ax(0) + 2, 39);
+    drag(cv, ax(9), ay(68) + 14, ax(0) + 2, 39, { shiftKey: true });
     holdRightClick(cv, ax(1), ay(0));
     assert.ok(menus.at(-1).items.find(i => i.label === 'Consolidate').disabled, 'mixed rectangle is disabled');
-    drag(cv, ax(9), ay(34) + 14, ax(0) + 2, 39);
+    drag(cv, ax(9), ay(34) + 14, ax(0) + 2, 39, { shiftKey: true });
     holdRightClick(cv, ax(1), ay(0));
     pick(menus, 'Consolidate');
     const merged = ctx.clip();
@@ -3138,7 +3135,7 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     key(cv, 'Delete');
     assert.equal(clip.notes.length, 0);
     const acv = arranger.surface.cv;
-    drag(acv, 300, 300, 280, 280, { button: 1, buttons: 4 });
+    drag(acv, 300, 300, 280, 280);
     key(acv, 'Delete');
     assert.equal(song.clips.length, 0);
 }
@@ -3220,7 +3217,26 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     assert.equal(blocker.y, 0);
 }
 
-// TimeLine: Shift + drag on empty space pans; a plain drag selects clips for group move and delete.
+// Middle-button dragging does not pan or edit the TimeLine.
+{
+    const { song, clip, arranger, ctx, changes } = setup();
+    const cv = arranger.surface.cv;
+    const view = { ...arranger.getView() };
+    const before = structuredClone(song);
+    let viewChanges = 0;
+    ctx.viewChanged = () => viewChanges++;
+    for (const [x, y] of [[200, 150], [ax(1), ay(0)], [200, 1.5 * CLIP_H], [440, 400 - 16]]) {
+        drag(cv, x, y, x - 20, y - 20, { button: 1, buttons: 4 });
+        assert.deepEqual(arranger.getView(), view, 'middle drag leaves the view unchanged');
+        assert.deepEqual(song, before, 'middle drag leaves clips and selection unchanged');
+    }
+    assert.equal(viewChanges, 0, 'middle drag does not schedule a view save');
+    assert.equal(changes(), 0, 'middle drag does not edit the song');
+    key(cv, 'Delete');
+    assert.ok(!song.clips.includes(clip), 'middle drag does not leave the keyboard-edit guard active');
+}
+
+// TimeLine: plain drag on empty space pans; Shift + drag selects clips for group move and delete.
 {
     const { song, clip, arranger, ctx, changes } = setup();
     const cv = arranger.surface.cv;
@@ -3230,14 +3246,14 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     const view = { ...arranger.getView() };
     let viewChanges = 0;
     ctx.viewChanged = () => viewChanges++;
-    drag(cv, ax(0.5), ay(60), ax(7), ay(0), { shiftKey: true });
-    assert.deepEqual([arranger.getView().sx, arranger.getView().sy], [Math.max(0, view.sx - (ax(7) - ax(0.5))), view.sy + 60], 'Shift + drag pans without going before zero');
+    drag(cv, ax(0.5), ay(60), ax(7), ay(0));
+    assert.deepEqual([arranger.getView().sx, arranger.getView().sy], [Math.max(0, view.sx - (ax(7) - ax(0.5))), view.sy + 60], 'plain drag pans without going before zero');
     assert.equal(song.selected, clip.id, 'and keeps the selection');
     assert.ok(viewChanges > 0, 'panning saves the view');
     assert.equal(changes(), 0, 'panning does not edit the song');
     arranger.setView({ sx: view.sx, sy: view.sy }); flush();
-    drag(cv, ax(0.5), ay(60), ax(7), ay(0));
-    assert.deepEqual([arranger.getView().sx, arranger.getView().sy], [view.sx, view.sy], 'plain selection drag does not pan');
+    drag(cv, ax(0.5), ay(60), ax(7), ay(0), { shiftKey: true });
+    assert.deepEqual([arranger.getView().sx, arranger.getView().sy], [view.sx, view.sy], 'Shift selection drag does not pan');
     point(cv, 'pointerdown', ax(1), ay(0), { buttons: 1 });
     point(cv, 'pointermove', ax(3), ay(0), { buttons: 1 });
     point(cv, 'pointerup', ax(3), ay(0));
@@ -3247,7 +3263,7 @@ for (const snap of [{ base: 1, div: 1 }, { base: 16, div: 3 }]) {
     assert.deepEqual(song.clips, [c]);
 }
 
-// Ctrl/Cmd + empty-space drag adds clips; cancelling a plain rectangle restores the selection.
+// Ctrl/Cmd + empty-space drag adds clips; cancelling a Shift rectangle restores the selection.
 for (const modifier of ['ctrlKey', 'metaKey']) {
     for (const cancelled of [false, true]) {
         const { song, clip, arranger } = setup();
@@ -3255,7 +3271,7 @@ for (const modifier of ['ctrlKey', 'metaKey']) {
         clip.length = 4;
         const b = addClip(song, { start: 6, length: 4 });
         const c = addClip(song, { start: 20, length: 4 });
-        drag(cv, ax(5), ay(60), ax(11), ay(0), cancelled ? {} : { [modifier]: true }, cancelled ? 'pointercancel' : 'pointerup');
+        drag(cv, ax(5), ay(60), ax(11), ay(0), cancelled ? { shiftKey: true } : { [modifier]: true }, cancelled ? 'pointercancel' : 'pointerup');
         key(cv, 'Delete');
         assert.deepEqual(song.clips, cancelled ? [b, c] : [c], cancelled ? 'cancel restores selection' : 'modifier adds to selection');
     }
@@ -6366,7 +6382,7 @@ for (const notes of [
     assert.equal(seq.viewState().bottom, 0.75);
     assert.equal(viewChanges, changesBeforeStackDrag + 2, 'save once per drag');
 
-    // The field names (Clip:, Send to:, Input Grid:) on the lower divider drag it too; their fields do not.
+    // Field names and label edges drag the lower divider; their controls do not.
     {
         const at = (target, type, y) => {
             const e = new Event(type, { cancelable: true });
@@ -6388,6 +6404,26 @@ for (const notes of [
         near(seq.viewState().bottom, before + 0.1);
         assert.equal(at(fieldName, 'click', 410).defaultPrevented, true, 'the click does not focus / open the field');
         assert.equal(at(field, 'click', 410).defaultPrevented, false);
+        const label = {
+            closest: (selector) => selector === '.seq-field' ? label : null,
+            querySelector: (selector) => selector === '.seq-grab' ? fieldName : null,
+        };
+        const gap = { closest: selector => selector === '.seq-field' ? label : null };
+        for (const target of [label, gap]) {
+            const bottom = seq.viewState().bottom;
+            assert.equal(at(target, 'pointerdown', 360).defaultPrevented, true, 'label edges and gaps begin divider dragging');
+            at(target, 'pointermove', 385);
+            at(target, 'pointerup', 385);
+            near(seq.viewState().bottom, bottom + 0.05);
+            assert.equal(at(target, 'click', 385).defaultPrevented, true, 'label gaps do not activate the field');
+        }
+        const checkboxLabel = { closest: selector => selector === '.seq-field' || selector.includes('label') ? checkboxLabel : null, querySelector: () => null };
+        const bottom = seq.viewState().bottom;
+        at(checkboxLabel, 'pointerdown', 360);
+        at(checkboxLabel, 'pointermove', 410);
+        at(checkboxLabel, 'pointerup', 410);
+        assert.equal(seq.viewState().bottom, bottom, 'Free Timing label does not drag the divider');
+        assert.equal(at(checkboxLabel, 'click', 410).defaultPrevented, false, 'Free Timing label still activates its checkbox');
         seq.applyView({ layoutVersion: 2, top: 0.5, bottom: 0.75 });
     }
 

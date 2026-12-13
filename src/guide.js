@@ -106,8 +106,8 @@ export const GUIDE = [
             {
                 title: 'Select',
                 items: [
-                    'Click a module to select it: the controller panel shows its controllers, their descriptions and usage notes. Mini editors have matching section headings. Module and editor titles stay on one line as you resize the panel; hover a shortened title to read its full name.',
-                    `Drag on empty canvas or use the mouse <b>Forward</b> button + drag to draw a selection rectangle; Forward-drag can also start over a module. ${k(CMD)} + drag adds to the selection, ${k(CMD)} + click toggles one module, ${k(CMD, 'A')} selects all.`,
+                    'Click a module to select it: the controller panel shows its controllers, their descriptions and usage notes. Mini editors start unfolded; click a section heading to fold or expand it independently. Each module remembers its editor folds when you switch away and back, and the project saves them. Module and editor titles stay on one line as you resize the panel; hover a shortened title to read its full name.',
+                    `${k('Shift')} + drag on empty canvas or use the mouse <b>Forward</b> button + drag to draw a selection rectangle; Forward-drag can also start over a module. ${k(CMD)} + drag adds to the selection, ${k(CMD)} + click toggles one module, ${k(CMD, 'A')} selects all.`,
                 ],
             },
             {
@@ -115,7 +115,7 @@ export const GUIDE = [
                 items: [
                     'Drag a module (or any module of a selection) to move it or the whole selection. Near / past the edge of the patcher the view pans along (also while duplicating, Shift-wiring or drawing a selection rectangle).',
                     '<b>Snap to Grid</b> (right-click menu, a checkbox): moved modules snap by their center to an invisible 20 px grid (half a module high), the same step sideways. When duplicating a selection, the grabbed module snaps and the others keep their offsets. Remembered on this computer.',
-                    `${k('Shift')} + move the pointer without clicking pans the canvas, including over modules; ${k('Shift')} + drag on empty canvas or ${k('Middle mouse')} + drag also pans. The mouse wheel zooms around the pointer; macOS two-finger trackpad scrolling pans in both directions. Pinch or ${k(CMD)} + wheel zooms.`,
+                    `Drag on empty canvas to pan. ${k('Shift')} + move the pointer without clicking also pans the canvas, including over modules. The mouse wheel zooms around the pointer; macOS two-finger trackpad scrolling pans in both directions. Pinch or ${k(CMD)} + wheel zooms.`,
                 ],
             },
             {
@@ -178,8 +178,8 @@ export const GUIDE = [
             [k('F2'), 'rename the module'],
             [k('Enter'), 'open the selected Patch'],
             [`${k(CMD, 'Z')} / ${k(CMD, 'Shift', 'Z')}`, 'undo / redo'],
-            [`${k('Shift')} + move pointer / drag empty canvas / ${k('Middle mouse')} drag`, 'pan'],
-            ['drag empty canvas / Forward button + drag', 'selection rectangle'],
+            [`drag empty canvas / ${k('Shift')} + move pointer`, 'pan'],
+            [`${k('Shift')} + drag empty canvas / Forward button + drag`, 'selection rectangle'],
             ['Wheel / pinch', 'zoom around the pointer'],
             ['macOS two-finger scroll', 'pan in both directions'],
             [`${k('Right-click')}`, 'menu: cut, copy, paste, delete, open, save / load module, rename, Snap to Grid'],
@@ -369,13 +369,13 @@ export const GUIDE = [
             {
                 title: 'Timeline: arrange clips',
                 items: [
-                    `Click a clip to select it (when stopped the playhead jumps to its start). Double-click a clip to focus its editor and maximize the top editor area by moving both dividers to the bottom; drag the dividers back to show the other panes. Drag on empty space or use the mouse <b>Forward</b> button + drag to draw a selection rectangle (${k(CMD)} + drag adds). Forward-drag can also start over a clip. ${k(CMD)} + click toggles a clip. One clip always stays selected (a new project starts with one empty bar, selected), so the pianoroll always shows a clip.`,
+                    `Click a clip to select it (when stopped the playhead jumps to its start). Double-click a clip to focus its editor and maximize the top editor area by moving both dividers to the bottom; drag the dividers back to show the other panes. ${k('Shift')} + drag on empty space or use the mouse <b>Forward</b> button + drag to draw a selection rectangle (${k(CMD)} + drag adds). Forward-drag can also start over a clip. ${k(CMD)} + click toggles a clip. One clip always stays selected (a new project starts with one empty bar, selected), so the pianoroll always shows a clip.`,
                     `Drag a clip (or the selection) to move it in time and up / down over the lanes; drag its left / right edge to trim the start / set the length. ${k(CMD)} + drag an edge time-stretches the clip instead: the notes inside (with their velocity and bend curves, or the automation points) scale along, the other edge stays put; linked clones stretch together. ${k(CMD)} + click without dragging still toggles the selection. Every drag (clips, the selection rectangle, the restart marker, scrubbing, the M / S buttons) scrolls the TimeLine along near / past an edge of the view.`,
                     'Clips never overlap: a moved, pasted or new clip snaps to the nearest free position, and resizing stops at neighbours. Use separate lanes for clips that play together.',
                     `${k('Alt')} + drag copies; ${k('Shift')} + drag makes <i>linked clones</i> (hatched in a lighter or darker shade of the clip colour, ⧉) that share their notes: editing one edits all. ${k(CMD, 'D')} clones the selection right after itself, ${k(CMD, 'Shift', 'D')} duplicates it.`,
                     'The TimeLine starts at the first measure (time zero): scrolling, zooming and clip placement cannot go earlier. Use idea storage above the lanes for source clips and unused ideas.',
                     '<b>Idea storage</b>: scroll up above lane 1. Clips there sit wherever you drop them (no grid, no lanes, overlaps allowed) and are never played by the song; <kbd>/</kbd> loops an idea solo, without the lane clips around it. Drag an idea onto a lane to play it; it snaps like any clip.',
-                    'Pan the TimeLine with the wheel (sideways), Shift + wheel (lanes), macOS two-finger trackpad scrolling (both directions), Shift + drag on empty space, middle-drag or the scrollbars below and right of it. Drag the bottom scrollbar vertically to zoom time (up zooms in, down zooms out).',
+                    'Pan the TimeLine with a drag on empty space, the wheel (sideways), Shift + wheel (lanes), macOS two-finger trackpad scrolling (both directions) or the scrollbars below and right of it. Drag the bottom scrollbar vertically to zoom time (up zooms in, down zooms out).',
                     'The <b>M</b> / <b>S</b> buttons left of a lane number mute / solo it; drag over a column of buttons to switch many lanes. Mute wins over solo; a silenced clip shows a big M in its editor.',
                 ],
             },
@@ -429,8 +429,8 @@ export const GUIDE = [
             [k('M'), 'toggle metronome'],
             [k('N'), 'arm / disarm MIDI recording'],
             [`wheel / ${k('Shift')} + wheel`, 'TimeLine: scroll time / scroll lanes'],
-            [`${k(CMD)} + wheel, ${k('Shift')} + drag empty space / ${k('Middle mouse')} drag`, 'TimeLine: zoom, pan'],
-            ['drag empty space', 'TimeLine: selection rectangle'],
+            [`${k(CMD)} + wheel, drag empty space`, 'TimeLine: zoom, pan'],
+            [`${k('Shift')} + drag empty space`, 'TimeLine: selection rectangle'],
             ['click / drag', 'Pianoroll: insert a note / set its duration'],
             [`${k('Shift')} + drag, ${k('right')} + drag`, 'Pianoroll: selection rectangle'],
             [`${k(CMD)} + click`, 'Pianoroll: toggle a note in the selection'],
@@ -536,7 +536,7 @@ export const GUIDE = [
                 title: 'Layout',
                 items: [
                     'The pianoroll / automation / audio editors, patcher and TimeLine are stacked top to bottom. Drag the upper divider to resize the editors and patcher, or the lower divider to resize the patcher and TimeLine; dragging to an edge hides a pane. Drag the vertical divider left or right to resize the controller panel. Arrow keys, Home and End move a focused horizontal divider. Positions are saved with the project.',
-                    'The upper divider shows the patch path on the left and the TimeLine transport buttons, play position and playhead time on the right. The lower divider holds the main menu, clip name, <i>Send to</i>, the Grid, Free timing and wall clock; the field names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) drag the divider too. When it is too narrow, move the pointer along it to reveal its controls.',
+                    'The upper divider shows the patch path on the left and the TimeLine transport buttons, play position and playhead time on the right. The lower divider holds the main menu, clip name, <i>Send to</i>, the Grid, Free timing and wall clock; the field names (<i>Clip:</i>, <i>Send to:</i>, <i>Input Grid:</i>) and the space around them drag the divider too, while the fields themselves remain editable. When it is too narrow, move the pointer along it to reveal its controls.',
                 ],
             },
             {

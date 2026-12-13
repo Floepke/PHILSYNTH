@@ -168,7 +168,6 @@ export function createImageView(entry, api) {
     info.className = 'sample-info';
     const box = document.createElement('div');
     box.className = 'wave-view image-box';
-    box.setAttribute('data-editor-title', 'Image scanner');
     const cv = document.createElement('canvas');
     cv.setAttribute('role', 'img');
     cv.className = 'image-scan';
@@ -182,7 +181,10 @@ export function createImageView(entry, api) {
     waveCanvas.setAttribute('aria-label', 'Image sampler source waveforms, left channel on the left and right channel on the right');
     waveBox.append(waveCanvas);
     const controllerSlot = document.createComment('IMAGE SAMPLER controllers');
-    el.append(waveBox, box, buttons, input, info, controllerSlot, adsr.el);
+    const scanner = document.createElement('div');
+    scanner.dataset.editorTitle = 'Image scanner';
+    scanner.append(box, buttons, input, info);
+    el.append(waveBox, scanner, controllerSlot, adsr.el);
     const g = cv.getContext('2d');
     const waveG = waveCanvas.getContext('2d');
     const params = Object.fromEntries(entry.def.params.map((p) => [p.id, p]));

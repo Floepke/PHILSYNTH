@@ -291,7 +291,14 @@ export default {
             if (file.size > MAX_SCALA) { info.textContent = `${file.name}: file too large`; info.classList.add('error'); return; }
             load(await file.text(), file.name);
         });
-        el.append(title, editor.el, keyRow, button, input, libButton, lib, text, info, apply);
+        const mapView = document.createElement('div');
+        mapView.dataset.editorTitle = editor.el.dataset.editorTitle;
+        editor.el.removeAttribute('data-editor-title');
+        mapView.append(title, editor.el, keyRow);
+        const scalaView = document.createElement('div');
+        scalaView.dataset.editorTitle = 'Scala scale';
+        scalaView.append(button, input, libButton, lib, text, info, apply);
+        el.append(mapView, scalaView);
         showTitle();
         showKey();
         show();

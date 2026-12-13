@@ -16,15 +16,20 @@ export default {
     hasInput: false,
     hasOutput: true,
     params: [
-        { id: 'pitch', controllerGroup: 3, label: 'MIDI Pitch', min: 0, max: 127, default: 60, step: 1,
-            normalize: (v) => clamp(Math.round(v), 0, 127), format: (v) => `${Math.round(v)} (${noteName(Math.round(v))})` },
+        { id: 'pitch', controllerGroup: 3, label: 'MIDI Pitch', min: 0, max: 127, default: 60, step: 0.01, wheelStep: 0.01,
+            normalize: (v) => clamp(Math.round(v * 100) / 100, 0, 127),
+            format: (v) => {
+                const note = Math.round(v);
+                const cents = Math.round((v - note) * 100);
+                return `${pctNum(v)} (${noteName(note)}${cents ? ` ${cents > 0 ? '+' : ''}${cents} ct` : ''})`;
+            } },
         { id: 'noteState', controllerGroup: 0, label: 'Note State', min: 0, max: 1, default: 0, step: 1, options: ['Off', 'On'],
             normalize: (v) => clamp(Math.round(v), 0, 1) },
         { id: 'finetune', controllerGroup: 3, label: 'Finetune', min: -1, max: 1, default: 0, step: 0.01,
             normalize: (v) => clamp(v, -1, 1), format: (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)} ct` },
         { id: 'velocity', controllerGroup: 12, label: 'Velocity', min: 0, max: 1, default: 0.8, step: 0.0001,
             normalize: (v) => clamp(v, 0, 1), format: (v) => `${pctNum(v * 100)} %` },
-        { id: 'phase', controllerGroup: 8, label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001,
+        { id: 'phase', controllerGroup: 9, label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001,
             normalize: (v) => clamp(v, 0, 1), format: phaseLabel },
     ],
     create(ctx, def, host) {

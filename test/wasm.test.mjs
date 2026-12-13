@@ -1343,6 +1343,12 @@ compare('amp', {
     script: [[0, param('multiply', 128)], [0, param('dcOffset', -0.5)],
         [5, param('multiply', 2)], [15, param('dcOffset', 0)], [40, param('dcOffset', 0.25)]],
 });
+compare('amp', {
+    input: signal, gaps: b => b >= 10 && b < 15, blocks: 40, inHeap: true,
+    script: [[0, param('absoluteVoltage', 1)], [5, param('amp', 0.25)], [8, param('dcOffset', -0.125)],
+        [15, param('inverse', 1)], [20, param('pan', 0.5)], [25, param('absoluteVoltage', 0.49)],
+        [30, param('absoluteVoltage', 0.5)], [35, param('absoluteVoltage', 0)]],
+});
 compare('out', { input: signal, blocks: 30, script: [[0, param('volume', 0.5)], [10, param('volume', 0.9)], [20, param('bpm', 140)]] });
 compare('out', { input: signal, blocks: 10 }); // no volume message yet: starts at the target
 compare('dcblock', { input: (b, i, ch) => signal(b, i, ch) + 0.3, blocks: 60, tol: 1e-6 });
@@ -1658,6 +1664,67 @@ for (const [name, K] of [['JS', KERNELS.amp], ['C++', WASM.amp]]) {
     k.param('amp', 0.75);
     k.panic();
     assert.equal(run(k)[0][0], 0.75, `${name}: after a panic the next sound starts at the set gain`);
+}
+
+// Absolute Voltage rectifies each input channel before gain, polarity, pan and output DC offset.
+for (const [name, K] of [['JS', KERNELS.amp], ['C++', WASM.amp]]) {
+    const k = new K({});
+    const samples = [-1, -0.5, 0, 0.25, 1];
+    const input = [0, 2].map(offset => Float32Array.from({ length: 128 }, (_, i) => samples[(i + offset) % samples.length]));
+    const out = [new Float32Array(128), new Float32Array(128)];
+    k.process([input], [out]);
+    assert.deepEqual(out, input, `${name}: rectification is off by default`);
+    k.param('absoluteVoltage', 1);
+    k.process([input], [out]);
+    for (let c = 0; c < 2; c++) {
+        assert.deepEqual(out[c], input[c].map(Math.abs), `${name}: rectifies both signs independently on channel ${c}`);
+    }
+    k.process([[input[0]]], [out]);
+    assert.deepEqual(out[0], input[0].map(Math.abs), `${name}: rectifies mono input`);
+    assert.deepEqual(out[1], out[0], `${name}: rectified mono input is upmixed`);
+    k.param('absoluteVoltage', 0);
+    k.process([input], [out]);
+    assert.deepEqual(out, input, `${name}: disabling rectification restores signed samples`);
+    k.param('absoluteVoltage', 1);
+    k.param('amp', 2);
+    k.param('inverse', 1);
+    k.param('pan', 0.5);
+    k.param('dcOffset', -0.125);
+    k.panic();
+    k.process([input], [out]);
+    for (let c = 0; c < 2; c++) {
+        assert.deepEqual(out[c], input[c].map(v => Math.abs(v) * (c === 0 ? -1 : -2) - 0.125),
+            `${name}: rectification precedes gain, Inverse, panning and DC Offset`);
+    }
+    k.param('dcOffset', 0);
+    k.panic();
+    assert.equal(k.process([[]], [out]), false, `${name}: rectification does not generate sound without input`);
+    k.destroy?.();
+}
+
+for (const opts of [{}, { kernels: WASM, heap }, { kernels: WASM, heap, native: false }]) {
+    const { dsp, graph, render } = dspTestHost(opts);
+    const source = dsp.create('osc');
+    const amp = dsp.create('amp');
+    source.param('wave', 0);
+    source.connect(amp);
+    amp.connect(dsp.destination);
+    amp.param('absoluteVoltage', 1);
+    source.send({ type: 'noteOn', id: 1, pitch: 60, velocity: 1 });
+    render(10);
+    const check = absolute => {
+        const input = graph.nodes.get(source.h).outs[0];
+        const output = graph.nodes.get(amp.h).outs[0];
+        assert.ok(input[0].some(v => v < 0), 'source includes negative voltage');
+        for (let c = 0; c < 2; c++) assert.deepEqual(output[c], absolute ? input[c].map(Math.abs) : input[c]);
+    };
+    check(true);
+    if (opts.kernels && opts.native !== false) assert.ok(graph.prog, 'rectification retains native graph rendering');
+    amp.param('absoluteVoltage', 0);
+    render();
+    check(false);
+    source.destroy();
+    amp.destroy();
 }
 
 // Multiply and DC offset affect both channels; DC continues without an input and fades to silence.

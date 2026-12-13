@@ -526,11 +526,13 @@ for (const type of ['DELAY', 'STRUM', 'TRILL']) {
     const osc = await h.root.addModule('OSC');
     h.root.connect(ctl.id, osc.id);
     h.root.connect(osc.id, 0);
+    h.root.setParam(ctl.id, 'pitch', 60.01);
     h.root.setParam(ctl.id, 'noteState', 1);
     assert.equal(h.events.length, 0, 'UI copy does not generate duplicate autonomous notes');
     await h.update();
     h.run(0.1);
     assert.equal(h.events.filter((e) => e.type === 'noteOn').length, 1);
+    assert.equal(h.events.find((e) => e.type === 'noteOn').pitch, 60.01, 'audio-side generator preserves one-cent pitch resolution');
     h.playback.command({ type: 'panic' });
     const count = h.events.length;
     h.run(0.1);

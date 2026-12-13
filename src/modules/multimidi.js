@@ -77,7 +77,8 @@ function velocityView(entry, api) {
     const hint = document.createElement('p');
     hint.className = 'hint';
     hint.textContent = 'Response curve, then per-key trim, then Velocity and Velocity Drift. Velocity Sense Off bypasses the response curve.';
-    el.append(curve.el, reset, hint);
+    curve.el.append(reset, hint);
+    el.append(curve.el);
     function refresh() {
         keys.refresh();
         if (source !== entry.state.velocityCurve) {
@@ -160,8 +161,8 @@ export default {
         { id: 'velocity', controllerGroup: 12, label: 'Velocity', min: 0, max: 1, default: 1, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
         { id: 'velDrift', controllerGroup: 12, label: 'Velocity Drift', min: 0, max: 1, default: 0, step: 0.0001, format: (v) => `-${pctNum(v * 100)} %` },
         { id: 'velDriftFreq', controllerGroup: 12, label: 'Velocity Drift Frequency', min: 0, max: 20, default: 1, step: 0.01, format: hz },
-        { id: 'phase', controllerGroup: 8, label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },
-        { id: 'randomPhase', controllerGroup: 8, label: 'Random Phase', min: 0, max: 1, default: 0, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
+        { id: 'phase', controllerGroup: 9, label: 'Phase', min: 0, max: 1, default: 0, step: 0.0001, format: phaseLabel },
+        { id: 'randomPhase', controllerGroup: 9, label: 'Random Phase', min: 0, max: 1, default: 0, step: 0.0001, format: (v) => `${pctNum(v * 100)} %` },
         { id: 'randomDelay', controllerGroup: 14, label: 'Random Delay', min: 0, max: 5000, default: 0, step: 1, format: (v) => `${Math.round(v)} ms` },
     ],
     create(ctx, _def, host, { rand = Math.random } = {}) {

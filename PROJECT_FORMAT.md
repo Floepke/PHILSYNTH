@@ -34,7 +34,7 @@ New `.phproject` saves are ZIP archives with a `project.json` manifest:
   format: "philsynth", version: 3,
   patch: { modules, cables, ... },
   song: { clips, sigs, selected, snap, nextId, mutes, solos, ... },
-  view: { path, cams, cameraSize, seq, analyse, layers, panelScrolls },
+  view: { path, cams, cameraSize, seq, analyse, layers, panelScrolls, editorFolds },
   assets: { "<asset id>": { kind: "image", path: "media/images/1.png" }, ... },
   audioFiles: { "<audio id>": { path: "media/audioFiles/1.wav" }, ... }
 }
@@ -80,6 +80,17 @@ back to `samples` before constructing modules; legacy autosaves with inline
 `samples` remain readable and migrate on their next autosave. Autosave also
 stores document metadata (`doc`), which is not part of a manual save.
 Preferences are stored separately.
+
+`view.editorFolds` stores module mini-editor open states. Each outer key is the
+JSON-encoded module path: nested PATCH module IDs followed by the module ID,
+for example `"[2,5]"` for module 5 inside PATCH 2. Each value maps the editor's
+stable `data-editor-title` to a boolean (`true` = expanded, `false` = folded).
+Missing entries start unfolded, including new modules and older projects without
+saved folds. Explicit saved booleans still take precedence. The UI restores
+these states on module selection and project loading, including autosaves;
+they do not affect audio, document
+dirty state, or undo history. Editor titles must remain stable to preserve
+their saved fold states.
 
 On load, [`Engine.loadProject()`](src/engine.js) checks the format and patch,
 imports samples, reconstructs the patch, normalizes the song, and synchronizes

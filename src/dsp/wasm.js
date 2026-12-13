@@ -17,7 +17,7 @@ import { formantState } from '../modules/formantmap.js';
 import { defaultMap, normalizeMap, mapAt } from '../modules/pitch2ctl.dsp.js';
 import { startPhase } from '../modules/osc.dsp.js';
 
-export const WASM_VERSION = 32;
+export const WASM_VERSION = 33;
 
 // kind = Kind in cpp/engine.cpp; params in the order of the kernel's enum
 export const SPECS = {
@@ -38,7 +38,7 @@ export const SPECS = {
     spectra: { kind: 20, params: ['polyphony', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain', 'sampleLength'] },
     wavetable: { kind: 18, params: ['polyphony', 'block', 'position', 'interpolation', 'attack', 'decay', 'sustain', 'release', 'gain', 'atkCurve', 'decCurve', 'relCurve'] },
     bus: { kind: 5, params: [], passive: true },
-    amp: { kind: 6, params: ['amp', 'inverse', 'pan', 'fine', 'multiply', 'dcOffset'] },
+    amp: { kind: 6, params: ['amp', 'inverse', 'pan', 'fine', 'multiply', 'dcOffset', 'absoluteVoltage'] },
     feedback: { kind: 19, params: ['feedback'], passive: true },
     out: { kind: 7, params: ['volume', 'bpm'], passive: true },
     dcblock: { kind: 8, params: [] },
