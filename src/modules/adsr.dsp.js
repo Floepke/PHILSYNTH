@@ -4,7 +4,7 @@
 // Release Curve (adsrcurve.js, the same shapes as the OSC envelope; 0 = linear). A retrigger starts
 // the attack where the curve reaches the current level, so it never jumps. Notes (noteOn/noteOff/allOff) arrive from the main-thread module (adsr.js).
 //   trigger 0 = every note restarts the attack, 1 = legato (only when no other note is held)
-//   velocity 0..100 % = how much the note velocity scales the envelope peak
+//   velocity 0 = Off (every note peaks at 1), 1 = On (the note velocity sets the envelope peak)
 import { Kernel } from '../dsp/kernel.js';
 import { ATTACK_KMAX, FALL_KMAX, curveK, curveAt, curveInv } from './adsrcurve.js';
 
@@ -17,7 +17,7 @@ export default class AdsrKernel extends Kernel {
         super();
         this.p = { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.5, atkCurve: 0, decCurve: 0, relCurve: 0 }; // sustain 0..1
         this.legato = false;
-        this.velAmount = 0;
+        this.velSense = false;
         this.held = new Set(); // note ids currently down
         this.stage = IDLE;
         this.level = 0;
@@ -30,7 +30,7 @@ export default class AdsrKernel extends Kernel {
 
     param(id, v) {
         if (id === 'trigger') this.legato = v >= 0.5;
-        else if (id === 'velocity') this.velAmount = v / 100;
+        else if (id === 'velocity') this.velSense = v >= 0.5;
         else if (id === 'sustain') this.p.sustain = v / 100;
         else if (id in this.p) this.p[id] = v;
     }
@@ -42,7 +42,7 @@ export default class AdsrKernel extends Kernel {
                 const first = this.held.size === 0;
                 this.held.add(m.id);
                 const vel = Math.max(0, Math.min(1, m.velocity));
-                if (first || !this.legato) this.gate(true, 1 - this.velAmount * (1 - vel));
+                if (first || !this.legato) this.gate(true, this.velSense ? vel : 1);
                 break;
             }
             case 'noteOff':

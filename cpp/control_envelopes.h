@@ -8,10 +8,10 @@ struct AdsrControl : Kernel {
     enum { TRIGGER, ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, DEC_CURVE, REL_CURVE, VELOCITY, PARAMS };
     enum { IDLE, ATTACKING, DECAYING, SUSTAINING, RELEASING };
     double attack = 0.01, decay = 0.3, sustain = 0.5, release = 0.5;
-    double atkCurve = 0, decCurve = 0, relCurve = 0, velAmount = 0;
+    double atkCurve = 0, decCurve = 0, relCurve = 0;
     double level = 0, value = 0, peak = 1, relFrom = 0, decFrom = 1, u = 0;
     int stage = IDLE;
-    bool legato = false;
+    bool legato = false, velSense = false;
     explicit AdsrControl(double rate) : Kernel(rate) {}
     void param(int id, double v) override {
         switch (id) {
@@ -23,7 +23,7 @@ struct AdsrControl : Kernel {
             case ATK_CURVE: atkCurve = v; break;
             case DEC_CURVE: decCurve = v; break;
             case REL_CURVE: relCurve = v; break;
-            case VELOCITY: velAmount = v / 100; break;
+            case VELOCITY: velSense = v >= 0.5; break;
         }
     }
     static double k(double amount, double maximum) { return clampd(isnan(amount) ? 0 : amount, -100, 100) / 100 * maximum; }
@@ -38,7 +38,7 @@ struct AdsrControl : Kernel {
     }
     void noteOn(bool first, double velocity) {
         double vel = clampd(velocity, 0, 1);
-        if (first || !legato) gate(true, 1 - velAmount * (1 - vel));
+        if (first || !legato) gate(true, velSense ? vel : 1);
     }
     void panic() override { stage = IDLE; level = value = 0; }
     int process(const float*, const float*, float*, float*, int n) override {

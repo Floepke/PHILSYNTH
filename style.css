@@ -1248,6 +1248,7 @@ dialog h3 { margin: 0 0 14px; font-size: calc(14px * var(--font-scale)); font-we
 #controller-value-dialog label { display: block; margin-bottom: 6px; }
 #controller-value-input { width: 100%; box-sizing: border-box; }
 #controller-value-input:focus { outline: none; }
+#version-icon { position: absolute; top: 14px; right: 14px; width: 56px; height: 56px; pointer-events: none; }
 #version-author { margin-top: 12px; }
 #version-art { margin-top: 18px; }
 dialog select {

@@ -204,7 +204,7 @@ app.whenReady().then(async () => {
         assert.equal(await run("document.getElementById('version-dialog').open"), true);
         assert.equal(await run("document.getElementById('version-text').textContent"), `PHILSYNTH ${appVersion}`);
         assert.equal(await run("document.getElementById('version-author').textContent"), 'Author: Philip Bergwerf');
-        assert.equal(await run("document.querySelector('#version-dialog form').lastElementChild.textContent"), 'THIS IS FOR ART.');
+        assert.equal(await run("document.querySelector('#version-dialog form').lastElementChild.textContent"), 'THIS APP IS FOR CREATING HUMAN ART.');
         await run("document.querySelector('#version-dialog button').click()");
         assert.equal(await run("document.getElementById('version-dialog').open"), false);
         await run(`window.originalFetch = window.fetch;

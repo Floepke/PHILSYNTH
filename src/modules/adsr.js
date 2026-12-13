@@ -5,7 +5,7 @@
 //   Trigger: Every note restarts the attack (from the current level, no jump); Legato only
 //   when no other note is held. Release starts when the last held note ends.
 //   Attack/Decay/Release Curve: the stage shapes, the same as the OSC envelope (adsrcurve.js).
-//   Velocity: how much the note velocity scales the envelope peak (0 % = always full).
+//   Velocity Sense: On = the note velocity sets the envelope peak; Off = every note peaks at full.
 //   Out Controller / Out Min / Out Max: see modtarget.js (the envelope runs Out Min -> Out Max).
 // The panel shows the ADSR editor of the OSC (adsrview.js).
 import { modulatorParams, outParams, pct } from './modtarget.js';
@@ -30,7 +30,7 @@ export default {
         { id: 'sustain', label: 'Sustain', controllerGroup: 1, min: 0, max: 100, default: 50, step: 0.01, format: pct },
         { id: 'release', label: 'Release', controllerGroup: 1, min: 0.001, max: 20, default: 0.5, scale: 'log', format: secs },
         ...curveParams(),
-        { id: 'velocity', controllerGroup: 12, label: 'Velocity', min: 0, max: 100, default: 0, step: 0.01, format: pct },
+        { id: 'velocity', controllerGroup: 12, label: 'Velocity Sense', min: 0, max: 1, default: 0, step: 1, options: ['Off', 'On'] },
         ...outParams(),
     ],
     linked: linkDecayRelease, // Sustain at 0: Decay and Release (and their Curves) move together

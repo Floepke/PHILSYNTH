@@ -176,3 +176,17 @@ console.log('adsr tests passed');
     }
     console.log('adsr copy/paste ok');
 }
+
+// ---- Velocity Sense: Off ignores the note velocity, On makes it the envelope peak ----
+{
+    const peakFor = (sense) => {
+        const k = new Proc();
+        for (const [id, value] of [['attack', 0.001], ['decay', 10], ['sustain', 100], ['velocity', sense]]) k.message({ type: 'param', id, value });
+        k.message({ type: 'noteOn', id: 1, velocity: 0.3 });
+        for (let b = 0; b < 20; b++) k.process([], [[new Float32Array(128)]]);
+        return k.value;
+    };
+    close(peakFor(0), 1, 1e-9, 'Velocity Sense Off: every note peaks at full');
+    close(peakFor(1), 0.3, 1e-9, 'Velocity Sense On: the note velocity sets the peak');
+    console.log('adsr velocity sense tests passed');
+}

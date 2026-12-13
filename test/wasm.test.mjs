@@ -103,6 +103,7 @@ for (const kind of ['velocity2ctl', 'phase2ctl', 'pitch2ctl', 'multictl', 'adsr'
     send({ type: 'param', id: 'decCurve', value: -50 });
     send({ type: 'param', id: 'length', value: 450 });
     send({ type: 'param', id: 'mode', value: 2 });
+    if (kind === 'adsr') send({ type: 'param', id: 'velocity', value: 1 });
     if (kind === 'pitch2ctl') send({ type: 'map', map: Array.from({ length: 128 }, (_, i) => (127 - i) / 127) });
     if (kind === 'envelope') send({ type: 'curve', curve: { points: [{ x: 0, y: 1, r: 0 }, { x: 0.3, y: 0.2, r: 0.4 }, { x: 1, y: 0.7, r: 0 }] } });
     for (let b = 0; b < 400; b++) {
