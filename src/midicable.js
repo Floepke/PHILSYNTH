@@ -28,19 +28,19 @@ export class MidiCableAnimation {
             queueMicrotask(() => this.roots.delete(id));
         }
         const start = Math.max(performance.now(), trace.end);
-        trace.end = start + MIDI_TRAVEL_MS;
-        this.pulses.push({ cable, start, end: trace.end, dot: null });
+        const next = { end: start + MIDI_TRAVEL_MS };
+        this.pulses.push({ cable, start, end: next.end, dot: null });
         if (this.frameId === null) this.frameId = requestAnimationFrame(this.frame);
-        return withMidiTrace(trace, send);
+        return withMidiTrace(next, send);
     }
 
     receive(cable, id, step) {
         if (document.hidden || !this.cables.has(cable)) return;
         if (!this.remote.has(id)) this.remote.set(id, { start: performance.now(), end: 0 });
         const root = this.remote.get(id);
-        const trace = { end: root.start + step * MIDI_TRAVEL_MS };
+        const trace = { end: Math.max(performance.now(), root.start + step * MIDI_TRAVEL_MS) };
         withMidiTrace(trace, () => this.transmit(cable, id, () => {}));
-        root.end = Math.max(root.end, trace.end);
+        root.end = Math.max(root.end, trace.end + MIDI_TRAVEL_MS);
     }
 
     paint(now) {

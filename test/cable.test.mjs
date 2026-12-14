@@ -255,14 +255,16 @@ console.log('cable clipping tests passed');
         animation.transmit(cables[2], 1, () => delivered++);
         animation.transmit(cables[0], 3, () => delivered++);
         assert.equal(delivered, 4, 'MIDI is synchronous; no animation frame or timeout delays delivery');
-        assert.deepEqual(animation.pulses.map((p) => [p.start, p.end]), [[0, 100], [100, 200], [200, 300], [0, 100]],
-            'chain and parallel branches follow each other, independent notes can overlap');
+        assert.deepEqual(animation.pulses.map((p) => [p.start, p.end]), [[0, 100], [100, 200], [0, 100], [0, 100]],
+            'parallel branches start together, downstream trips follow their own upstream arrival');
         assert.ok(animation.pulses.every((p) => p.end - p.start === MIDI_TRAVEL_MS));
         advance(0);
         assert.deepEqual(animation.pulses[0].dot.attrs, { r: '4', cx: '10', cy: '20' });
         advance(50);
         assert.equal(animation.pulses[0].dot.attrs.cx, '110');
         assert.equal(animation.pulses[0].dot.attrs.cy, '70');
+        assert.deepEqual(animation.pulses[2].dot.attrs, animation.pulses[0].dot.attrs,
+            'parallel dots are visible at the same progress in the same frame');
         const replacement = view(cables[0]);
         replacement.to = { x: 410, y: 220 };
         animation.setCables([replacement, ...views.slice(1)]);
@@ -271,8 +273,9 @@ console.log('cable clipping tests passed');
         advance(100);
         assert.equal(replacement.g.children.length, 0, 'first trip finishes at exactly 100 ms');
         assert.equal(views[1].g.children.length, 1, 'downstream trip starts on arrival');
+        assert.equal(views[2].g.children.length, 0, 'parallel trip finishes with the first trip');
         advance(200);
-        assert.equal(views[2].g.children.length, 1, 'next parallel branch starts after the preceding path');
+        assert.equal(animation.pulses.length, 0, 'all branches finish without a serialized backlog');
         animation.setCables([]);
         assert.equal(animation.pulses.length, 0, 'disconnect or layer change discards pending and active dots');
         advance(300);
@@ -333,6 +336,26 @@ console.log('cable clipping tests passed');
             'animation state is not serialized');
         r.destroy();
 
+        // Broadcast fan-out stays parallel even when an earlier branch has downstream cables.
+        now = 0;
+        const broadcast = await rig();
+        const origin = await broadcast.patch.addModule('MULTIMIDI');
+        const branch = await broadcast.patch.addModule('MULTIMIDI');
+        const destinations = [];
+        for (let i = 0; i < 3; i++) destinations.push(await broadcast.patch.addModule('OSC'));
+        broadcast.patch.connect(origin.id, branch.id);
+        broadcast.patch.connect(branch.id, destinations[0].id);
+        broadcast.patch.connect(branch.id, destinations[1].id);
+        broadcast.patch.connect(origin.id, destinations[2].id);
+        broadcast.show(broadcast.patch);
+        let broadcastReceived = 0;
+        for (const dest of destinations) dest.inst.noteOn = () => broadcastReceived++;
+        origin.inst.noteOn(12, 60, 1);
+        assert.equal(broadcastReceived, 3, 'all broadcast targets receive MIDI synchronously');
+        assert.deepEqual(broadcast.animation.pulses.map((p) => p.start), [0, 100, 100, 0],
+            'only path depth delays a dot, not the number of sibling branches');
+        broadcast.destroy();
+
         // Logical paths survive a delayed clock dispatch, STRUM's microtask and a remapped note id.
         now = 0;
         const delayed = await rig();
@@ -381,7 +404,7 @@ console.log('cable clipping tests passed');
         for (const v of voices) generated.patch.connect(ctl.id, v.id);
         generated.show(generated.patch);
         generated.patch.setParam(ctl.id, 'noteState', 1);
-        assert.deepEqual(generated.animation.pulses.map((p) => p.start), [0, 100]);
+        assert.deepEqual(generated.animation.pulses.map((p) => p.start), [0, 0]);
         generated.destroy();
 
         // Fast repeated TRILL notes retain ancestry without accumulating an ever-longer backlog.

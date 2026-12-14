@@ -344,6 +344,33 @@ for (const type of ['MULTIMIDI', 'STRUM', 'TRILL', 'TUNING', 'DELAY']) {
         `${type}: MIDI cable visualization is reported without UI-side note delivery`);
 }
 
+// Audio-thread broadcast reports path depth, not the order sibling cables were visited.
+{
+    const h = await harness();
+    const source = await h.root.addModule('MULTIMIDI');
+    const branch = await h.root.addModule('MULTIMIDI');
+    const voices = [];
+    for (let i = 0; i < 3; i++) voices.push(await h.root.addModule('OSC'));
+    h.root.connect(source.id, branch.id);
+    h.root.connect(branch.id, voices[0].id);
+    h.root.connect(branch.id, voices[1].id);
+    h.root.connect(source.id, voices[2].id);
+    addClip(h.song, { length: 4, target: source.id }).notes.push(note(60));
+    await h.update();
+    h.start();
+    h.run(2 * DT);
+    const events = h.playback.report().midi;
+    assert.deepEqual(events.map((event) => [event[2], event[3], event[5]]), [
+        [source.id, branch.id, 0],
+        [branch.id, voices[0].id, 1],
+        [branch.id, voices[1].id, 1],
+        [source.id, voices[2].id, 0],
+    ]);
+    assert.equal(new Set(events.map((event) => event[4])).size, 1, 'branches retain their shared note provenance');
+    h.root.destroy();
+    h.playback.root.destroy();
+}
+
 // A rejected topology snapshot is explicit, and a subsequent valid one repairs partial updates.
 {
     const h = await harness();

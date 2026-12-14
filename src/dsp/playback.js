@@ -173,8 +173,8 @@ export class Playback {
                 const key = this.cableKeys.get(cable);
                 const trace = captureMidiTrace() ?? this.midiRoots.get(id) ?? { key: ++this.nextTrace, end: 0 };
                 this.midiRoots.set(id, trace);
-                if (key) this.midi.push([...key, trace.key, trace.end++]);
-                return withMidiTrace(trace, send);
+                if (key) this.midi.push([...key, trace.key, trace.end]);
+                return withMidiTrace({ key: trace.key, end: trace.end + (key ? 1 : 0) }, send);
             } },
             onDrive: (entry, id, value) => {
                 if (dsp.loading || !entry.ctl) return;
