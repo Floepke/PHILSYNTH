@@ -113,6 +113,7 @@ const MICRO_PX = 4; // px of sideways Shift-drag per cent of micropitch
 const SLIDER_W = 160; // px, the micropitch slider (±50 cents)
 const BEND_HIT = POINT_HIT; // px, grab radius of a bend point
 const DURATION_DRAG_THRESHOLD = 10; // px, minimum drag distance to resize a note's duration
+const INSERT_PREVIEW_MS = 120;
 const HZ_MAX = 24; // pitch (x) zoom: 1 = all 128 keys fit
 const HZ_STEP = 1.15; // per wheel notch
 const NOTE_MAX_W = 48; // px, notes stop growing with the pitch zoom (unless unzoomed keys are wider)
@@ -1576,6 +1577,12 @@ export function createPianoRoll(host, ctx) {
         s.redraw();
         const state = drag;
         const sizing = state.kind === 'new' || state.kind === 'length';
+        let previewReady = state.kind !== 'new' || !pv;
+        let previewReleased = false;
+        const previewTimer = previewReady ? null : setTimeout(() => {
+            previewReady = true;
+            if (previewReleased) ctx.preview.off(pv);
+        }, INSERT_PREVIEW_MS);
         const auto = gridScroll(() => apply(), { horizontal: state.kind === 'move' });
         capture(cv, e, (ev) => {
             const p = s.local(ev);
@@ -1593,7 +1600,10 @@ export function createPianoRoll(host, ctx) {
             state.refresh = () => { apply(); auto.update(pointer); };
         }, (ev) => {
             auto.stop();
-            ctx.preview.off(pv);
+            if (previewReady || ev.type !== 'pointerup') {
+                clearTimeout(previewTimer);
+                ctx.preview.off(pv);
+            } else previewReleased = true;
             if (cloned && ev.type === 'pointercancel') {
                 group.forEach(remove);
                 selected = new Set(sources);

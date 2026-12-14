@@ -1117,8 +1117,52 @@ for (const reverse of [false, true]) {
     assert.equal(edits.at(-1), 12, 'position respects timeline scrolling and zoom');
 }
 
+// Inserted notes remain audible for a short tap but release immediately after a long hold or cancellation.
+{
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+        const { clip, roll, ctx } = setup();
+        const cv = roll.surface.cv;
+        const calls = [];
+        ctx.preview.on = (_clip, pitch) => { calls.push(['on', pitch]); return { pitch }; };
+        ctx.preview.off = (h) => { if (h) calls.push(['off', h.pitch]); };
+
+        click(cv, nx(60), ny(1));
+        assert.equal(clip.notes.length, 1, 'short click inserts the note');
+        assert.deepEqual(calls, [['on', 60]], 'short click keeps the preview sounding');
+        mock.timers.tick(119);
+        assert.equal(calls.length, 1);
+        mock.timers.tick(1);
+        assert.deepEqual(calls.at(-1), ['off', 60], 'preview ends after its minimum duration');
+
+        point(cv, 'pointerdown', nx(62), ny(3), { buttons: 1 });
+        mock.timers.tick(120);
+        assert.deepEqual(calls.at(-1), ['on', 62], 'holding keeps the preview sounding');
+        point(cv, 'pointerup', nx(62), ny(3));
+        assert.deepEqual(calls.at(-1), ['off', 62], 'long press releases immediately');
+
+        point(cv, 'pointerdown', nx(64), ny(5), { buttons: 1 });
+        point(cv, 'pointercancel', nx(64), ny(5));
+        assert.deepEqual(calls.at(-1), ['off', 64], 'cancellation releases immediately');
+        const count = calls.length;
+        mock.timers.tick(120);
+        assert.equal(calls.length, count, 'cancelled preview is not released twice');
+
+        click(cv, nx(65), ny(6));
+        mock.timers.tick(60);
+        click(cv, nx(67), ny(7));
+        mock.timers.tick(60);
+        assert.deepEqual(calls.at(-1), ['off', 65], 'the first timer releases only its own preview');
+        mock.timers.tick(60);
+        assert.deepEqual(calls.at(-1), ['off', 67], 'the second preview gets its full duration');
+    } finally {
+        mock.timers.reset();
+    }
+}
+
 // Duration editing needs more than 10 CSS pixels, preserving the remembered length on clicks.
 {
+    mock.timers.enable({ apis: ['setTimeout'] });
     const { clip, roll, previews } = setup();
     const cv = roll.surface.cv;
     drag(cv, nx(60), ny(0), nx(60), ny(2));
@@ -1151,7 +1195,9 @@ for (const reverse of [false, true]) {
     point(cv, 'pointermove', nx(60), bodyY + 11, { buttons: 1 });
     assert.notEqual(clip.notes[0].length, 2, 'body resizing starts past threshold');
     point(cv, 'pointerup', nx(60), bodyY + 11);
+    mock.timers.tick(120);
     assert.equal(previews(), 0, 'all insertion previews released');
+    mock.timers.reset();
 }
 
 // Velocity memory follows duration memory's gesture, lifetime and cancellation rules.
@@ -1246,6 +1292,7 @@ for (const reverse of [false, true]) {
 
 // Ordinary insertion, duration edits and head moves still work; short right click deletes.
 {
+    mock.timers.enable({ apis: ['setTimeout'] });
     const { clip, roll, previews, menus } = setup();
     const cv = roll.surface.cv;
     drag(cv, nx(60), ny(1), nx(60), ny(2));
@@ -1256,10 +1303,12 @@ for (const reverse of [false, true]) {
     assert.deepEqual(clip.notes[0].vels, end(1.5).vels, 'the end velocity point follows the note end');
     drag(cv, nx(60), ny(1) + 5, nx(62), ny(2) + 5);
     assert.deepEqual(clip.notes, [{ ...note(62, 2, 1.5), ...end(1.5) }]);
+    mock.timers.tick(120);
     assert.equal(previews(), 0);
     click(cv, nx(62), ny(2) + 5, { button: 2 });
     assert.equal(clip.notes.length, 0);
     assert.equal(menus.length, 0);
+    mock.timers.reset();
 }
 
 // Hold-menu actions: cut + paste at the pressed position, copy, octave.

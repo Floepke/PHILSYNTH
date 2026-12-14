@@ -307,7 +307,7 @@ export const GUIDE = [
             {
                 title: 'Pianoroll: write notes',
                 items: [
-                    'Click empty space to insert a note at that pitch, starting on the grid line at or before the pointer, with the last used length; move more than 10 pixels while holding to start setting its duration.',
+                    'Click empty space to insert and audition a note at that pitch, starting on the grid line at or before the pointer, with the last used length. Even a short click previews the note briefly; move more than 10 pixels while holding to start setting its duration.',
                     'Click / drag the keyboard at the bottom to audition pitches on the live MIDI module without writing notes. Keys held on your MIDI controller or the computer keyboard light up there in the selection colour, so you can read what you play. During playback the notes under the playhead light up their keys in the clip colour, so you can read the harmony.',
                     'Click a written notehead or note body to audition it using that note\'s starting velocity, with a minimum audition velocity of 0.1 (10%). Moving or tuning its pitch keeps the same preview velocity. This minimum affects only auditioning, not the written note or playback.',
                     'Drag the empty cell to the left or right of the keyboard up or down to make the keyboard taller or shorter; double-click a cell to reset it. The height is remembered on this computer, not saved in the project.',
