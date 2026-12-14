@@ -303,7 +303,7 @@ export const DOCS = {
             level: 'Output level after the filter (0–2×).',
         },
         notes: [
-            'The frequency-response graph below the controllers uses a logarithmic frequency axis, with labels from 32 Hz to 16 kHz and a −60 to +24 dB range. It follows the selected type, slope, cutoff, resonance, EQ gain, vowel, dry/wet mix and output level.',
+            'The frequency-response graph below the controllers uses a logarithmic frequency axis, with labels from 32 Hz to 16 kHz and a −60 to +24 dB range. It follows the selected type, slope, cutoff, resonance, EQ gain, vowel and output level. It always shows the fully wet response, regardless of the dry/wet mix.',
             'This is a static small-signal response, not a live spectrum analyzer. Drive shows its small-signal gain; saturation and the built-in LFO movement are not simulated.',
         ],
     },

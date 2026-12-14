@@ -38,10 +38,15 @@ const base = { cutoff: fc, resonance: 0.08 };
 
 for (let type = 0; type <= 12; type++) {
     const params = { ...base, cutoff: 1100, type, slope: 1, gain: 9, vowel: 1.5, mix: 0.7, level: 0.8 };
-    near(gainDb(params, 1500, { amp: 0.0001 }), filterResponseDb(params, 1500, SR), 0.15,
-        `visualizer matches small-signal DSP type ${type}`);
+    near(gainDb({ ...params, mix: 1 }, 1500, { amp: 0.0001 }), filterResponseDb(params, 1500, SR), 0.15,
+        `visualizer matches fully wet small-signal DSP type ${type}`);
+    for (const mix of [0, 0.5, 1]) {
+        assert.equal(filterResponseDb({ ...params, mix }, 1500, SR), filterResponseDb(params, 1500, SR),
+            `visualizer ignores dry/wet mix for type ${type}`);
+    }
 }
-assert.equal(filterResponseDb({ mix: 0, level: 1 }, 1000), 0, 'dry-only response is flat');
+assert.ok(filterResponseDb({ mix: 0, type: 0, cutoff: 1000 }, 8000) < -30,
+    'visualizer shows filtered response even at dry-only mix');
 assert.ok(filterResponseDb({ type: 0, cutoff: 1000, slope: 3 }, 8000) <
     filterResponseDb({ type: 0, cutoff: 1000, slope: 0 }, 8000), 'visualizer reflects slope');
 

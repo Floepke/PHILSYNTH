@@ -7,10 +7,10 @@ const divide = ([a, b], [c, d]) => {
     return [(a * c + b * d) / norm, (b * c - a * d) / norm];
 };
 
-// Small-signal response at the selected cutoff: saturation and the moving LFO are not simulated.
+// Fully wet small-signal response at the selected cutoff: saturation and the moving LFO are not simulated.
 export function filterResponseDb(values, frequency, sampleRate = 48000) {
     const { type = 0, slope = 1, cutoff = 1000, resonance = 0.1, gain = 0,
-        vowel = 0, drive = 0, mix = 1, level = 1 } = values;
+        vowel = 0, drive = 0, level = 1 } = values;
     const max = Math.min(20000, sampleRate * 0.45);
     const fc = Math.max(10, Math.min(max, cutoff));
     const w = 2 * Math.PI * Math.min(frequency, sampleRate * 0.499) / sampleRate;
@@ -68,8 +68,8 @@ export function filterResponseDb(values, frequency, sampleRate = 48000) {
     const driveGain = 1 + drive * 9;
     const inputGain = drive > 1e-4 ? 1 + drive * (driveGain / Math.tanh(driveGain) - 1) : 1;
     return 20 * Math.log10(Math.max(1e-12, Math.hypot(
-        (1 - mix + mix * response[0] * inputGain) * level,
-        mix * response[1] * inputGain * level,
+        response[0] * inputGain * level,
+        response[1] * inputGain * level,
     )));
 }
 
@@ -80,7 +80,7 @@ export function createFilterView(entry, { color, sampleRate = 48000 }) {
     const cv = document.createElement('canvas');
     cv.setAttribute('role', 'img');
     cv.setAttribute('aria-label', 'Filter frequency response');
-    cv.title = 'Static small-signal frequency response. Drive shows its small-signal gain; saturation and LFO motion are not shown.';
+    cv.title = 'Fully wet static small-signal frequency response; Dry / wet does not affect the graph. Drive shows its small-signal gain; saturation and LFO motion are not shown.';
     el.append(cv);
     const g = cv.getContext('2d');
     let values = { ...entry.values };
