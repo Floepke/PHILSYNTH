@@ -56,6 +56,8 @@ export const DOCS = {
             wave: 'Waveform of every voice: Sine, Tri/Saw (a triangle that morphs into a saw with Deform Waveform), Saw, Square, Half sine, five unpitched noise colours (White, Pink, Brown, Blue, Violet: dark to bright), Noise (sampler), Sine (split inwards/outwards), or Sine (Tilt Deform). Noise (sampler) plays generated white noise like a sampled recording: C4 is normal speed, each octave down halves playback speed and each octave up doubles it. Lower keys sound stretched and darker; pitch bends change the playback speed. Each voice has its own noise stream, with no repeating loop.',
             ...VOICE_ENV,
             duty: 'Deform Waveform reshapes each cycle (50 % = the classic shape): the pulse width of Square, the rise/fall balance of Tri/Saw, the bow length of Half sine (100 % fills the period, 0 % is silent). Sine (Tilt Deform) is a pure sine at 50 %; toward 0 % and 100 % it smoothly leans in opposite directions, adding harmonics and becoming sharply pointed at the endpoints. These harmonics fade out near Nyquist to prevent aliasing. Sine (split inwards/outwards) is a pure sine at 50 %: below that, silence cuts outward from the centre; above, silence cuts inward from both edges. The remaining sine stays at its original scale and position, without compression or stretching. Both 0 % and 100 % are silent for split sine. Cuts can introduce sharp edges and extra harmonics. Hidden for noise.',
+            modulation: 'Phase modulation from the audio input: at 100 %, input amplitude 1 shifts each voice by one full cycle. 0 % (default) disables phase modulation.',
+            frequencyModulation: 'Linear frequency modulation from the same audio input, in Hz per unit of input amplitude: at 100 Hz, input 1 adds 100 Hz and input −1 subtracts 100 Hz. Frequency can pass through zero and reverse. 0 Hz (default) disables frequency modulation.',
             ...ENV_CURVES,
         },
         notes: [
@@ -63,13 +65,15 @@ export const DOCS = {
             'The waveform preview below the controllers shows the current shape (two cycles).',
             `<b>ADSR editor</b> (below the waveform): ${ADSR_EDITOR}`,
             'The Attack/Decay/Release Curves start at +100 % (analog RC shapes); set them to 0 for straight linear stages.',
+            'The same audio input modulates every voice; stereo is averaged and inputs are summed. Phase and frequency modulation work together on pitched waveforms, not noise or Noise (sampler). Strong or audio-rate modulation can alias.',
         ],
     },
 
     OPERATOR: {
-        summary: 'Monophonic sine operator for custom FM instruments, using phase modulation. MIDI triggers its ADSR; audio input changes its waveform phase. Chain operators as modulators and carriers, or send several carriers to the Output.',
+        summary: 'Monophonic sine operator for custom FM instruments. MIDI triggers its ADSR; audio input can modulate its waveform phase and frequency. Chain operators as modulators and carriers, or send several carriers to the Output.',
         params: {
-            modulation: 'Scales the incoming audio, not the output volume. At 100 %, input amplitude 1 shifts the sine phase by one full cycle (2 pi radians); at 0 the input is ignored. Range 0–1000 %. Stereo is averaged and multiple audio inputs are summed. Quieter source audio gives less modulation.',
+            modulation: 'Scales phase modulation from the incoming audio, not the output volume. At 100 %, input amplitude 1 shifts the sine phase by one full cycle (2 pi radians); at 0 phase modulation is disabled. Range 0–1000 %. Stereo is averaged and multiple audio inputs are summed. Quieter source audio gives less modulation.',
+            frequencyModulation: 'Linear frequency modulation from the same audio input, in Hz per unit of input amplitude: at 100 Hz, input 1 adds 100 Hz and input −1 subtracts 100 Hz. Stereo is averaged. Frequency can pass through zero and reverse; phase and frequency modulation can be used together. 0 Hz (default) disables frequency modulation.',
             feedback: 'Internal self-modulation: feeds the previous oversampled sine value back into its phase, before the envelope and output level. At 100 % the phase depth is one cycle. Higher values produce bright or noisy timbres. This is a one-internal-sample delay, not a block-delayed cable.',
             ...VOICE_ENV,
             ...ENV_CURVES,

@@ -150,7 +150,7 @@ export default {
     view: velocityView,
     params: [
         { id: 'routeMode', controllerGroup: 2, label: 'Route Mode', min: 0, max: ROUTE_MODES.length - 1, default: 0, step: 1, options: ROUTE_MODES },
-        { id: 'transpose', controllerGroup: 3, label: 'Transpose', min: -48, max: 48, default: 0, step: 1, format: st },
+        { id: 'transpose', controllerGroup: 3, label: 'Transpose', min: -128, max: 128, default: 0, step: 1, format: st },
         { id: 'finetune', controllerGroup: 3, label: 'Finetune', min: -1, max: 1, default: 0, step: 0.0001, wheelStep: 0.0001, format: cents },
         { id: 'overtone', controllerGroup: 3, label: 'Overtone', min: 0, max: 128, default: 0, step: 1, format: overtoneLabel },
         { id: 'drift', controllerGroup: 3, label: 'Pitch Drift', min: 0, max: 12, default: 0, step: 0.0001, wheelStep: 0.0001, format: (v) => `±${(v * 100).toFixed(2)} ct` },

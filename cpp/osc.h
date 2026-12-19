@@ -124,7 +124,7 @@ inline double noiseSample(int wave, double w, NoiseState& z) {
 }
 
 struct Osc : Kernel {
-    enum { POLYPHONY, WAVE, ATTACK, DECAY, SUSTAIN, RELEASE, GAIN, DUTY, ATK_CURVE, DEC_CURVE, REL_CURVE, PARAMS };
+    enum { POLYPHONY, WAVE, ATTACK, DECAY, SUSTAIN, RELEASE, GAIN, DUTY, ATK_CURVE, DEC_CURVE, REL_CURVE, MODULATION, FREQUENCY_MODULATION, PARAMS };
     static constexpr int MAX_VOICES = 32;
     static constexpr double ATTACK_KMAX = 1.0986122886681098;  // ln 3
     static constexpr double FALL_KMAX = 6.907755278982137;     // ln 1000
@@ -151,6 +151,7 @@ struct Osc : Kernel {
     int poly = 8;
     double p[PARAMS] = {8, SAW, 0.01, 0.2, 0.7, 0.4, 0.5, 50, 0, 0, 0};
     double duty = 0.5;
+    double pm = 0, fm = 0;
     double clock = 0;
     Voice voices[MAX_VOICES];
     Rng rng;  // noise, shared by the voices (same sequence as the JS kernel with the same seed)
@@ -196,6 +197,9 @@ struct Osc : Kernel {
 
     // phase: where in the waveform cycle the note starts (0..1, wrapped), see startPhase() in osc.dsp.js
     void noteOn(double id, double pitch, double velocity, double phase) {
+        bool idle = true;
+        for (int i = 0; i < poly; i++) if (voices[i].stage) { idle = false; break; }
+        if (idle) { pm = p[MODULATION] / 100; fm = p[FREQUENCY_MODULATION]; }
         Voice* v = voiceOf(id);
         if (!v) for (int i = 0; i < poly; i++) if (!voices[i].stage) { v = &voices[i]; break; }
         if (!v) {
@@ -216,7 +220,7 @@ struct Osc : Kernel {
         v->age = ++clock;
     }
 
-    int process(const float*, const float*, float* outL, float* outR, int n) override {
+    int process(const float* inL, const float* inR, float* outL, float* outR, int n) override {
         float* buf = outL;
         memset(buf, 0, n * sizeof(float));
         const double sustain = p[SUSTAIN];
@@ -227,6 +231,15 @@ struct Osc : Kernel {
         const bool noise = wave >= WHITE && wave <= SAMPLER_NOISE;
         const bool sampler = wave == SAMPLER_NOISE;
         const double k = 1 - exp(-n / (SMOOTH_S * sr));
+        if (!inR) inR = inL;
+        bool idle = true;
+        for (int vi = 0; vi < poly; vi++) if (voices[vi].stage) { idle = false; break; }
+        double pm0 = pm, fm0 = fm;
+        const double pmTarget = p[MODULATION] / 100, fmTarget = p[FREQUENCY_MODULATION];
+        pm = idle || fabs(pmTarget - pm0) < 1e-6 ? pmTarget : pm0 + (pmTarget - pm0) * k;
+        fm = idle || fabs(fmTarget - fm0) < 1e-6 ? fmTarget : fm0 + (fmTarget - fm0) * k;
+        if (idle) { pm0 = pm; fm0 = fm; }
+        const bool unmodulated = !inL || (pm0 == 0 && fm0 == 0 && pm == 0 && fm == 0);
         const double dutyT = mind(1, maxd(0, p[DUTY] / 100));
         const double duty0 = duty;
         duty = fabs(dutyT - duty0) < 1e-5 ? dutyT : duty0 + (dutyT - duty0) * k;
@@ -280,11 +293,28 @@ struct Osc : Kernel {
                     if (!v.samplerNoise.ready) rng.next();
                     rate += rateStep;
                     y = samplerNoiseSample(rate, v.samplerNoise, rng.s);
-                } else y = noise ? noiseSample(wave, rng.next() * 2 - 1, v.noise)
-                                                : shape(wave, v.phase, duty0 + dutyStep * i, v.inc);
+                } else if (noise) y = noiseSample(wave, rng.next() * 2 - 1, v.noise);
+                else if (unmodulated) {
+                    y = shape(wave, v.phase, duty0 + dutyStep * i, mind(0.45, fabs(v.inc)));
+                    v.phase += v.inc;
+                    if (v.phase >= 1) v.phase -= 1;
+                } else {
+                    const double mod = inL ? ((double)inL[i] + inR[i]) * 0.5 : 0;
+                    const double u = (i + 1.0) / n;
+                    const double phaseDepth = pm0 + (pm - pm0) * u;
+                    const double frequencyDepth = fm0 + (fm - fm0) * u;
+                    double phase = v.phase + mod * phaseDepth;
+                    if (phase >= 1 || phase < 0) phase -= floor(phase);
+                    const double step = v.inc + mod * frequencyDepth / sr;
+                    y = shape(wave, phase, duty0 + dutyStep * i, mind(0.45, fabs(step)));
+                    v.phase += step;
+                    if (v.phase >= 1 || v.phase < 0) v.phase -= floor(v.phase);
+                }
                 buf[i] = (float)(buf[i] + y * v.level * vel);
-                v.phase += v.inc;
-                if (v.phase >= 1) v.phase -= 1;
+                if (noise) {
+                    v.phase += v.inc;
+                    if (v.phase >= 1) v.phase -= 1;
+                }
             }
         }
 

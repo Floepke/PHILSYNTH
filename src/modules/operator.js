@@ -20,6 +20,7 @@ export default {
         ...curveParams(100),
         { id: 'velocity', controllerGroup: 12, label: 'Velocity Sensitivity', min: 0, max: 100, default: 100, step: 0.01, format: (v) => `${pctNum(v)} %` },
         { id: 'gain', controllerGroup: 6, label: 'Level', min: 0, max: 1, default: 0.5, step: 0.01 },
+        { id: 'frequencyModulation', controllerGroup: 8, label: 'Frequency Modulation by Input', min: 0, max: 20000, default: 0, step: 0.01, wheelStep: 1, format: (v) => `${pctNum(v)} Hz` },
     ],
     linked: linkDecayRelease,
     view(entry, api) {

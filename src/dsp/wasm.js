@@ -17,11 +17,11 @@ import { formantState } from '../modules/formantmap.js';
 import { defaultMap, normalizeMap, mapAt } from '../modules/pitch2ctl.dsp.js';
 import { startPhase } from '../modules/osc.dsp.js';
 
-export const WASM_VERSION = 34;
+export const WASM_VERSION = 36;
 
 // kind = Kind in cpp/engine.cpp; params in the order of the kernel's enum
 export const SPECS = {
-    osc: { kind: 1, params: ['polyphony', 'wave', 'attack', 'decay', 'sustain', 'release', 'gain', 'duty', 'atkCurve', 'decCurve', 'relCurve'] },
+    osc: { kind: 1, params: ['polyphony', 'wave', 'attack', 'decay', 'sustain', 'release', 'gain', 'duty', 'atkCurve', 'decCurve', 'relCurve', 'modulation', 'frequencyModulation'] },
     filter: {
         kind: 2,
         params: ['type', 'slope', 'cutoff', 'resonance', 'gain', 'vowel', 'drive', 'lfoShape', 'lfoRate', 'lfoDepth', 'mix', 'level'],
@@ -57,7 +57,7 @@ export const SPECS = {
     multictl: { kind: 30, params: ['value'] },
     adsr: { kind: 31, params: ['trigger', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'velocity'] },
     envelope: { kind: 32, params: ['mode', 'length'] },
-    operator: { kind: 13, params: ['modulation', 'feedback', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'velocity', 'gain'] },
+    operator: { kind: 13, params: ['modulation', 'feedback', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'velocity', 'gain', 'frequencyModulation'] },
     imagesampler: { kind: 14, params: [
         'polyphony', 'scanType', 'x', 'y', 'length', 'rotation', 'speed', 'ovalWidth', 'ovalHeight', 'ovalRotation', 'resolution',
         'redLeft', 'greenLeft', 'blueLeft', 'redRight', 'greenRight', 'blueRight',

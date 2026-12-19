@@ -1,4 +1,4 @@
-// Monophonic phase-modulation operator. Reuse OSC's note ids, fractional pitch, phase and release
+// Monophonic phase- and frequency-modulation operator. Reuse OSC's note ids, fractional pitch, phase and release
 // handling without changing OSC. Polyphony belongs to complete networks in Patch Instances.
 import OscKernel from './osc.dsp.js';
 import { ATTACK_KMAX, FALL_KMAX, CURVE_EPS, curveK } from './adsrcurve.js';
@@ -38,9 +38,9 @@ export default class OperatorKernel extends OscKernel {
         Object.assign(this.p, {
             attack: 0.001, decay: 0.001, sustain: 1, release: 0.001,
             atkCurve: 100, decCurve: 100, relCurve: 100,
-            modulation: 100, feedback: 0, velocity: 100, gain: 0.5,
+            modulation: 100, feedback: 0, velocity: 100, gain: 0.5, frequencyModulation: 0,
         });
-        this.s = { modulation: 1, feedback: 0, velocity: 1, gain: 0.5 };
+        this.s = { modulation: 1, feedback: 0, velocity: 1, gain: 0.5, frequencyModulation: 0 };
         this.history = new Float64Array(TAPS);
         this.pos = 0;
         this.prevInput = 0;
@@ -68,7 +68,8 @@ export default class OperatorKernel extends OscKernel {
     get dormant() {
         return !this.voices[0].stage && !this.tail && this.prevInput === 0
             && this.s.modulation === this.p.modulation / 100 && this.s.feedback === this.p.feedback / 100
-            && this.s.velocity === this.p.velocity / 100 && this.s.gain === this.p.gain;
+            && this.s.velocity === this.p.velocity / 100 && this.s.gain === this.p.gain
+            && this.s.frequencyModulation === this.p.frequencyModulation;
     }
 
     process(inputs, outputs) {
@@ -77,7 +78,7 @@ export default class OperatorKernel extends OscKernel {
         const left = inputs[0]?.[0], right = inputs[0]?.[1] ?? left;
         const k = 1 - Math.exp(-n / (SMOOTH_S * sampleRate));
         const s0 = { ...this.s };
-        const targets = { modulation: p.modulation / 100, feedback: p.feedback / 100, velocity: p.velocity / 100, gain: p.gain };
+        const targets = { modulation: p.modulation / 100, feedback: p.feedback / 100, velocity: p.velocity / 100, gain: p.gain, frequencyModulation: p.frequencyModulation };
         const idle = !v.stage && !this.tail;
         for (const key in targets) {
             this.s[key] = idle || Math.abs(targets[key] - s0[key]) < 1e-6
@@ -108,6 +109,7 @@ export default class OperatorKernel extends OscKernel {
                 const feedback = s0.feedback + (this.s.feedback - s0.feedback) * u;
                 const sensitivity = s0.velocity + (this.s.velocity - s0.velocity) * u;
                 const gain = s0.gain + (this.s.gain - s0.gain) * u;
+                const frequencyModulation = s0.frequencyModulation + (this.s.frequencyModulation - s0.frequencyModulation) * u;
                 const mod = this.prevInput + (input - this.prevInput) * ((j + 1) / OS);
                 let y = 0;
                 if (v.stage) {
@@ -134,8 +136,8 @@ export default class OperatorKernel extends OscKernel {
                     const wave = Math.sin(TAU * (v.phase + mod * amount + this.feedbackSample * feedback));
                     this.feedbackSample = wave;
                     y = wave * v.level * (1 - sensitivity * (1 - vel)) * gain;
-                    v.phase += inc / OS;
-                    if (v.phase >= 1) v.phase -= 1;
+                    v.phase += inc / OS + mod * frequencyModulation / (sampleRate * OS);
+                    if (v.phase >= 1 || v.phase < 0) v.phase -= Math.floor(v.phase);
                     this.tail = TAPS;
                 } else if (this.tail) this.tail--;
                 this.history[this.pos] = y;

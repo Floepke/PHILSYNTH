@@ -59,7 +59,7 @@ export default {
     // (MULTICTL's light gold sits apart from all of them by lightness)
     label: 'Oscillator (poly synth)',
     acceptsMidi: true,
-    hasInput: false,
+    hasInput: true,
     hasOutput: true,
     params: [
         { id: 'polyphony', controllerGroup: 0, label: 'Polyphony', min: 1, max: 32, default: 8, step: 1 },
@@ -74,6 +74,8 @@ export default {
         // envelope stage shapes (adsrcurve.js): 0 = linear, +100 = analog RC, negative = mirrored
         ...curveParams(100),
         { id: 'gain', controllerGroup: 8, label: 'Gain', min: 0, max: 1, default: 0.5, step: 0.01 },
+        { id: 'modulation', controllerGroup: 9, label: 'Phase Modulation by Input', min: 0, max: 1000, default: 0, step: 0.01, format: (v) => `${pctNum(v)} %`, visible: (v) => !isNoise(v.wave) },
+        { id: 'frequencyModulation', controllerGroup: 9, label: 'Frequency Modulation by Input', min: 0, max: 20000, default: 0, step: 0.01, wheelStep: 1, format: (v) => `${pctNum(v)} Hz`, visible: (v) => !isNoise(v.wave) },
     ],
     linked: linkDecayRelease, // Sustain at 0: Decay and Release move together
     // waveform preview + ADSR editor (drags the Attack/Decay/Sustain/Release and Curve controllers)
@@ -97,7 +99,7 @@ export default {
         const stopClock = host.dsp.clockBatch ? host.dsp.onClock(flushMods) : null;
         return {
             node,
-            input: null,
+            input: node,
             setParam: (id, value) => send({ type: 'param', id, value }),
             // MODMIDI (src/modmidi.js): float pitch, float velocity, start phase 0..1, per-note id
             noteOn: (id, pitch, velocity, phase = 0) => { flushMods(); send({ type: 'noteOn', id, pitch, velocity, phase }); },

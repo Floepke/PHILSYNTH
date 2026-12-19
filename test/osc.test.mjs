@@ -16,7 +16,7 @@ const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const argmax = (a) => a.indexOf(Math.max(...a));
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 
-assert.deepEqual(osc.params.map((p) => p.id), ['polyphony', 'wave', 'duty', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain']);
+assert.deepEqual(osc.params.map((p) => p.id), ['polyphony', 'wave', 'duty', 'attack', 'decay', 'sustain', 'release', 'atkCurve', 'decCurve', 'relCurve', 'gain', 'modulation', 'frequencyModulation']);
 assert.deepEqual(osc.params.filter((p) => /Curve$/.test(p.id)).map((p) => p.default), [100, 100, 100], 'analog envelope curves by default');
 const waveParam = osc.params[1];
 assert.deepEqual(waveParam.options, ['Sine', 'Tri/Saw', 'Saw', 'Square', 'Half sine',
@@ -32,6 +32,57 @@ assert.equal(dutyParam.visible({ wave: 10 }), false);
 assert.equal(dutyParam.visible({ wave: WAVES.SPLIT_SINE }), true);
 assert.equal(isNoise(WAVES.SPLIT_SINE), false);
 assert.equal(nudge(waveParam, WAVES.SAMPLER_NOISE, 1), WAVES.SPLIT_SINE);
+
+// Audio modulation changes every pitched voice; a static input has a predictable PM/FM result.
+{
+    const render = ({ left = 0, right = left, pm = 0, fm = 0, pitch = 69, phase = 0, wave = SINE } = {}) => {
+        const k = new Proc({ seed: 1234 });
+        for (const [id, value] of Object.entries({ wave, duty: 50, gain: 1, attack: 0.001, atkCurve: 0, modulation: pm, frequencyModulation: fm })) k.param(id, value);
+        const input = [[new Float32Array(128).fill(left), new Float32Array(128).fill(right)]];
+        const out = [[new Float32Array(128), new Float32Array(128)]];
+        k.process(input, out);
+        k.noteOn(1, pitch, 1, phase);
+        const samples = [];
+        for (let b = 0; b < 16; b++) { k.process(input, out); samples.push(...out[0][0]); }
+        return samples;
+    };
+    const pitchOf = (hz) => 69 + 12 * Math.log2(hz / 440);
+    for (const [left, right, pm, fm] of [[1, 1, 25, 100], [-1, -1, 0, 1000], [1, -1, 80, 1000], [0, 1, 50, 200]]) {
+        const input = (left + right) * 0.5;
+        const freq = 440 + input * fm;
+        const actual = render({ left, right, pm, fm });
+        const phase = input * pm / 100;
+        const reference = render({ pitch: pitchOf(Math.abs(freq)), phase: freq < 0 ? -phase : phase });
+        for (let i = 0; i < actual.length; i++) close(actual[i], Math.sign(freq) * reference[i], 1e-5, 'OSC PM/FM');
+    }
+    const dryNoise = render({ wave: WAVES.SAMPLER_NOISE });
+    assert.deepEqual(render({ wave: WAVES.SAMPLER_NOISE, left: 1, pm: 100, fm: 5000 }), dryNoise, 'non-periodic noise ignores PM/FM');
+    for (const id of ['modulation', 'frequencyModulation']) {
+        const p = osc.params.find((param) => param.id === id);
+        assert.ok(p.visible({ wave: SINE }) && !p.visible({ wave: WAVES.SAMPLER_NOISE }));
+    }
+    const k = new Proc();
+    k.param('frequencyModulation', 100);
+    k.noteOn(1, 69, 1, 0);
+    k.noteOn(2, 81, 1, 0);
+    k.process([[new Float32Array(128).fill(1)]], [[new Float32Array(128)]]);
+    close(k.voices[0].phase, (128 * 540 / SR) % 1, 1e-12, 'first voice receives FM immediately');
+    close(k.voices[1].phase, (128 * 980 / SR) % 1, 1e-12, 'second voice receives the same FM');
+}
+
+// A ramp that snaps to zero still applies its previous depth until the end of the block.
+{
+    const k = new Proc();
+    k.param('wave', SINE);
+    k.param('gain', 1);
+    k.param('atkCurve', 0);
+    k.noteOn(1, 69, 1, 0);
+    k.pm = 1e-7;
+    const out = [[new Float32Array(128)]];
+    k.process([[new Float32Array(128).fill(100000)]], out);
+    const expected = Math.sin(2 * Math.PI * 0.01 * (127 / 128)) * (1 / (0.01 * SR)) * 0.5;
+    close(out[0][0][0], expected, 1e-9, 'last smoothing block is not skipped');
+}
 
 // Tilt deformation matches the normalized skewed sine at low pitches, without DC or sharp joins.
 for (const d of [0, 0.25, 0.5, 0.75, 1]) {

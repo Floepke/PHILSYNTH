@@ -6,10 +6,10 @@ namespace ms {
 
 struct Operator : Osc {
     enum { MODULATION, FEEDBACK, OP_ATTACK, OP_DECAY, OP_SUSTAIN, OP_RELEASE,
-                  OP_ATK_CURVE, OP_DEC_CURVE, OP_REL_CURVE, VELOCITY, LEVEL, PARAMS };
+                  OP_ATK_CURVE, OP_DEC_CURVE, OP_REL_CURVE, VELOCITY, LEVEL, FREQUENCY_MODULATION, PARAMS };
     static constexpr int OS = 4, TAPS = 65;
-    double amount = 100, feedback = 0, velocity = 100;
-    double smooth[4] = {1, 0, 1, 0.5};
+    double amount = 100, feedback = 0, velocity = 100, frequencyModulation = 0;
+    double smooth[5] = {1, 0, 1, 0.5, 0};
     double filter[TAPS], history[TAPS] = {};
     int pos = 0, tail = 0;
     double prevInput = 0, feedbackSample = 0;
@@ -43,6 +43,7 @@ struct Operator : Osc {
             case OP_REL_CURVE: p[REL_CURVE] = value; break;
             case VELOCITY: velocity = value; break;
             case LEVEL: p[GAIN] = value; break;
+            case FREQUENCY_MODULATION: frequencyModulation = value; break;
         }
     }
 
@@ -71,16 +72,17 @@ struct Operator : Osc {
     bool dormant() const override {
         return !voices[0].stage && !tail && prevInput == 0
             && smooth[0] == amount / 100 && smooth[1] == feedback / 100
-            && smooth[2] == velocity / 100 && smooth[3] == p[GAIN];
+            && smooth[2] == velocity / 100 && smooth[3] == p[GAIN]
+            && smooth[4] == frequencyModulation;
     }
 
     int process(const float* inL, const float* inR, float* outL, float* outR, int n) override {
         Voice& v = voices[0];
         if (!inR) inR = inL;
         const double k = 1 - exp(-n / (SMOOTH_S * sr));
-        double s0[4], targets[4] = {amount / 100, feedback / 100, velocity / 100, p[GAIN]};
+        double s0[5], targets[5] = {amount / 100, feedback / 100, velocity / 100, p[GAIN], frequencyModulation};
         const bool idle = !v.stage && !tail;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             s0[i] = smooth[i];
             smooth[i] = idle || fabs(targets[i] - s0[i]) < 1e-6 ? targets[i] : s0[i] + (targets[i] - s0[i]) * k;
             if (idle) s0[i] = smooth[i];
@@ -109,6 +111,7 @@ struct Operator : Osc {
                 const double fb = s0[1] + (smooth[1] - s0[1]) * u;
                 const double sensitivity = s0[2] + (smooth[2] - s0[2]) * u;
                 const double gain = s0[3] + (smooth[3] - s0[3]) * u;
+                const double fm = s0[4] + (smooth[4] - s0[4]) * u;
                 const double mod = prevInput + (input - prevInput) * ((j + 1.0) / OS);
                 double y = 0;
                 if (v.stage) {
@@ -135,8 +138,8 @@ struct Operator : Osc {
                     const double wave = sin(2 * PI * (v.phase + mod * depth + feedbackSample * fb));
                     feedbackSample = wave;
                     y = wave * v.level * (1 - sensitivity * (1 - vel)) * gain;
-                    v.phase += inc / OS;
-                    if (v.phase >= 1) v.phase -= 1;
+                    v.phase += inc / OS + mod * fm / (sr * OS);
+                    if (v.phase >= 1 || v.phase < 0) v.phase -= floor(v.phase);
                     tail = TAPS;
                 } else if (tail) tail--;
                 history[pos] = y;

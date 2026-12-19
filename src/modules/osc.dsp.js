@@ -29,8 +29,10 @@ export default class OscKernel extends Kernel {
         this.rng = (seed ?? Math.random() * 2 ** 32) >>> 0 || 0x9e3779b9; // xorshift32, shared by the voices
         this.poly = 8;
         this.p = { wave: WAVES.SAW, attack: 0.01, decay: 0.2, sustain: 0.7, release: 0.4, gain: 0.5, duty: 50,
-            atkCurve: 0, decCurve: 0, relCurve: 0 };
+            atkCurve: 0, decCurve: 0, relCurve: 0, modulation: 0, frequencyModulation: 0 };
         this.duty = 0.5; // smoothed duty (0..1), ramps per block so LFO modulation doesn't zipper
+        this.pm = 0;
+        this.fm = 0;
         this.clock = 0;
         this.voices = Array.from({ length: MAX_VOICES }, () => ({
             stage: 0, // 0 idle, 1 attack, 2 decay, 3 sustain, 4 release
@@ -68,6 +70,9 @@ export default class OscKernel extends Kernel {
     hasNote(id) { return this.voiceOf(id) !== null; }
 
     noteOn(id, pitch, velocity, phase) {
+        let idle = true;
+        for (let i = 0; i < this.poly; i++) if (this.voices[i].stage) { idle = false; break; }
+        if (idle) { this.pm = this.p.modulation / 100; this.fm = this.p.frequencyModulation; }
         // retrigger the same note, else a free voice, else steal the oldest
         let v = this.voiceOf(id);
         if (!v) for (let i = 0; i < this.poly; i++) if (!this.voices[i].stage) { v = this.voices[i]; break; }
@@ -108,7 +113,7 @@ export default class OscKernel extends Kernel {
         }
     }
 
-    process(_inputs, outputs) {
+    process(inputs, outputs) {
         const out = outputs[0];
         const n = out[0].length;
         const buf = out[0];
@@ -122,6 +127,15 @@ export default class OscKernel extends Kernel {
         const noise = isNoise(wave);
         const sampler = wave === WAVES.SAMPLER_NOISE;
         const k = 1 - Math.exp(-n / (SMOOTH_S * sampleRate)); // per-block smoothing coefficient
+        const left = inputs[0]?.[0], right = inputs[0]?.[1] ?? left;
+        let idle = true;
+        for (let vi = 0; vi < this.poly; vi++) if (this.voices[vi].stage) { idle = false; break; }
+        let pm0 = this.pm, fm0 = this.fm;
+        const pmTarget = p.modulation / 100, fmTarget = p.frequencyModulation;
+        this.pm = idle || Math.abs(pmTarget - pm0) < 1e-6 ? pmTarget : pm0 + (pmTarget - pm0) * k;
+        this.fm = idle || Math.abs(fmTarget - fm0) < 1e-6 ? fmTarget : fm0 + (fmTarget - fm0) * k;
+        if (idle) { pm0 = this.pm; fm0 = this.fm; }
+        const unmodulated = !left || (pm0 === 0 && fm0 === 0 && this.pm === 0 && this.fm === 0);
         const dutyT = Math.min(1, Math.max(0, (p.duty ?? 50) / 100));
         const duty0 = this.duty;
         this.duty = Math.abs(dutyT - duty0) < 1e-5 ? dutyT : duty0 + (dutyT - duty0) * k;
@@ -180,10 +194,27 @@ export default class OscKernel extends Kernel {
                 } else if (noise) {
                     this.rng = xorshift(this.rng);
                     y = noiseSample(wave, (this.rng / 4294967296) * 2 - 1, v.noise);
-                } else y = shape(wave, v.phase, duty0 + dutyStep * i, v.inc);
+                } else if (unmodulated) {
+                    y = shape(wave, v.phase, duty0 + dutyStep * i, Math.min(0.45, Math.abs(v.inc)));
+                    v.phase += v.inc;
+                    if (v.phase >= 1) v.phase -= 1;
+                } else {
+                    const mod = left ? (left[i] + right[i]) * 0.5 : 0;
+                    const u = (i + 1) / n;
+                    const pm = pm0 + (this.pm - pm0) * u;
+                    const fm = fm0 + (this.fm - fm0) * u;
+                    let phase = v.phase + mod * pm;
+                    if (phase >= 1 || phase < 0) phase -= Math.floor(phase);
+                    const step = v.inc + mod * fm / sampleRate;
+                    y = shape(wave, phase, duty0 + dutyStep * i, Math.min(0.45, Math.abs(step)));
+                    v.phase += step;
+                    if (v.phase >= 1 || v.phase < 0) v.phase -= Math.floor(v.phase);
+                }
                 buf[i] += y * v.level * vel;
-                v.phase += v.inc;
-                if (v.phase >= 1) v.phase -= 1;
+                if (noise) {
+                    v.phase += v.inc;
+                    if (v.phase >= 1) v.phase -= 1;
+                }
             }
         }
 

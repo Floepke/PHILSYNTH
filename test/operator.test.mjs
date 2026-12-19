@@ -58,7 +58,7 @@ for (const backend of ['js', 'mixed', 'native']) {
         for (const op of nodes) {
             if (block === 40 || block === 200) op.send({ type: 'noteOn', id: block, pitch: 60.3, velocity: 0.7, phase: 0.2 });
             if (block === 60) op.send({ type: 'noteOff', id: 40 });
-            if (block === 150) { op.param('feedback', 35); op.param('modulation', 168); op.param('gain', 0.3); }
+            if (block === 150) { op.param('feedback', 35); op.param('modulation', 168); op.param('gain', 0.3); op.param('frequencyModulation', 900); }
             if (block === 220) op.send({ type: 'noteMod', notes: [[200, 80.1, 0.3]] });
             if (block === 250) op.send({ type: 'allOff' });
             if (block === 330) op.send({ type: 'noteOn', id: 330, pitch: 72, velocity: 0.8, phase: 0 });
@@ -79,7 +79,7 @@ assert.equal(getModule('OPERATOR'), def);
 assert.ok(def.hasInput && def.hasOutput && def.acceptsMidi && !def.midiOut);
 assert.deepEqual(def.params.map((p) => p.id), [
     'modulation', 'feedback', 'attack', 'decay', 'sustain', 'release',
-    'atkCurve', 'decCurve', 'relCurve', 'velocity', 'gain',
+    'atkCurve', 'decCurve', 'relCurve', 'velocity', 'gain', 'frequencyModulation',
 ]);
 assert.deepEqual(def.linked({ sustain: 0 }, 'decay', 0.2, def.params), { release: 0.2 });
 const one = [new Float32Array(N).fill(1)];
@@ -139,6 +139,25 @@ for (const [left, right, amount, phase] of [
     const samples = render(k, 16, () => input);
     for (let i = 256; i < samples.length; i++) near(samples[i],
         Math.sin(2 * Math.PI * ((i - 7.25) * 440 / SR + phase)), 0.003, 'input phase depth / stereo average');
+}
+
+// DC input shifts frequency in Hz, including through zero; stereo input is averaged.
+for (const [left, right, depth] of [[1, 1, 100], [-1, -1, 1000], [1, -1, 1000], [0, 1, 200], [-10, -10, 20000]]) {
+    const k = make({ modulation: 0, frequencyModulation: depth });
+    const input = [[new Float32Array(N).fill(left), new Float32Array(N).fill(right)]];
+    k.process(input, stereo()); // prime input interpolation before the note
+    k.noteOn(1, 69, 1, 0);
+    const freq = 440 + (left + right) * 0.5 * depth;
+    if (Math.abs(freq) < SR * 0.45) {
+        const reference = make({ modulation: 0 });
+        reference.noteOn(1, pitchOf(Math.abs(freq)), 1, 0);
+        const actual = render(k, 16, () => input);
+        const expected = render(reference, 16);
+        for (let i = 0; i < actual.length; i++) near(actual[i], Math.sign(freq) * expected[i], 1e-5, 'linear FM frequency');
+    } else {
+        render(k, 16, () => input);
+        assert.ok(k.voices[0].phase >= 0 && k.voices[0].phase < 1, 'large negative phase increments wrap');
+    }
 }
 
 for (const sensitivity of [0, 50, 100]) {

@@ -47,6 +47,26 @@ const engine = {
     createPatch(sink) { return PatchRuntime.create(this, sink); },
 };
 
+// Audio cables into OSC supply modulation, without requiring the oscillator to be monophonic.
+{
+    const { dsp: audio, render: tick, kernel: getKernel } = dspTestHost();
+    const r = await PatchRuntime.create({ ctx, dsp: audio }, audio.destination);
+    const modulator = await r.addModule('OSC');
+    const carrier = await r.addModule('OSC', { values: { wave: 0, frequencyModulation: 100 } });
+    getKernel(modulator.inst.node).process = (_input, out) => {
+        out[0][0].fill(1); out[0][1].fill(1); return true;
+    };
+    assert.ok(r.connect(modulator.id, carrier.id));
+    assert.ok(r.connect(carrier.id, 0));
+    carrier.inst.noteOn(1, 69, 1);
+    carrier.inst.noteOn(2, 81, 1);
+    tick();
+    const voices = getKernel(carrier.inst.node).voices;
+    assert.ok(Math.abs(voices[0].phase - (128 * 540 / sampleRate) % 1) < 1e-12);
+    assert.ok(Math.abs(voices[1].phase - (128 * 980 / sampleRate) % 1) < 1e-12);
+    r.destroy();
+}
+
 // Controller descriptions must not recursively follow control cables around a cycle.
 {
     const { dsp: audio, graph: g, render: tick } = dspTestHost();
@@ -351,7 +371,7 @@ assert.equal(osc.id, 1); assert.equal(sub.id, 2);
 assert.ok(root.connect(1, 2)); assert.ok(root.connect(2, 0));
 assert.equal(root.connect(1, 2), false, 'no duplicate cable');
 assert.equal(root.connect(0, 1), false, 'Output has no output port');
-assert.equal(root.connect(2, 1), false, 'OSC has no input port');
+assert.equal(root.connect(2, 1), false, 'audio cycle into OSC is rejected');
 
 // inside the patch: route input to an inner module
 const inner = sub.inst.patch;
@@ -674,7 +694,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(r.connect(osc.id, lfo.id), 'sound may go into an LFO (tremolo)');
     assert.deepEqual(r.signals(lfo, osc), { audio: false, midi: false, mod: true }, 'its cable back stays control: audio would loop');
     r.disconnect(r.cables.find((c) => c.from === osc.id && c.to === lfo.id));
-    assert.equal(lfo.inst.params().find((p) => p.id === 'outController').max, 10, 'Out Controller range follows the target (11 OSC controllers)');
+    assert.equal(lfo.inst.params().find((p) => p.id === 'outController').max, 12, 'Out Controller range follows the target (13 OSC controllers)');
     assert.equal(getModule('LFO').params.find((p) => p.id === 'outController').max, 127, 'unconnected Out Controller spans 0..127');
     assert.match(lfo.inst.params().find((p) => p.id === 'outController').format(10), /Gain/);
 
@@ -1079,7 +1099,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.equal(pm.inst.clones.length, 0, 'no copies while Input Module takes audio');
     assert.match(fmt(4), /off/);
 
-    // Input Module = the OSC (no audio input): 4 instances, round robin
+    // Input Module = the OSC (audio modulation input): 4 instances, round robin
     r.setParam(pm.id, 'inputModule', osc.id);
     await pm.inst.sync();
     assert.equal(pm.inst.clones.length, 3);
@@ -2241,14 +2261,14 @@ const set = (e, x) => { hold(e, x); render(1); };
     // feed a MIDI-only module
     const topMM = await r.addModule('MULTIMIDI');
     assert.equal(r.connect(topMM.id, 0), false, 'top-level Output takes no MIDI');
-    assert.equal(r.connect(pm.id, osc.id), false, 'Patch without notes / modulation inside: no cable to an OSC');
+    assert.equal(r.connect(pm.id, topMM.id), false, 'Patch without notes / modulation inside: no cable to a MIDI-only module');
 
     // MIDI: MULTIMIDI -> Output inside; the Patch module plays the OSC outside
     const imm = await ip.addModule('MULTIMIDI', { values: { transpose: 12 } });
     assert.ok(ip.connect(imm.id, 0), 'MULTIMIDI -> Output inside a Patch');
     assert.ok(pm.inst.outSignals().midi && !pm.inst.outSignals().mod);
     assert.ok(r.connect(pm.id, osc.id), 'Patch -> OSC carries the notes');
-    assert.ok(r.signals(pm, osc).midi && !r.signals(pm, osc).audio);
+    assert.ok(r.signals(pm, osc).midi && r.signals(pm, osc).audio);
     assert.ok(r.hasMidiInput(osc.id), 'the OSC is now fed by a MIDI cable');
     pm.inst.noteOn(900, 60, 0.8);
     await flush();
@@ -2280,7 +2300,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.ok(r.connect(pm.id, osc.id), 'Patch -> OSC is now a control cable');
     assert.ok(r.signals(pm, osc).mod);
     const oc = () => ilfo.inst.params().find((p) => p.id === 'outController');
-    assert.equal(oc().max, 10, 'inner Out Controller lists the outer OSC controllers');
+    assert.equal(oc().max, 12, 'inner Out Controller lists the outer OSC controllers');
     assert.match(oc().format(10), /Gain/);
     ip.setParam(ilfo.id, 'outController', 10); // OSC gain
     ip.setParam(ilfo.id, 'outMin', 20);
@@ -2343,7 +2363,7 @@ const set = (e, x) => { hold(e, x); render(1); };
     assert.equal(lfo.modTargets.size, 0, 'audio mode does not modulate any controller');
     const velocity = await r.addModule('VELOCITY2CTL');
     assert.equal(r.connect(lfo.id, velocity.id), false, 'audio mode rejects targets without audio inputs');
-    assert.equal(r.connect(amp.id, src.id), false, 'OSC has no input anyway');
+    assert.equal(r.connect(amp.id, src.id), false, 'audio cycle into OSC is rejected');
     const fx = await r.addModule('DELAY');
     assert.ok(r.connect(amp.id, fx.id));
     assert.equal(r.connect(fx.id, lfo.id), false, 'sound back into the tremolo would loop');

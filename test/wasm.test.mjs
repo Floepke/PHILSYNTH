@@ -864,7 +864,7 @@ for (const native of [true, false]) {
     h.dsp.destination.destroy();
 }
 
-// OPERATOR: stereo PM, monophonic note ownership, fractional tuning, curves, smoothing and panic.
+// OPERATOR: stereo PM and through-zero FM, monophonic ownership, curves, smoothing and panic.
 for (const feedback of [0, 2]) {
     compare('operator', {
         blocks: 160, tol: 1e-5, inHeap: true,
@@ -872,11 +872,11 @@ for (const feedback of [0, 2]) {
         gaps: (b) => b >= 50 && b < 60,
         script: [
             [0, param('feedback', feedback)], [0, param('modulation', 25)], [0, param('attack', 0.01)],
-            [0, noteOn(1, 60.37, 0.7, 0.2)], [5, param('modulation', 200)],
+            [0, noteOn(1, 60.37, 0.7, 0.2)], [5, param('modulation', 200)], [5, param('frequencyModulation', 8000)],
             [10, { type: 'noteMod', notes: [[1, 72.15, 0.3]] }], [15, param('velocity', 0)],
             [20, param('atkCurve', -100)], [25, param('gain', 0.2)],
             [30, noteOn(2, 65.5)], [35, { type: 'noteOff', id: 1 }],
-            [40, param('sustain', 0.3)], [45, param('relCurve', -50)], [65, param('release', 0.03)],
+            [40, param('sustain', 0.3)], [45, param('relCurve', -50)], [60, param('frequencyModulation', 0)], [65, param('release', 0.03)],
             [70, { type: 'noteOff', id: 2 }], [100, 'panic'], [110, noteOn(3, 69, 1, -0.3)],
             [120, { type: 'allOff' }], [130, noteOn(4, 48, 0.5, 1.25)],
         ],
@@ -1102,6 +1102,45 @@ for (const wave of [0, 1, 2, 3, 4, 11, 12]) {
             [60, param('polyphony', 1)], [70, { type: 'allOff' }], [80, noteOn(5, 100, 1)], [100, { type: 'noteOff', id: 5 }],
         ],
     });
+}
+
+// Shared stereo modulation, multiple voices, live changes and through-zero FM.
+for (const wave of [0, 2, 3, 11, 12]) {
+    compare('osc', {
+        blocks: 100, tol: 1e-5, inHeap: true,
+        input: (b, i, ch) => 0.5 * Math.sin((b * N + i) * (ch ? 0.07 : 0.11)),
+        script: [
+            [0, param('wave', wave)], [0, param('polyphony', 3)],
+            [0, noteOn(1, 60)], [3, noteOn(2, 72)],
+            [5, param('modulation', 50)], [5, param('frequencyModulation', 5000)],
+            [30, param('frequencyModulation', 0)], [40, param('modulation', 0)],
+            [60, { type: 'noteOff', id: 1 }], [70, 'panic'],
+        ],
+    });
+}
+
+function oscModulationGraph(opts, depth) {
+    const { dsp, graph, render } = dspTestHost(opts);
+    const mod = dsp.create('osc'), carrier = dsp.create('osc');
+    mod.connect(carrier); carrier.connect(dsp.destination);
+    for (const node of [mod, carrier]) node.param('wave', 0);
+    carrier.param('modulation', depth);
+    carrier.param('frequencyModulation', depth * 10);
+    mod.send(noteOn(1, 60));
+    carrier.send(noteOn(2, 69));
+    carrier.send(noteOn(3, 72));
+    const samples = [];
+    for (let b = 0; b < 30; b++) samples.push(...render().L);
+    if (opts.heap) assert.ok(graph.prog, 'OSC modulation graph uses native rendering');
+    mod.destroy(); carrier.destroy();
+    return samples;
+}
+{
+    const js = oscModulationGraph({}, 100);
+    const native = oscModulationGraph({ kernels: WASM, heap }, 100);
+    const dry = oscModulationGraph({}, 0);
+    assert.ok(native.every((v, i) => Math.abs(v - js[i]) < 1e-5), 'native OSC modulation graph matches JS');
+    assert.ok(js.some((v, i) => Math.abs(v - dry[i]) > 0.01), 'OSC audio cable changes the carrier');
 }
 
 // Split sine duty endpoints, narrow lobes and switching between pitched and noise rendering.

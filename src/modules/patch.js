@@ -172,10 +172,10 @@ export default {
         };
         patch.listeners.add(route);
 
-        // OPERATOR's input is modulation, not a replacement for its MIDI-triggered voice.
+        // OSC and OPERATOR inputs modulate their MIDI-triggered voices.
         const midiTarget = () => {
             const t = patch.modules.get(target);
-            return !!t && t.def.acceptsMidi && (!t.def.hasInput || t.def.audioThrough || t.def.type === 'OPERATOR');
+            return !!t && t.def.acceptsMidi && (!t.def.hasInput || t.def.audioThrough || t.def.type === 'OPERATOR' || t.def.type === 'OSC');
         };
         const wanted = () => (midiTarget()
             ? Math.min(instances, host.dsp.maxInstances?.(outGain.h, host.salt) ?? MAX_INSTANCES)
