@@ -60,11 +60,12 @@ export function createPreferencesManager({ storage = preferencesStorage() } = {}
                     options.some((o) => typeof o.value !== 'string' || typeof o.label !== 'string'))) {
                 throw new Error('Select preferences need labeled string options');
             }
-            const registered = structuredClone({ ...item, apply: undefined, validate: undefined, refresh: undefined,
+            const registered = structuredClone({ ...item, apply: undefined, validate: undefined, refresh: undefined, migrate: undefined,
                 options: typeof item.options === 'function' ? undefined : item.options });
             registered.apply = item.apply;
             registered.validate = item.validate;
             registered.refresh = item.refresh;
+            registered.migrate = item.migrate;
             if (typeof item.options === 'function') registered.options = item.options;
             validate(registered, registered.defaultValue);
             if (Object.hasOwn(values, item.id)) validate(registered, values[item.id]);
@@ -78,7 +79,11 @@ export function createPreferencesManager({ storage = preferencesStorage() } = {}
             if (loaded) throw new Error('Preferences have already been loaded');
             const text = await storage.load();
             const next = text === null ? {} : parsePreferences(text);
-            for (const item of definitions.values()) if (Object.hasOwn(next, item.id)) validate(item, next[item.id]);
+            for (const item of definitions.values()) {
+                if (!Object.hasOwn(next, item.id)) continue;
+                if (item.migrate) next[item.id] = item.migrate(next[item.id]);
+                validate(item, next[item.id]);
+            }
             values = next;
             loaded = true;
             applyAll();

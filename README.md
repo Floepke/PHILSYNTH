@@ -8,11 +8,13 @@ For the saved project model, compatibility rules, and field-change checklist,
 see [Project data format](PROJECT_FORMAT.md).
 
 The frame, dividers, toolbar controls, menus, and dialogs default to dark
-wood. Main menu > Preferences > Interface > Wood Tint opens live RGB controls for any tint, preserving
-grain and bevel shading while keeping signal and module colors unchanged.
-OK saves the tint locally for this browser or app (not in the project); Cancel
-or Escape restores the previous tint, and Reset to default previews the default.
-Extreme black/white channel values are softened to preserve visible grain.
+wood. Main menu > Preferences > Interface > App Texture selects Wood or Flat.
+UI Tint provides live RGB controls for both looks;
+extreme values are softened to preserve visible detail. Signal and module
+colors are unchanged. OK saves these preferences locally for this browser or
+app (not in the project); Cancel or Escape restores the saved settings, and
+Reset to default previews the default.
+Previously saved Metal or Stone selections use Flat instead.
 
 ## FORMANT prototype
 

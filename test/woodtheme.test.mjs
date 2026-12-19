@@ -275,8 +275,89 @@ app.whenReady().then(async () => {
       border: getComputedStyle(group).borderTopWidth,
       padding: getComputedStyle(group).paddingTop
     }))`);
-        assert.deepEqual(groups.map(g => g.label), ['Wood Tint', 'Launch in full screen', 'Global Font Scaling']);
+        assert.deepEqual(groups.map(g => g.label), ['App Texture', 'UI Tint', 'Launch in full screen', 'Global Font Scaling']);
         assert.ok(groups.every(g => g.border === '2px' && g.padding === '16px'), 'each setting has a raised padded groupbox');
+        const texture = () => run("document.documentElement.dataset.appTexture");
+        const changeTexture = value => run(`(() => {
+      const input = document.getElementById('pref-interface-appTexture');
+      input.value = '${value}'; input.dispatchEvent(new Event('change'));
+    })()`);
+        const surfaceImages = () => run(`['body', '#panel-split', '#seq-split', '#preferences-dialog', '.ctx-menu']
+      .map(selector => { const el = document.querySelector(selector); return el ? getComputedStyle(el).backgroundImage : null; })`);
+        assert.equal(await texture(), 'wood', 'wood is the default material');
+        assert.deepEqual(await run("Array.from(document.getElementById('pref-interface-appTexture').options, o => o.value)"),
+            ['wood', 'flat']);
+        const woodImages = await surfaceImages();
+        await changeTexture('flat');
+        assert.equal(await texture(), 'flat', 'flat previews immediately');
+        const images = await surfaceImages();
+        for (const index of [0, 1, 2, 3]) {
+            assert.notEqual(images[index], woodImages[index], `flat changes surface ${index}`);
+        }
+        assert.ok(images[0].includes('linear-gradient'), 'flat frame has a shaded edge');
+        for (const index of [1, 2]) {
+            assert.ok(images[index].includes('12%') && images[index].includes('88%'), 'flat dividers have narrow shaded edges');
+            assert.ok(!images[index].includes('url('), 'flat dividers have no grain');
+        }
+        assert.equal(images[3], 'none', 'flat dialog is solid');
+        const rulerImage = await run(`(() => {
+      const ruler = document.createElement('div');
+      ruler.className = 'splitter roll-wood';
+      document.getElementById('roll').append(ruler);
+      const image = getComputedStyle(ruler).backgroundImage;
+      ruler.remove();
+      return image;
+    })()`);
+        assert.equal(rulerImage, images[1], 'velocity ruler uses the vertical flat bevel');
+        for (const material of ['wood', 'flat']) {
+            await changeTexture(material);
+            await change([192, 64, 32]);
+            const red = await run(`(() => {
+          const root = getComputedStyle(document.documentElement);
+          return [root.getPropertyValue('--material-h'), getComputedStyle(document.querySelector('#preferences-dialog')).backgroundColor];
+        })()`);
+            await change([32, 64, 192]);
+            const blue = await run(`(() => {
+          const root = getComputedStyle(document.documentElement);
+          return [root.getPropertyValue('--material-h'), getComputedStyle(document.querySelector('#preferences-dialog')).backgroundColor];
+        })()`);
+            assert.notEqual(red[0], blue[0], `${material} texture follows UI Tint`);
+            assert.notEqual(red[1], blue[1], `${material} dialog color follows UI Tint`);
+        }
+        await submit('cancel'); await flushClose();
+        assert.equal(await texture(), 'wood', 'Cancel restores the saved material');
+        await open(); await changeTexture('flat'); await submit('ok'); await flushClose();
+        await win.loadURL(url);
+        assert.equal(await texture(), 'flat', 'saved material survives reload');
+        await open();
+        await run("document.querySelector('[aria-label=\"Reset App Texture to default\"]').click()");
+        assert.equal(await texture(), 'wood', 'Reset previews the default material');
+        await submit('cancel'); await flushClose();
+        assert.equal(await texture(), 'flat', 'Cancel discards material reset');
+        await open(); await changeTexture('wood'); await submit('ok'); await flushClose();
+        for (const removed of ['metal', 'stone']) {
+            await run(`localStorage.setItem('philsynth:preferences', JSON.stringify({
+        format: 'philsynth-preferences', version: 1,
+        values: { 'interface.appTexture': '${removed}', 'interface.woodTint': '#804020', 'audio.latency': '5' }
+      }))`);
+            await win.loadURL(url);
+            assert.equal(await texture(), 'flat', `${removed} migrates to flat`);
+            assert.equal(await tint(), '#804020', 'migration preserves the saved tint');
+            assert.equal(await run("window.preferencesManager.get('audio.latency')"), '5', 'migration preserves other preferences');
+            await run("window.preferencesManager.save({ 'audio.latency': '10' })");
+            assert.equal(await run("JSON.parse(localStorage.getItem('philsynth:preferences')).values['interface.appTexture']"), 'flat',
+                'the migrated texture is saved with the next preference change');
+        }
+        assert.match(await run(`(async () => {
+      const { createPreferencesManager } = await import('/src/preferences.js');
+      const manager = createPreferencesManager({ storage: { load: async () => JSON.stringify({
+        format: 'philsynth-preferences', version: 1, values: { 'interface.appTexture': 'invalid' }
+      }) } });
+      manager.register(window.preferencesManager.entries().find(item => item.id === 'interface.appTexture'));
+      try { await manager.load(); return 'accepted'; } catch (error) { return error.message; }
+    })()`), /Invalid value for App Texture/, 'unrecognized textures remain invalid');
+        await run("localStorage.removeItem('philsynth:preferences')");
+        await win.loadURL(url); await open();
         const borderBeforeTint = await run("getComputedStyle(document.querySelector('.preference')).borderTopColor");
         await change([64, 128, 192]);
         assert.notEqual(await run("getComputedStyle(document.querySelector('.preference')).borderTopColor"), borderBeforeTint,
@@ -341,7 +422,7 @@ app.whenReady().then(async () => {
         await win.loadURL(url);
         assert.equal(await tint(), '#4080c0', 'saved tint survives reload');
         await open();
-        await run("document.querySelector('.preference-reset').click()");
+        await run("document.querySelector('[aria-label=\"Reset UI Tint to default\"]').click()");
         assert.equal(await tint(), defaultTint, 'Reset previews the existing default');
         win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
         win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });

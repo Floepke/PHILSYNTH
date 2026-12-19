@@ -43,12 +43,15 @@
     --panel-divider-width: calc(var(--seq-divider) / 2);
     --window-frame: 6px;
     --wood-tint: #3e1d40;
-    --wood-base: color-mix(in srgb, var(--wood-tint) 84%, #000);
-    --wood-raised: color-mix(in srgb, var(--wood-tint) 58%, #000);
-    --wood-inset: color-mix(in srgb, var(--wood-tint) 35%, #000);
+    --material-tint: var(--wood-tint);
+    --material-h: var(--wood-h);
+    --material-v: var(--wood-v);
+    --wood-base: color-mix(in srgb, var(--material-tint) 84%, #000);
+    --wood-raised: color-mix(in srgb, var(--material-tint) 58%, #000);
+    --wood-inset: color-mix(in srgb, var(--material-tint) 35%, #000);
     --wood-ink: #e5e5e5;
     --wood-border: #262626;
-    --wood-panel: linear-gradient(to bottom, rgba(224, 224, 224, 0.1), rgba(7, 7, 7, 0.45)), var(--wood-h);
+    --wood-panel: linear-gradient(to bottom, rgba(224, 224, 224, 0.1), rgba(7, 7, 7, 0.45)), var(--material-h);
     --wood-shadow: inset 1px 1px 0 rgba(224, 224, 224, 0.3), inset -1px -1px 0 rgba(7, 7, 7, 0.8), 0 24px 64px rgba(0, 0, 0, 0.7);
     --shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
     --font-weight: 900; /* one weight for all text, canvas included (WEIGHT in src/font.js) */
@@ -56,6 +59,12 @@
     --font: 'Fira Code', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     --mono: var(--font);
     color-scheme: dark;
+}
+
+:root[data-app-texture='flat'] {
+    --material-h: linear-gradient(var(--wood-base), var(--wood-base));
+    --material-v: var(--material-h);
+    --wood-panel: none;
 }
 
 * { box-sizing: border-box; }
@@ -66,7 +75,7 @@ body {
     grid-template-rows: minmax(0, 1fr) 28px;
     padding: var(--window-frame);
     background-color: var(--bg);
-    background-image: var(--wood-h), var(--wood-h), var(--wood-v), var(--wood-v);
+    background-image: var(--material-h), var(--material-h), var(--material-v), var(--material-v);
     background-size: 100% var(--window-frame), 100% var(--window-frame), var(--window-frame) 100%, var(--window-frame) 100%;
     background-position: top, bottom, left, right;
     background-repeat: no-repeat;
@@ -76,6 +85,13 @@ body {
     -webkit-font-smoothing: antialiased;
     -webkit-user-select: none;
     user-select: none;
+}
+:root[data-app-texture='flat'] body {
+    --frame-light: color-mix(in srgb, var(--wood-base) 85%, #fff);
+    --frame-dark: color-mix(in srgb, var(--wood-base) 75%, #000);
+    --frame-h: linear-gradient(to bottom, var(--frame-light), var(--wood-base) 20%, var(--wood-base) 80%, var(--frame-dark));
+    --frame-v: linear-gradient(to right, var(--frame-light), var(--wood-base) 20%, var(--wood-base) 80%, var(--frame-dark));
+    background-image: var(--frame-h), var(--frame-h), var(--frame-v), var(--frame-v);
 }
 
 input, textarea, [contenteditable]:not([contenteditable="false"]), .guide {
@@ -994,7 +1010,7 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
     background-image:
         linear-gradient(to bottom, rgba(224, 224, 224, 0.16) 0%, rgba(220, 220, 220, 0.04) 35%, rgba(0, 0, 0, 0) 55%, rgba(7, 7, 7, 0.35) 100%),
         linear-gradient(rgba(7, 7, 7, 0.38), rgba(7, 7, 7, 0.38)),
-        var(--wood-h);
+        var(--material-h);
     color: var(--wood-ink);
     box-shadow: inset 0 1px 0 rgba(224, 224, 224, 0.22), inset 0 -1px 0 rgba(7, 7, 7, 0.7), 0 1px 2px rgba(0, 0, 0, 0.45);
     text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
@@ -1003,7 +1019,7 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 #sig-dialog .sig-fields input {
     border-color: var(--wood-border);
     background-color: var(--wood-inset);
-    background-image: linear-gradient(rgba(7, 7, 7, 0.6), rgba(7, 7, 7, 0.6)), var(--wood-h);
+    background-image: linear-gradient(rgba(7, 7, 7, 0.6), rgba(7, 7, 7, 0.6)), var(--material-h);
     color: var(--wood-ink);
     box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(224, 224, 224, 0.14);
 }
@@ -1036,7 +1052,7 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 .splitter {
     --bevel-dir: to right;
     --bevel-lo: inset -1px 0 0 rgba(7, 7, 7, 0.9);
-    --wood: var(--wood-v);
+    --wood: var(--material-v);
     --beam-ink: var(--wood-ink); /* text and marks drawn straight on the wood */
     position: relative;
     background-color: var(--wood-base);
@@ -1052,9 +1068,21 @@ body.panel-collapsed #panel-shell { visibility: hidden; }
 .splitter.horizontal {
     --bevel-dir: to bottom;
     --bevel-lo: inset 0 -1px 0 rgba(7, 7, 7, 0.9);
-    --wood: var(--wood-h);
+    --wood: var(--material-h);
     cursor: ns-resize;
 }
+:root[data-app-texture='flat'] .splitter {
+    background-image: linear-gradient(var(--bevel-dir), rgba(255, 255, 255, 0.12), transparent 12%, transparent 88%, rgba(0, 0, 0, 0.32));
+}
+:root[data-app-texture='flat'] :is(
+    #seq-bar select, #seq-bar .spin-buttons button, #seq-bar input:not([type='checkbox']),
+    #seq-transport .seq-play, #sig-dialog select, #sig-dialog .spin-buttons button,
+    #sig-dialog .sig-fields input, #controller-value-dialog .spin-buttons button,
+    dialog input, dialog select, dialog .listbox, dialog .map-list,
+    dialog menu button, #file-dialog button
+) { background-image: none; }
+:root[data-app-texture='flat'] .color-row input[type='range']::-webkit-slider-thumb { background-image: none; }
+:root[data-app-texture='flat'] .color-row input[type='range']::-moz-range-thumb { background-image: none; }
 #panel-split, #seq-split, #seq-hsplit { cursor: move; }
 #seq-hsplit {
     position: relative;
@@ -1226,10 +1254,10 @@ dialog::backdrop { background: transparent; }
 fieldset {
     min-width: 0;
     border: 2px solid var(--wood-raised);
-    border-top-color: color-mix(in srgb, var(--wood-tint) 65%, #e5e5e5);
-    border-left-color: color-mix(in srgb, var(--wood-tint) 80%, #e5e5e5);
-    border-right-color: color-mix(in srgb, var(--wood-tint) 55%, #070707);
-    border-bottom-color: color-mix(in srgb, var(--wood-tint) 40%, #070707);
+    border-top-color: color-mix(in srgb, var(--material-tint) 65%, #e5e5e5);
+    border-left-color: color-mix(in srgb, var(--material-tint) 80%, #e5e5e5);
+    border-right-color: color-mix(in srgb, var(--material-tint) 55%, #070707);
+    border-bottom-color: color-mix(in srgb, var(--material-tint) 40%, #070707);
     border-radius: var(--radius-sm);
     background: rgba(7, 7, 7, 0.08);
     box-shadow: inset 1px 1px 1px rgba(7, 7, 7, 0.45),
@@ -1342,7 +1370,7 @@ dialog p { color: var(--dialog-ink); }
 :root dialog :is(input, select, .listbox, .map-list) {
     border-color: var(--wood-border);
     background-color: var(--wood-border);
-    background-image: linear-gradient(rgba(7, 7, 7, 0.65), rgba(7, 7, 7, 0.65)), var(--wood-h);
+    background-image: linear-gradient(rgba(7, 7, 7, 0.65), rgba(7, 7, 7, 0.65)), var(--material-h);
     color: var(--wood-ink);
 }
 dialog menu button,
@@ -1352,7 +1380,7 @@ dialog menu button.primary:hover {
     min-width: 56px;
     border-color: var(--wood-border);
     background-color: var(--wood-base);
-    background-image: linear-gradient(to bottom, rgba(224, 224, 224, 0.12), rgba(7, 7, 7, 0.4)), var(--wood-h);
+    background-image: linear-gradient(to bottom, rgba(224, 224, 224, 0.12), rgba(7, 7, 7, 0.4)), var(--material-h);
     color: var(--dialog-ink);
     box-shadow: inset 1px 1px 0 rgba(224, 224, 224, 0.25), inset -1px -1px 0 rgba(7, 7, 7, 0.7);
 }
@@ -1377,7 +1405,7 @@ dialog .danger { order: -1; margin-right: auto; color: #ff8a7a; }
     border: 1px solid var(--wood-border);
     border-radius: var(--radius-sm);
     background-color: var(--wood-base);
-    background-image: linear-gradient(to bottom, rgba(224, 224, 224, 0.12), rgba(7, 7, 7, 0.4)), var(--wood-h);
+    background-image: linear-gradient(to bottom, rgba(224, 224, 224, 0.12), rgba(7, 7, 7, 0.4)), var(--material-h);
     color: var(--wood-ink);
     box-shadow: inset 1px 1px 0 rgba(224, 224, 224, 0.25), inset -1px -1px 0 rgba(7, 7, 7, 0.7);
     font: var(--font-weight) calc(13px * var(--font-scale)) var(--font);
@@ -1594,7 +1622,7 @@ dialog .danger { order: -1; margin-right: auto; color: #ff8a7a; }
     background-color: var(--wood-raised);
     background-image:
         linear-gradient(to bottom, rgba(224, 224, 224, 0.22) 0%, rgba(220, 220, 220, 0.05) 40%, rgba(7, 7, 7, 0.35) 100%),
-        var(--wood-v);
+        var(--material-v);
     box-shadow: inset 0 1px 0 rgba(224, 224, 224, 0.3), inset 0 -1px 0 rgba(7, 7, 7, 0.7), 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 .color-row input[type='range']::-moz-range-thumb {
@@ -1605,7 +1633,7 @@ dialog .danger { order: -1; margin-right: auto; color: #ff8a7a; }
     background-color: var(--wood-raised);
     background-image:
         linear-gradient(to bottom, rgba(224, 224, 224, 0.22) 0%, rgba(220, 220, 220, 0.05) 40%, rgba(7, 7, 7, 0.35) 100%),
-        var(--wood-v);
+        var(--material-v);
     box-shadow: inset 0 1px 0 rgba(224, 224, 224, 0.3), inset 0 -1px 0 rgba(7, 7, 7, 0.7), 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 .color-row input[type='range']:hover::-webkit-slider-thumb { filter: brightness(1.18); }
