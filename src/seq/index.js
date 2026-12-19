@@ -622,12 +622,19 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
     // Toolbars live on the dividers, so all three panes can collapse completely.
     const room = () => Math.max(0, (workspace.getBoundingClientRect?.().height ?? 0)
         - (upper.getBoundingClientRect?.().height ?? 0) - (lower.getBoundingClientRect?.().height ?? 0));
+    function applyTracks() {
+        const space = room();
+        const max = Math.floor(space);
+        const top = Math.min(max, Math.round(space * layout.top));
+        const bottom = Math.min(max, Math.round(space * layout.bottom));
+        workspace.style.setProperty('--roll-fr', `${top}px`);
+        workspace.style.setProperty('--patch-fr', `${bottom - top}px`);
+        workspace.style.setProperty('--arr-fr', '1fr');
+    }
     function applyLayout() {
         document.body.classList.toggle('panel-collapsed', layout.panelWidth === 0);
-        document.body.style.setProperty('--panel-width', `${layout.panelWidth}px`);
-        workspace.style.setProperty('--roll-fr', `${layout.top}fr`);
-        workspace.style.setProperty('--patch-fr', `${layout.bottom - layout.top}fr`);
-        workspace.style.setProperty('--arr-fr', `${1 - layout.bottom}fr`);
+        document.body.style.setProperty('--panel-width', `${Math.round(layout.panelWidth)}px`);
+        applyTracks();
         workspace.classList.toggle('roll-collapsed', layout.top <= 1e-6);
         workspace.classList.toggle('patcher-collapsed', layout.top === layout.bottom);
         workspace.classList.toggle('arranger-collapsed', layout.bottom === 1);
@@ -715,6 +722,7 @@ export function createSequencer({ engine, transport, timelineDisplay = {}, piano
         });
     }
     applyLayout();
+    new ResizeObserver(applyTracks).observe(workspace);
 
     // module changes in the shown layer update the target lists and clip colours
     const onModules = () => { refreshTargets(); showPos(); roll.redraw(); lane.redraw(); audioEditor.redraw(); arranger.redraw(); };

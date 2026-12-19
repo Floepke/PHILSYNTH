@@ -882,12 +882,13 @@ export function createPianoRoll(host, ctx) {
         });
 
         // Reveal the CSS wood beams beneath the canvas without intercepting pointer input.
-        Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, height: `${keysY + KEYS_H - top}px` });
-        Object.assign(keyboardWood.style, { left: '0px', top: `${keysY}px`, width: `${velW()}px`, height: `${KEYS_H}px` });
-        Object.assign(keyboardRightWood.style, { left: `${w}px`, top: `${keysY}px`, width: `${fullW - w}px`, height: `${KEYS_H}px` });
+        Object.assign(rulerWood.style, { left: `${velW()}px`, top: `${top}px`, height: `${bottom - top}px` });
+        Object.assign(keyboardWood.style, { left: '0px', bottom: '-1px', width: `${gridX()}px`, height: `${KEYS_H + 2}px` });
+        Object.assign(keyboardRightWood.style, { left: `${w}px`, bottom: '-1px', width: `${fullW - w}px`, height: `${KEYS_H + 2}px` });
         g.clearRect(velW(), top, gutter, bottom - top);
-        g.clearRect(0, keysY, gridX(), KEYS_H);
-        g.clearRect(w, keysY, fullW - w, KEYS_H);
+        // Clear whole bitmap pixels through the bottom edge, including HiDPI rounding excess.
+        const clearTop = Math.max(0, Math.floor((keysY - 1) * s.dpr)) / s.dpr;
+        const clearHeight = cv.height / s.dpr - clearTop;
         g.strokeStyle = '#34363e';
         g.lineWidth = 2;
         g.beginPath(); g.moveTo(gridX(), 0); g.lineTo(gridX(), keysY); g.stroke();
@@ -898,7 +899,10 @@ export function createPianoRoll(host, ctx) {
         g.lineWidth = 1;
         g.beginPath(); g.moveTo(w + 0.5, top); g.lineTo(w + 0.5, bottom); g.stroke();
         paintThumb(g, scrollbar(), true, w, sbActive ? 2 : sbHover ? 1 : 0);
-        vel.paint(g, h, visibleNotes);
+        vel.paint(g, visibleNotes);
+        g.clearRect(0, clearTop, gridX(), clearHeight);
+        g.clearRect(w, clearTop, fullW - w, clearHeight);
+        vel.paintLabel(g, h);
         if (drag?.kind === 'select' && drag.shown && drag.velocity) {
             const x = Math.min(drag.x0, drag.x1);
             const y = Math.max(0, Math.min(drag.y0, drag.y1));

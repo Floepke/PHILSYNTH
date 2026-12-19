@@ -5547,9 +5547,12 @@ for (const width of [300, 480, 900, 1912]) {
     const cv = roll.surface.cv;
     const [rulerWood, keyboardWood] = rollHost.children;
     const assertWoodJoin = () => {
-        assert.equal(rulerWood.style.left, keyboardWood.style.width, 'vertical and horizontal wood meet at the velocity strip edge');
+        assert.equal(parseFloat(keyboardWood.style.width), parseFloat(rulerWood.style.left) + 24,
+            'label background spans the vertical divider to the keyboard edge');
         assert.equal(parseFloat(rulerWood.style.top) + parseFloat(rulerWood.style.height),
-            parseFloat(keyboardWood.style.top) + parseFloat(keyboardWood.style.height), 'vertical wood reaches the bottom of the keyboard');
+            roll.surface.h - 24, 'vertical wood stops at the keyboard boundary');
+        assert.equal(keyboardWood.style.bottom, '-1px', 'label background is anchored beyond the viewport bottom');
+        assert.equal(parseFloat(keyboardWood.style.height), 26, 'label background overlaps both vertical edges');
     };
     let viewChanges = 0;
     ctx.viewChanged = () => viewChanges++;
@@ -6392,8 +6395,9 @@ for (const notes of [
             near(seq.viewState().bottom, 0.9, 'the pushed boundary is retained when the pointer reverses');
             flush();
             assert.equal(writes, 3, 'one layout application for the whole pointer burst');
-            assert.equal(workspace.style['--roll-fr'], `${seq.viewState().top}fr`);
-            assert.equal(workspace.style['--patch-fr'], `${seq.viewState().bottom - seq.viewState().top}fr`);
+            assert.equal(workspace.style['--roll-fr'], `${Math.round(seq.viewState().top * 500)}px`);
+            assert.equal(workspace.style['--patch-fr'],
+                `${Math.round(seq.viewState().bottom * 500) - Math.round(seq.viewState().top * 500)}px`);
             send('pointerup', 360);
             flush();
             assert.equal(writes, 3, 'release does not repeat an already painted layout');
@@ -6409,7 +6413,7 @@ for (const notes of [
                 send('pointermove', 360);
                 send(end, 360);
                 assert.equal(writes, 3, `${end} flushes the pending final layout before saving`);
-                assert.equal(workspace.style['--roll-fr'], '0.5fr');
+                assert.equal(workspace.style['--roll-fr'], '250px');
                 assert.equal(viewChanges, changes + 1);
                 flush();
                 assert.equal(writes, 3, `${end} leaves no stale layout work`);
@@ -6422,6 +6426,17 @@ for (const notes of [
             seq.applyView({ layoutVersion: 2, top: 0.4, bottom: 0.75, panelWidth: 280 });
             flush();
         }
+    }
+    {
+        const saved = seq.viewState();
+        workspace.getBoundingClientRect = () => ({ top: 100, height: 548.6 });
+        workspace.resize();
+        assert.equal(workspace.style['--roll-fr'], `${Math.round(500.6 * saved.top)}px`, 'resizing snaps the upper boundary');
+        assert.equal(workspace.style['--patch-fr'],
+            `${Math.round(500.6 * saved.bottom) - Math.round(500.6 * saved.top)}px`, 'resizing snaps the lower boundary');
+        assert.deepEqual(seq.viewState(), saved, 'resizing preserves the saved proportions');
+        workspace.getBoundingClientRect = () => ({ top: 100, height: 548 });
+        workspace.resize();
     }
     const changesBeforeStackDrag = viewChanges;
     drag(upper, 300, 310, 900, 310);

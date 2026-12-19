@@ -171,7 +171,7 @@ export function createVelocityStrip(o) {
 
     const poly = (pts) => curvePolyline(pts.map((p) => ({ x: p.t, y: p.v, r: p.r })));
 
-    function paint(g, h, visibleNotes = null) {
+    function paint(g, visibleNotes = null) {
         const bottom = o.bottom();
         g.fillStyle = '#34353c';
         g.fillRect(0, 0, W(), bottom);
@@ -265,6 +265,13 @@ export function createVelocityStrip(o) {
             g.setLineDash([]);
         }
         g.restore();
+        g.strokeStyle = '#34363e';
+        g.lineWidth = 2;
+        g.beginPath(); g.moveTo(W(), 0); g.lineTo(W(), bottom); g.stroke();
+    }
+
+    function paintLabel(g, h) {
+        const bottom = o.bottom();
         // label strip under the velocity area (the keyboard strip of the roll)
         const labelTop = Math.max(bottom, o.labelTop?.() ?? bottom);
         g.save();
@@ -280,9 +287,6 @@ export function createVelocityStrip(o) {
         const label = line ? `${Math.round(line.a.v * 127)} → ${Math.round(line.b.v * 127)}` : v === null ? '↑ Velocity Strip ↑' : `Velocity: ${v.toFixed(3)}`;
         g.fillText(label, W() / 2, labelTop + (h - labelTop) / 2);
         g.restore();
-        g.strokeStyle = '#34363e';
-        g.lineWidth = 2;
-        g.beginPath(); g.moveTo(W(), 0); g.lineTo(W(), bottom); g.stroke();
     }
 
     function dragPoint(e, i, x, y, inserted = null) {
@@ -461,6 +465,7 @@ export function createVelocityStrip(o) {
     return {
         contains,
         paint,
+        paintLabel,
         selection: () => new Set(selectedPoints),
         hasSelection: () => { sync(); return selectedPoints.size > 0; },
         restoreSelection: (points) => { selectedPoints = new Set(points); },
